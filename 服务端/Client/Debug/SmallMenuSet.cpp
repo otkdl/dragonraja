@@ -4604,7 +4604,7 @@ void SmallMenuSet()
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////		
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////	
 //	잡화점 
-	SMenu[MN_SHOP_MAIN].x = 378+GABX_SCREEN;
+	SMenu[MN_SHOP_MAIN].x = (SCREEN_WIDTH-209)/2 + 163; // centered merchant main + legacy relative offset
 	SMenu[MN_SHOP_MAIN].y = 26;
 	SMenu[MN_SHOP_MAIN].nImageNumber = 538;
 	SMenu[MN_SHOP_MAIN].nFieldCount = 5;
@@ -4655,7 +4655,7 @@ void SmallMenuSet()
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //	잡화상 - BUY
 
-	SMenu[MN_SHOP_BUY].x=345+GABX_SCREEN;
+	SMenu[MN_SHOP_BUY].x=(SCREEN_WIDTH-209)/2 + 130; // follows merchant main, same relative placement
 	SMenu[MN_SHOP_BUY].y=20;
 #ifdef CHANGE_MONEY_
 	SMenu[MN_SHOP_BUY].nImageNumber=4;
@@ -4737,7 +4737,7 @@ void SmallMenuSet()
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //	잡화점 - SELL
-	SMenu[MN_SHOP_SELL].x=345+GABX_SCREEN;
+	SMenu[MN_SHOP_SELL].x=(SCREEN_WIDTH-209)/2 + 130; // follows merchant main, same relative placement
 	SMenu[MN_SHOP_SELL].y=20;
 #ifdef CHANGE_MONEY_
 	SMenu[MN_SHOP_SELL].nImageNumber=4;
