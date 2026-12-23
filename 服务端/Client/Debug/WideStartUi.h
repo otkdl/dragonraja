@@ -17,5 +17,11 @@ void WideStartUi_ComposeFrame();
 // Future artist drop-in: raw RGB565 little-endian, W*H*2 bytes, row-major.
 // Leave key null/empty to use the procedural placeholder.
 void WideStartUi_SetBackdropAssetKey(const char* key);
+void WideDisplay_EnableDpiAwareness();
+void WideDisplay_ToggleFullscreen(HWND hwnd);
+bool WideDisplay_IsFullscreen();
+void WideDisplay_LaunchWindowedOrFull(); // reads parsed startup mode, sets target layout before device init
+extern bool g_WideFullscreenRequested;
+extern bool g_WideFullscreenActive;
 
 #endif

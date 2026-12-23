@@ -67,6 +67,7 @@ extern "C" {
 	void	DRT_ReleaseGDI( HDC hdc );
 	void	DRT_SyncLegacyStride( void );
 	BOOL	DRT_IsRGB565( const DDSURFACEDESC* desc );
+	BOOL	DRT_ResizeCPUCanvas( void );
 }
 
 #endif

@@ -341,6 +341,7 @@ void BeforeExe( LPSTR lpCmdLine ) // thai2 YGI
 extern int LoadHackingToolName();
 int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow )
 {
+	WideDisplay_EnableDpiAwareness();
 	::Sleep(1000);//오토패치의 패치 때문에 1초 정도의 딜레이를 줍니다.
 
 #ifndef _DEBUG
@@ -792,11 +793,13 @@ InitInstance( HINSTANCE hInstance, int nCmdShow )
 		case 0 :	nStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;	break;
 		case 1 :	nStyle = WS_POPUP;		break;
 	}
+	if( g_WideFullscreenRequested ) nStyle = WS_POPUP;
 
 	if( GetSysInfo( SI_GAME_MAKE_MODE ) == 0 )
 		if(FindWindow("DRAGONRAJA_CLASS","DragonRaja Online")){ return FALSE; }
 
-	if (SysInfo.dx == 0)
+	int winX = CW_USEDEFAULT, winY = CW_USEDEFAULT;
+	if (SysInfo.dx == 0 && !g_WideFullscreenRequested)
 	{
 		RECT rc = { 0, 0, g_WindowOuterW, g_WindowOuterH };
 		AdjustWindowRectEx(&rc, nStyle, FALSE, 0);
@@ -809,10 +812,16 @@ InitInstance( HINSTANCE hInstance, int nCmdShow )
 		cy = SCREEN_HEIGHT;
 	}
 
+	if( g_WideFullscreenRequested )
+	{
+		MONITORINFO wmi; wmi.cbSize = sizeof(wmi);
+		if( GetMonitorInfoA(MonitorFromPoint(POINT{0,0}, MONITOR_DEFAULTTOPRIMARY), &wmi) )
+		{ winX = wmi.rcMonitor.left; winY = wmi.rcMonitor.top; }
+	}
 	hWnd = CreateWindow( g_szWindowClass,
 						 g_szTitle,
 						 nStyle,
-						 CW_USEDEFAULT, CW_USEDEFAULT,
+						 winX, winY,
 						 cx,
 						 cy,
 						 NULL,
@@ -964,11 +973,22 @@ void ParseCommandLine( LPSTR lpCmdLine )
 		case	'F':
 			SysInfo.dx = 0;
 			g_DirectDrawInfo.bFullscreen = FALSE;
+			g_WideFullscreenRequested = true; g_WideFullscreenActive = true;
+			{
+				MONITORINFO wmi; wmi.cbSize = sizeof(wmi);
+				if( GetMonitorInfoA(MonitorFromPoint(POINT{0,0}, MONITOR_DEFAULTTOPRIMARY), &wmi) )
+				{
+					g_ClientLayout.width = wmi.rcMonitor.right - wmi.rcMonitor.left;
+					g_ClientLayout.height = wmi.rcMonitor.bottom - wmi.rcMonitor.top;
+					g_ClientLayout.worldWidth = g_ClientLayout.width; g_ClientLayout.worldHeight = g_ClientLayout.height;
+				}
+			}
 			break;
 		case	'w':
 		case	'W':
 			SysInfo.dx = 0;
 			g_DirectDrawInfo.bFullscreen = FALSE;
+			g_WideFullscreenRequested = false; g_WideFullscreenActive = false;
 			break;
 		case	'r':
 		case	'R':
@@ -1311,6 +1331,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		return 1;
 	case WM_KEYDOWN:
 		{		
+			if( wParam == VK_F11 && ( lParam & (1 << 30) ) == 0 )
+			{
+				WideDisplay_ToggleFullscreen( hWnd );
+				return 0;
+			}
 			DoSomeThingWithKey( wParam, lParam );		// tool.cpp
 			CheckCharacterFrameOrder( wParam, lParam );	// tool.cpp
 			

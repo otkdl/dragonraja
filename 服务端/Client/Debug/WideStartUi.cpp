@@ -2,6 +2,8 @@
 #include "dragon.h"
 #include "RGB565Target.h"
 #include "WideStartUi.h"
+#include "directdraw.h"
+#include "Hong_Sprite.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -10,6 +12,106 @@ static int g_WideStartSavedW = 0;
 static int g_WideStartSavedH = 0;
 static unsigned short g_WideStage[800 * 600];
 static char g_WideBackdropKey[48] = {0};
+bool g_WideFullscreenRequested = false;
+bool g_WideFullscreenActive = false;
+static RECT g_WideWindowRect = {0,0,0,0};
+static LONG_PTR g_WideWindowStyle = 0;
+static bool g_WideHaveWindowPlacement = false;
+
+void WideDisplay_EnableDpiAwareness()
+{
+	typedef BOOL (WINAPI *SetDpiCtx)(HANDLE);
+	HMODULE user = GetModuleHandleA("user32.dll");
+	SetDpiCtx setCtx = user ? (SetDpiCtx)GetProcAddress(user, "SetProcessDpiAwarenessContext") : NULL;
+	if( setCtx ) setCtx((HANDLE)(LONG_PTR)-4); // PER_MONITOR_AWARE_V2
+	else SetProcessDPIAware();
+}
+
+bool WideDisplay_IsFullscreen() { return g_WideFullscreenActive; }
+
+void WideDisplay_ApplyMonitorLayout(HWND hwnd, bool fullscreen)
+{
+	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFO mi; mi.cbSize = sizeof(mi);
+	if( !GetMonitorInfoA(mon, &mi) ) return;
+	if( fullscreen )
+	{
+		g_ClientLayout.width = mi.rcMonitor.right - mi.rcMonitor.left;
+		g_ClientLayout.height = mi.rcMonitor.bottom - mi.rcMonitor.top;
+	}
+	else
+	{
+		g_ClientLayout.width = CLIENT_BASE_WIDTH;
+		g_ClientLayout.height = CLIENT_BASE_HEIGHT;
+	}
+	g_ClientLayout.worldWidth = g_ClientLayout.width;
+	g_ClientLayout.worldHeight = g_ClientLayout.height;
+}
+
+void WideDisplay_ToggleFullscreen(HWND hwnd)
+{
+	if( hwnd == NULL || !IsWindow(hwnd) ) return;
+	const bool wantFull = !g_WideFullscreenActive;
+	const bool wasStart = WideStartUi_IsActive();
+	if( wasStart ) WideStartUi_Leave();
+	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFO mi; mi.cbSize = sizeof(mi);
+	if( !GetMonitorInfoA(mon, &mi) ) return;
+	if( wantFull )
+	{
+		if( !g_WideHaveWindowPlacement )
+		{
+			g_WideWindowStyle = (LONG_PTR)GetWindowLong(hwnd, GWL_STYLE);
+			GetWindowRect(hwnd, &g_WideWindowRect);
+			g_WideHaveWindowPlacement = true;
+		}
+	}
+	CleanupDirectDraw(&g_DirectDrawInfo);
+	WideDisplay_ApplyMonitorLayout(hwnd, wantFull);
+	if( !DRT_ResizeCPUCanvas() )
+	{
+		if( wasStart ) WideStartUi_Enter();
+		return;
+	}
+	if( wantFull )
+	{
+		SetWindowLong(hwnd, GWL_STYLE, WS_POPUP);
+		SetWindowPos(hwnd, HWND_TOPMOST, mi.rcMonitor.left, mi.rcMonitor.top,
+			mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top,
+			SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+	}
+	else
+	{
+		RECT target;
+		if( g_WideHaveWindowPlacement ) target = g_WideWindowRect;
+		else
+		{
+			RECT work = mi.rcWork;
+			int cw = CLIENT_BASE_WIDTH, ch = CLIENT_BASE_HEIGHT;
+			RECT rc = {0, 0, cw, ch};
+			AdjustWindowRectEx(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE, 0);
+			cw = rc.right - rc.left; ch = rc.bottom - rc.top;
+			target.left = (work.left + work.right - cw) / 2;
+			target.top = (work.top + work.bottom - ch) / 2;
+			target.right = target.left + cw; target.bottom = target.top + ch;
+			g_WideWindowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+		}
+		SetWindowLong(hwnd, GWL_STYLE, (LONG)g_WideWindowStyle);
+		SetWindowPos(hwnd, HWND_NOTOPMOST, target.left, target.top,
+			target.right - target.left, target.bottom - target.top,
+			SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+	}
+	g_WideFullscreenActive = wantFull;
+	if( !InitDirectDraw(hwnd, &g_DirectDrawInfo) )
+	{
+		if( wasStart ) WideStartUi_Enter();
+		return;
+	}
+	g_DestBackBuf = GetSurfacePointer(g_DirectDrawInfo.lpDirectDrawSurfaceBack);
+	g_pointMouseX = (g_ClientLayout.width) / 2;
+	g_pointMouseY = (g_ClientLayout.height) / 2;
+	if( wasStart ) WideStartUi_Enter();
+}
 
 void WideStartUi_SetBackdropAssetKey(const char* key)
 {

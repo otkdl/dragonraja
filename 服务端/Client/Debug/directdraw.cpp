@@ -223,6 +223,26 @@ BOOL DRT_EnsureCPUCanvas( void )
 	return TRUE;
 }
 
+// Called from the window thread only after all DDraw surfaces have been
+// released. Rebuild the CPU DIB for the new ClientLayout; the caller then
+// recreates the presentation surfaces and reacquires g_DestBackBuf.
+extern "C" BOOL DRT_ResizeCPUCanvas( void )
+{
+	if( g_CPUCanvasDC )
+	{
+		if( g_CPUCanvasOldBitmap ) SelectObject( g_CPUCanvasDC, g_CPUCanvasOldBitmap );
+		DeleteDC( g_CPUCanvasDC );
+	}
+	if( g_CPUCanvasBitmap ) DeleteObject( g_CPUCanvasBitmap );
+	g_CPUCanvasDC = NULL;
+	g_CPUCanvasBitmap = NULL;
+	g_CPUCanvasOldBitmap = NULL;
+	g_CPUCanvas.pixels = NULL;
+	g_CPUCanvas.width = g_CPUCanvas.height = 0;
+	g_CPUCanvas.pitchBytes = 0;
+	return DRT_EnsureCPUCanvas();
+}
+
 
 ///////////////////////////////////////////////////////////////////////////////
 //	
@@ -1356,7 +1376,6 @@ int ColorCtrlBrightness( long v )
 //	SetColorControls( &g_DisplayGamma );  
 	return v;
 }
-
 
 
 
