@@ -793,14 +793,19 @@ LRESULT CALLBACK MailWndProc3( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 // focus to the active login/name EDIT immediately and repeatedly after a GM
 // MessageBox closes (the owner may still be re-enabling or a caller may
 // SetForegroundWindow/SetFocus the main window a little later).
+static DWORD g_gmdevFocusRedirectUntil = 0;
 bool GmDevFocusLoginEditOnMainFocus()
 {
     if (!g_hwndMain || !IsWindow(g_hwndMain)) return false;
+    // M1-fix3: only redirect during the short window right after a GM dialog/menu
+    // close.  Unconditional redirect stole focus from the login "Enter" button
+    // during normal direct login (QA R1 regression on ea25748).
+    if (!g_gmdevFocusRedirectUntil) return false;
+    if ((LONG)(GetTickCount() - g_gmdevFocusRedirectUntil) >= 0) return false;
+    if (!IsWindowEnabled(g_hwndMain)) return false;
     const bool loginActive = SMenu[MN_LOGIN].bActive != 0;
     const bool nameActive = SMenu[MN_MAKECHARACTER_NAME].bActive != 0;
     if (!loginActive && !nameActive) return false;
-    // No foreground/enabled gate here: WM_SETFOCUS on the main window is itself
-    // the moment to bounce focus back to the hidden EDIT child.
     const int target = loginActive ? (id_password ? HWND_1 : HWND_2) : HWND_3;
     EWndMgr.SetWndFocus(target);
     return GetFocus() == EWndMgr.GetHWnd(target);
@@ -847,7 +852,9 @@ static DWORD g_gmdevFocusRestoreUntil = 0;
 void GmDevScheduleFocusRestore()
 {
     if (!g_hwndMain || !IsWindow(g_hwndMain)) return;
-    g_gmdevFocusRestoreUntil = GetTickCount() + 1400;
+    const DWORD until = GetTickCount() + 1400;
+    g_gmdevFocusRestoreUntil = until;
+    g_gmdevFocusRedirectUntil = until;
     GmDevRestoreGameFocus();
     SetTimer(g_hwndMain, 0x474D, 60, NULL);
 }

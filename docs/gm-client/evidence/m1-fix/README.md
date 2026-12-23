@@ -26,3 +26,9 @@
 | `diag8-fix2-focus-clicks.log` | fix2 诊断构建（临时 GmDiag，未入库）：显示无门控 WM_SETFOCUS 重定向 + timer 后 focus 保持 HWND_1/HWND_2，鼠标点击到位，`SWD_LOGON_Clicked idlen=8 pwlen=11`（账号因本机 Set-Clipboard 偶发失效变成 33；非客户端问题） |
 | `diag8-fix2-04-crop-2x.png` | 上述诊断 04 裁剪：账号字段 `33`（剪贴板旧值），非 test01；密码不显示；说明是测试脚本剪贴板问题 |
 | `build-info-gm-m1fix2.json` | fix2 GM exe 构建信息（`B29DFF40…`，4,396,032 B） |
+
+## M1-fix3 证据
+| 文件 | 含义 |
+|---|---|
+| `qa-fix2-r1-direct-regression.log` | QA 对 ea25748 的 R1 直接登录回归日志：字段已填但点“进入”/manual 均不提交，char-select 停在登录页；指向无门控 WM_SETFOCUS 重定向 |
+| `build-info-gm-m1fix3.json` | fix3 GM exe 构建信息（`C9F39E06…`，4,396,544 B） |

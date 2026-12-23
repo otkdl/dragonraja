@@ -131,3 +131,25 @@ SWD_LOGON_Clicked idlen=6 pwlen=11 active=1 focus=00370202                (字�
 - 用干净隔离副本 + 增强脚本（robust foreground attach；每轮检查 04 账号/密码非空，空则重试输入）跑三轮：直接登录 / 先菜单再登录 / 仅状态框真实点确定再登录。
 - 预期：04 字段走 `SetWndFocus idx=3/4` → `SWD_LOGON_Clicked idlen>0 pwlen>0` → char-select/city/world。
 - 若某轮 04 仍空，请同时记录：`Set-Clipboard` 后 `Get-Clipboard` 是否等于期望值、`GetGUIThreadInfo` focus 句柄/类、`GetForegroundWindow`、是否调用了 `SetFocus(main)`；以及 `SMenu[MN_LOGIN].bActive`。本轮诊断表明 fix2 后焦点可留在 HWND_1/HWND_2 且 SWD_LOGON 能被调用。
+
+## 8. M1-fix3：ea25748 直接登录回归（无门控 WM_SETFOCUS 抢焦点）修复
+
+### 8.1 QA 对 ea25748 的回归
+- QA 用 **robust Focus + 剪贴板校验** 跑 R1（直接登录，无菜单/状态框）：04 字段确实已填 `test01` + 11 星（字段区域 diff=571px），但点击“进入”、再点、点密码框+Enter 均不提交；char-select 45s+ `diff=275` 一直登录页；manual 重试亦无效，进程 alive/foreground=游戏。
+- 对比：`1f0d568` 直接登录用官方/robust Focus 是通过的。→ **fix2 新加的无门控 `WM_SETFOCUS`/`WA_ACTIVE` 重定向在正常登录时也会抢回隐藏 EDIT 焦点，导致“进入”按钮不触发 / 登录不提交**。（`GmDevFocusLoginEditOnMainFocus` 任何主窗 WM_SETFOCUS 都 SetWndFocus 到 HWND_1/2 并 `return 0`，包括点击进入时；直接登录没有对话框/timer，所以只能是这个无条件重定向。）
+- 证据：`evidence/m1-fix/qa-fix2-r1-direct-regression.log`（04 截图含测试账号，不随库保存）。
+
+### 8.2 fix3 改动（在 ea25748 之上）
+- `GmDevFocusLoginEditOnMainFocus()` 增加**短窗口门控**：仅当 `g_gmdevFocusRedirectUntil` 非 0 且 `GetTickCount()` 未过（且 `IsWindowEnabled(g_hwndMain)`）时才重定向；平时（直接登录、填写、点进入）直接 `return false` 放行，行为与 fix1 的正常路径一致。
+- `GmDevScheduleFocusRestore()` 同时设置 `g_gmdevFocusRestoreUntil = g_gmdevFocusRedirectUntil = now+1400`：**只在刚关闭 GM 对话框/菜单后的 ~1.4s 内**允许 WM_SETFOCUS/WA_ACTIVE 重定向 + 60ms 定时恢复；以后恢复普通焦点行为。
+- `WM_EXITMENULOOP` 改调 `GmDevScheduleFocusRestore()`（菜单关闭也进入同一 1.4s 短窗口并定时恢复）；`WM_ACTIVATE` WA_ACTIVE 的调用保留，但受同一门控约束。
+- timer 定时恢复保留（`0x474D`，60ms，~1.4s）：在窗口内持续把 EDIT 焦点恢复，覆盖 owner 尚未 enabled / 随后 Focus 主窗的时序；窗口结束后不再抢焦点。
+- 其余（ShowInfo 后立即恢复、WM_SETFOCUS 无 foreground/enabled 早退但受短窗口门控、verify 真实点确定、baseline 隔离）不变。
+
+### 8.3 构建
+- GM `dragonraja-gm.exe`：**4,396,544 B，SHA256 `C9F39E06EEEC49670109A6227E5466D8EEEC1FC0C573FA44D2D5F37375D1BC72`**（`D:\DragonRajaGM\gm-client\` 已更新；`build-info-gm-m1fix3.json`）。
+- baseline `dragonraja-baseline-m1fix3check.exe`：4,350,464 B，SHA256 `8E1CAE12EE3DE332507362CF0EA1A7C40490EC4B4B4AB9B08CE19C916FFC1046`。
+
+### 8.4 待 QA 复验（从干净副本，robust Focus + 剪贴板/04 非空校验）
+- 三轮：R1 直接登录（应恢复 1f0d568 的通过行为）；R2 先菜单+状态真实点确定；R3 仅状态真实点确定。
+- 预期：直接登录不再被抢焦点；对话框后 1.4s 窗口内恢复 EDIT 焦点，之后点击“进入”正常触发 `SWD_LOGON_Clicked`。若 R2/R3 有异常，请记录 04 时 `GetGUIThreadInfo focus`、foreground、以及是否在 1.4s 窗口内点击“进入”。

@@ -30,6 +30,7 @@
 extern bool GmDevFocusLoginEditOnMainFocus();
 extern void GmDevRestoreGameFocus();
 extern void GmDevOnFocusRestoreTimer();
+extern void GmDevScheduleFocusRestore();
 #endif
 #include "ItemTable.h"
 #include "Midi.h"
@@ -1299,7 +1300,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	#ifdef GM_DEV_BUILD
 	case WM_EXITMENULOOP:
 		{
-			GmDevRestoreGameFocus();
+			GmDevScheduleFocusRestore();
 			break;
 		}
 	case WM_SETFOCUS:
