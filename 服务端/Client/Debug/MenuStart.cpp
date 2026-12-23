@@ -752,7 +752,7 @@ void CallOkCancelMessageBox( int menu, int x, int y, const char *source, bool ok
 		else SMenu[MN_OKCANCEL_MESSAGEBOX].nTemp = y_MenuFocus;
 		y_MenuFocus = MN_OKCANCEL_MESSAGEBOX;
 		SMenu[MN_OKCANCEL_MESSAGEBOX].bActive = true;
-		SMenu[MN_OKCANCEL_MESSAGEBOX].x = x;
+		SMenu[MN_OKCANCEL_MESSAGEBOX].x = CENTER_X; // runtime W centering; legacy caller x was for 800px canvas
 		SMenu[MN_OKCANCEL_MESSAGEBOX].y = y;
 		strcpy(SMenu[MN_OKCANCEL_MESSAGEBOX].nField[4].temp, source);
 		
@@ -765,7 +765,7 @@ void CallOkCancelMessageBox( int menu, int x, int y, const char *source, bool ok
 		else SMenu[MN_OK_MESSAGEBOX].nTemp = y_MenuFocus;
 		y_MenuFocus = MN_OK_MESSAGEBOX;
 		SMenu[MN_OK_MESSAGEBOX].bActive = true;
-		SMenu[MN_OK_MESSAGEBOX].x = x;
+		SMenu[MN_OK_MESSAGEBOX].x = CENTER_X; // runtime W centering; legacy caller x was for 800px canvas
 		SMenu[MN_OK_MESSAGEBOX].y = y;
 		strcpy(SMenu[MN_OK_MESSAGEBOX].nField[3].temp, source);
 		SMenu[MN_OK_MESSAGEBOX].key = param;
@@ -783,7 +783,7 @@ void CallMessageBox(BOOL bBig, int x, int y, char *source, BOOL bType ) // 큰 메
 	if(bBig)		// BigMessageBox Call
 	{
 		SMenu[MN_MESSAGEBOX_BIG].bActive = TRUE;
-		SMenu[MN_MESSAGEBOX_BIG].x = x;
+		SMenu[MN_MESSAGEBOX_BIG].x = CENTER_X; // runtime W centering
 		SMenu[MN_MESSAGEBOX_BIG].y = y;
 		SMenu[MN_MESSAGEBOX_BIG].nField[0].x = 30;
 		SMenu[MN_MESSAGEBOX_BIG].nField[0].y = 35;
@@ -792,7 +792,7 @@ void CallMessageBox(BOOL bBig, int x, int y, char *source, BOOL bType ) // 큰 메
 	else 
 	{
 		SMenu[MN_MESSAGEBOX_SMALL].bActive = TRUE;
-		SMenu[MN_MESSAGEBOX_SMALL].x = x;
+		SMenu[MN_MESSAGEBOX_SMALL].x = CENTER_X; // runtime W centering
 		SMenu[MN_MESSAGEBOX_SMALL].y = y;
 		SMenu[MN_MESSAGEBOX_SMALL].nField[0].x = 27;
 		SMenu[MN_MESSAGEBOX_SMALL].nField[0].y = 27;
