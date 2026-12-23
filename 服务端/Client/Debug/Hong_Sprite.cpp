@@ -7732,7 +7732,7 @@ int LoadCharSpriteData( char *filename, char **buf, DWORD *length, CharacterSpri
 		ret = LoadCharSpriteData_Sub( filename, buf, length, charactersprite, mode );
 	}
 	DWORD trElapsed = timeGetTime() - trStart;
-	if( trElapsed >= 30 )
+	if( trElapsed >= 0 )
 	{
 		char trBuf[160];
 		sprintf(trBuf, "%s ms=%lu mode=%d", filename, (unsigned long)trElapsed, mode);

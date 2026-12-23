@@ -2852,6 +2852,16 @@ void CalcOrder( void )
 						
 								
 									
+	static DWORD trActorNext = 0;
+	DWORD trActorNow = timeGetTime();
+	if( (long)(trActorNow - trActorNext) >= 0 )
+	{
+		char trBuf[200];
+		sprintf(trBuf, "chars=%d visible=%d hero_sp=%d hero_spr=%d mapxy=%d,%d gs=%dx%d", cc, g_OrderInfo.count, Hero && Hero->sp!=0, Hero?Hero->sprno:-1, Mapx, Mapy, GAME_SCREEN_XSIZE, GAME_SCREEN_YSIZE);
+		WideTrace("ACTORS", trBuf);
+		trActorNext = trActorNow + 500;
+	}
+
 	// object				
 	//lpObjectHeader = g_ObjectListHeader.lpHead;
 	IDCheckedMapObject = -1;	
