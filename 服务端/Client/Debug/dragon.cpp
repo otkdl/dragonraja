@@ -945,9 +945,21 @@ void MapClientToLogic(int* px, int* py)
 	if (!px || !py) return;
 	if( WideStartUi_IsActive() )
 	{
-		int ox = 0, oy = 0;
+		int tw = 1280, th = 720, ox = 0, oy = 0;
+		WideStartUi_GetTargetSize( &tw, &th );
 		WideStartUi_GetOffset( &ox, &oy );
-		*px -= ox; *py -= oy;
+		RECT frame;
+		if( !GetClientRect( g_hwndMain, &frame ) ) return;
+		const int cw = frame.right - frame.left, ch = frame.bottom - frame.top;
+		if( cw <= 0 || ch <= 0 ) return;
+		int x = *px, y = *py;
+		if( x < 0 ) x = 0; if( y < 0 ) y = 0;
+		if( x >= cw ) x = cw - 1; if( y >= ch ) y = ch - 1;
+		// First scale the physical client into the fixed 1280x720 frame, then
+		// apply the B5 800x600 stage offset (240,60). Do not use SCREEN_WIDTH
+		// here: WideStartUi temporarily sets the layout to 800x600 while drawing.
+		*px = (int)( (long)x * tw / cw ) - ox;
+		*py = (int)( (long)y * th / ch ) - oy;
 		return;
 	}
 	if (g_DirectDrawInfo.bFullscreen) return;
