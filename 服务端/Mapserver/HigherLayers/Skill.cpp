@@ -47,6 +47,19 @@ static int ApplyOperationsWorkSuccess(int skillno, int baseHitrate)
 	return scaled;
 }
 
+bool OperationsWorkUsesMilliseconds(int percent)
+{
+	return percent != 100;
+}
+
+static bool OperationsWorkSpecialSuccess(int skillno, int baseHitrate, int roll)
+{
+	const int percent = CurrentOperationsRates().workSuccessPercent;
+	if (!IsOperationsWorkSkill(skillno) || percent == 100) return roll <= baseHitrate;
+	const int effective = ApplyOperationsWorkSuccess(skillno, baseHitrate);
+	return effective > 0 && roll < effective;
+}
+
 static int ScaleOperationsWorkOutputForSkill(int skillno, int baseQuantity)
 {
 	const int percent = CurrentOperationsRates().workOutputPercent;
@@ -1559,7 +1572,15 @@ void RecvSkillInfo(const int cn, t_client_skill_info *sp)//020531 lsw
 		return;
 	}
 
-	if(  timeGetTime() > ch->dwSkillTime)
+	const int workGatePercent = CurrentOperationsRates().workSpeedPercent;
+	if (IsOperationsWorkSkill(skillno) && OperationsWorkUsesMilliseconds(workGatePercent))
+	{
+		const ULONGLONG gateNow = GetTickCount64();
+		if (ch->work_skill_gate_ms != 0 && gateNow < ch->work_skill_gate_ms) return;
+		unsigned long long gateMs = 2000;
+		if (ScaleOperationsWorkDurationMs(2000, workGatePercent, gateMs)) ch->work_skill_gate_ms = gateNow + gateMs;
+	}
+	else if(  timeGetTime() > ch->dwSkillTime)
 	{
 		ch->dwSkillTime = timeGetTime()+2000;
 	}
@@ -1679,11 +1700,12 @@ void RecvSkillInfo(const int cn, t_client_skill_info *sp)//020531 lsw
 		ch->cur_skillTargetName[30] = 0;//strcmp且锭 NtDll俊辑 欢唱绰芭 抗规
 		//020531 lsw		<
 		const int baseDelaySeconds = SkillTbl[ skillno].Time_judge / 10;
+		const int workDelayPercent = CurrentOperationsRates().workSpeedPercent;
 		ch->exetime_skill = g_curr_time + baseDelaySeconds;
-		if (IsOperationsWorkSkill(skillno))
+		if (IsOperationsWorkSkill(skillno) && OperationsWorkUsesMilliseconds(workDelayPercent))
 		{
 			unsigned long long delayMs = 0;
-			if (!ScaleOperationsWorkDelayMs(baseDelaySeconds, CurrentOperationsRates().workSpeedPercent, delayMs))
+			if (!ScaleOperationsWorkDelayMs(baseDelaySeconds, workDelayPercent, delayMs))
 				delayMs = static_cast<unsigned long long>(baseDelaySeconds) * 1000ULL;
 			ch->exetime_skill_ms = GetTickCount64() + delayMs;
 		}
@@ -1901,7 +1923,7 @@ void CheckSkillTimeElapsed( void )
 
 				if (pTarget->cur_skillno)
 				{
-					if (!IsOperationsWorkSkill(pTarget->cur_skillno) && pTarget->exetime_skill < g_curr_time)
+					if (!(IsOperationsWorkSkill(pTarget->cur_skillno) && pTarget->exetime_skill_ms != 0) && pTarget->exetime_skill < g_curr_time)
 					{
 						SkillMapper(i, pTarget->cur_skillno, pTarget->cur_skillx, pTarget->cur_skilly, pTarget->cur_skilltargettype, pTarget->cur_skilltarget_id, pTarget->cur_skillPOS);
 						pTarget->cur_skillno = 0;
@@ -3449,7 +3471,7 @@ int skill_Butchering		(const int cn, const int skillno, const int x, const int y
 	ret = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );
 	r = rand()%100;
 	//1011 zhh
-	if( r > ApplyOperationsWorkSuccess(skillno, ret) ) goto FAIL_;
+	if( !OperationsWorkSpecialSuccess(skillno, ret, r) ) goto FAIL_;
 				
 	// Meat..
 	itemno = n->Get_meat;
@@ -3659,7 +3681,7 @@ int skill_Shear				(const int cn, const int skillno, const int x, const int y, c
 	{
 		hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );//010604 lsw
 		r = rand()%100;
-		if( r > ApplyOperationsWorkSuccess(skillno, hitrate) )  goto FAIL_;
+		if( !OperationsWorkSpecialSuccess(skillno, hitrate, r) ) goto FAIL_;
 
 		n->Wool_amount--;
 		sx = connections[cn].chrlst.X + 30 + rand()%60;

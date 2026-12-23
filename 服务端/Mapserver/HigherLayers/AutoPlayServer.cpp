@@ -117,10 +117,18 @@ void QueryWork(CHARLIST& actor, const Request& request, Response& response)
     response.known |= LearnedKnown | RulesKnown;
     response.target_type = uint8_t(SkillTbl[skill].Howto);
     if (!SkillMgr.CheckIsYourSkill(&actor, skill)) Reject(response, NotLearned);
-    // dwSkillTime is the existing timeGetTime() request gate (Skill.cpp).
-    const DWORD now = timeGetTime();
-    const LONG difference = LONG(actor.dwSkillTime - now);
-    AddWait(response, difference > 0 ? uint32_t(difference) + 1 : 0);
+    if (actor.work_skill_gate_ms != 0)
+    {
+        // Non-100 work skills use an isolated scaled millisecond start gate.
+        AddWait(response, MillisecondsRemaining(actor.work_skill_gate_ms, GetTickCount64()));
+    }
+    else
+    {
+        // dwSkillTime is the legacy two-second request gate for 100% and other skills.
+        const DWORD now = timeGetTime();
+        const LONG difference = LONG(actor.dwSkillTime - now);
+        AddWait(response, difference > 0 ? uint32_t(difference) + 1 : 0);
+    }
     if (actor.cur_skillno != 0)
     {
         const uint32_t remaining = actor.exetime_skill_ms != 0

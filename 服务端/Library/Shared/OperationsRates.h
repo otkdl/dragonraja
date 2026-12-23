@@ -100,17 +100,25 @@ inline bool ScaleOperationsGoldDrop(int base, int percent, int& money)
     return ScaleOperationsPositiveQuantity(base, percent, money, 1);
 }
 
+inline bool ScaleOperationsWorkDurationMs(unsigned long long baseMs, int percent, unsigned long long& scaledMs)
+{
+    if (percent < 10 || percent > 1000) return false;
+    if (baseMs > ULLONG_MAX / 100ULL) return false;
+    const unsigned long long numerator = baseMs * 100ULL;
+    unsigned long long value = (numerator + static_cast<unsigned long long>(percent) / 2)
+        / static_cast<unsigned long long>(percent);
+    if (value < 100) value = 100;
+    scaledMs = value;
+    return true;
+}
+
 // R-04 scheme A: Time_judge/10 was the legacy integer-second base delay.
 // Speed percentage raises speed, so divide by percent; half-up in integer ms.
 inline bool ScaleOperationsWorkDelayMs(int baseSeconds, int percent, unsigned long long& delayMs)
 {
-    if (baseSeconds < 0 || percent < 10 || percent > 1000) return false;
-    const unsigned long long numerator = static_cast<unsigned long long>(baseSeconds) * 100000ULL;
-    unsigned long long value = (numerator + static_cast<unsigned long long>(percent) / 2)
-        / static_cast<unsigned long long>(percent);
-    if (value < 100) value = 100;
-    delayMs = value;
-    return true;
+    if (baseSeconds < 0) return false;
+    return ScaleOperationsWorkDurationMs(
+        static_cast<unsigned long long>(baseSeconds) * 1000ULL, percent, delayMs);
 }
 
 inline bool LoadOperationsRatesFromIni(const WCHAR* configuration, OperationsRates& rates)

@@ -90,6 +90,12 @@ static void TestWorkRateHelpers()
     assert(!ScaleOperationsWorkDelayMs(-1, 100, delay));
     assert(!ScaleOperationsWorkDelayMs(1, 9, delay));
     assert(!ScaleOperationsWorkDelayMs(1, 1001, delay));
+    assert(ScaleOperationsWorkDurationMs(2000, 100, delay) && delay == 2000);
+    assert(ScaleOperationsWorkDurationMs(2000, 200, delay) && delay == 1000);
+    assert(ScaleOperationsWorkDurationMs(2000, 50, delay) && delay == 4000);
+    assert(ScaleOperationsWorkDurationMs(2000, 150, delay) && delay == 1333);
+    assert(ScaleOperationsWorkDurationMs(2000, 1000, delay) && delay == 200);
+    assert(!ScaleOperationsWorkDurationMs(2000, 9, delay));
 }
 
 static void TestIniAndLoadedJson()
