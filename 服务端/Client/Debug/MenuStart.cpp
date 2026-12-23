@@ -7,6 +7,7 @@
 //#include "MenuDef.h"
 #include "Menu.h"
 #include "Hong_Sprite.h"
+#include "RGB565Target.h"
 #include "dragon.h"
 #include "MenuStartSet.h"
 #include "stdio.h"
@@ -1049,6 +1050,75 @@ void StartMenuDisplay()//020828 lsw
 
 
 //기본 베이스 메뉴를 출력
+static void PutWideHudBridge( int left, int top, int width, int height )
+{
+	drt::RGB565View view;
+	if( width <= 0 || height <= 0 || !DRT_GetView( &view ) ) return;
+	if( g_DestBackBuf != (char*)view.pixels ) return;
+	for( int yy = 0; yy < height; ++yy )
+	{
+		int cy = top + yy;
+		if( cy < 0 || cy >= view.height ) continue;
+		int r = 38, g = 29, bl = 24;
+		if( yy == 10 || yy == 11 ) { r = 126; g = 96; bl = 65; }
+		else if( yy == 12 || yy == 13 ) { r = 82; g = 61; bl = 44; }
+		else if( yy == 100 || yy == 101 ) { r = 112; g = 85; bl = 62; }
+		else if( yy >= 102 ) { r = 58; g = 43; bl = 34; }
+		unsigned short* row = drt::Row565( view, cy );
+		for( int xx = 0; xx < width; ++xx )
+		{
+			int cx = left + xx;
+			if( cx < 0 || cx >= view.width ) continue;
+			int grain = ((xx * 13 + yy * 7) % 9) - 4;
+			int rr = r + grain, gg = g + grain, bb = bl + grain;
+			if( rr < 0 ) rr = 0; if( gg < 0 ) gg = 0; if( bb < 0 ) bb = 0;
+			row[cx] = (unsigned short)(((rr >> 3) << 11) | ((gg >> 2) << 5) | (bb >> 3));
+		}
+	}
+}
+
+// Replace the old opaque 799px HUD backdrop by native left/right slices plus
+// a quiet texture bridge. Only background pixels are generated; icons, gauges
+// and text continue to come from their original 1:1 sprites and fields.
+static bool PutWideMainHudBackdrop( int &x, int y, Spr *s, int type, int image )
+{
+	if( type != MAININTERFACE_IMG || image != 0 || s == NULL ) return false;
+	const int extra = ClientWidth() - s->xl;
+	if( extra <= 0 ) return false;
+	const int split = 630;
+	if( s->xl <= split ) return false;
+	drt::RGB565View view;
+	if( !DRT_GetView( &view ) || g_DestBackBuf != (char*)view.pixels ) return false;
+
+	// Draw the complete native backdrop at the left edge. The same sprite is
+	// then drawn extra pixels to the right: its right-hand cap lands at the
+	// native right edge, while a quiet generated bridge overwrites the surplus.
+	PutCompressedImage( x + s->ox, y + s->oy, s );
+	const int overlapLeft = x + extra;
+	const int overlapRight = x + split;
+	static unsigned short savedOverlap[CLIENT_MAX_WIDTH * 128];
+	const int overlap = overlapRight - overlapLeft;
+	if( overlap > 0 && s->yl <= 128 )
+	{
+		for( int yy = 0; yy < s->yl; ++yy )
+		{
+			unsigned short* row = drt::Row565( view, y + yy );
+			for( int xx = 0; xx < overlap; ++xx ) savedOverlap[yy * CLIENT_MAX_WIDTH + xx] = row[overlapLeft + xx];
+		}
+	}
+	PutCompressedImage( x + extra + s->ox, y + s->oy, s );
+	PutWideHudBridge( x + split, y, extra, s->yl );
+	if( overlap > 0 && s->yl <= 128 )
+	{
+		for( int yy = 0; yy < s->yl; ++yy )
+		{
+			unsigned short* row = drt::Row565( view, y + yy );
+			for( int xx = 0; xx < overlap; ++xx ) row[overlapLeft + xx] = savedOverlap[yy * CLIENT_MAX_WIDTH + xx];
+		}
+	}
+	return true;
+}
+
 inline void UpperMenuNomalPut(int &x, int y,int nImageNumber, int type)
 {
 	if( !nImageNumber && !type ) return;
@@ -1063,7 +1133,8 @@ inline void UpperMenuNomalPut(int &x, int y,int nImageNumber, int type)
 			x = SCREEN_WIDTH-s->xl;
 		
 		//<< 031022 kyo
-		if( type == NEW_EMOTE_IMG )
+			if( PutWideMainHudBackdrop( x, y, s, type, nImageNumber ) ) return;
+if( type == NEW_EMOTE_IMG )
 		{
 			PutCompressedImageFX( x+s->ox, y+s->oy, s, 20, 1);
 		}

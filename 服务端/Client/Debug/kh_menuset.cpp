@@ -3762,12 +3762,34 @@ void MenuSet2()// 필드를 추가할때 죽었을 경우 체크 되지 않아�
 
 	::SMenuFTReg(MN_MAININTERFACE,9,FT_HUNTER_VERSUS_DISPLAY,0,639,-200,30,35,MAININTERFACE_IMG,69,70,1);//021001 lsw
 
+	// DR-WIDE-B3: the original HUD is 799px wide. Keep its left cluster at the
+	// left edge, move all controls whose legacy origin is >=609px to the right
+	// edge, and put the whole ornament strip on the bottom of the native layout.
+	{
+		const int hudWidth = 799;
+		const int hudHeight = 109;
+		const int hudRightGroup = 609;
+		SMenu[MN_MAININTERFACE].y = ClientHeight() - hudHeight;
+		const int extraWidth = ClientWidth() - hudWidth;
+		if( extraWidth > 0 )
+		{
+			for( int hudField = 0; hudField < 50; ++hudField )
+			{
+				if( SMenu[MN_MAININTERFACE].nField[hudField].x >= hudRightGroup )
+				{
+					SMenu[MN_MAININTERFACE].nField[hudField].x += extraWidth;
+					OffsetRect( &SMenu[MN_MAININTERFACE].nField[hudField].rCheakBox, extraWidth, 0 );
+				}
+			}
+		}
+	}
+
 	}
 	{
 	/////////////////////////////////////////////////////////////////////////////////
 // 메인 메뉴 설명 메뉴 
 	SMenu[MN_MAIN_EXPLAIN].x=0;
-	SMenu[MN_MAIN_EXPLAIN].y=371+GABY_SCREEN*2;
+	SMenu[MN_MAIN_EXPLAIN].y=SMenu[MN_MAININTERFACE].y;
 	SMenu[MN_MAIN_EXPLAIN].CheakType=0;
 	SMenu[MN_MAIN_EXPLAIN].nFieldCount=1;  
 

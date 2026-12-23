@@ -4517,8 +4517,8 @@ void GetDivedeMagicByClass( )
 void CMagicOnCheck::SetMagicOn( int n )
 { 
 	num = n; 
-	x = SMenu[MN_MAININTERFACE].x+HOTKEY_ICON_POS_X +21;
-	y = SMenu[MN_MAININTERFACE].y+HOTKEY_ICON_POS_Y +21; 
+	x = SMenu[MN_MAININTERFACE].x+SMenu[MN_MAININTERFACE].nField[HOT_KEY_FIELD].x +21;
+	y = SMenu[MN_MAININTERFACE].y+SMenu[MN_MAININTERFACE].nField[HOT_KEY_FIELD].y +21; 
 }
 
 int GetTextImageWidth( char *buf )	// 문자열의 그림 이미지  총 넓이 구하기
