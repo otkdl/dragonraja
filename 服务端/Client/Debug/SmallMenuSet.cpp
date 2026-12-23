@@ -5355,7 +5355,7 @@ void SmallMenuSet()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // 아이템 설명 창
 
-	SMenu[MN_ITEM_MESSAGEBOX].x=193;
+	SMenu[MN_ITEM_MESSAGEBOX].x=CENTER_X;
 	SMenu[MN_ITEM_MESSAGEBOX].y=76;
 	SMenu[MN_ITEM_MESSAGEBOX].nImageNumber=706;
 	SMenu[MN_ITEM_MESSAGEBOX].nFieldCount=2;
@@ -8133,7 +8133,7 @@ void SmallMenuSet()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////	
 // 특정 파일의 텍스트를 출력하는 ok cancel 박스
 	
-	SMenu[MN_OKCANCEL_FILE_TEXT].x=GABX_SCREEN;
+	SMenu[MN_OKCANCEL_FILE_TEXT].x=CENTER_X;
 	SMenu[MN_OKCANCEL_FILE_TEXT].y=10;
 	SMenu[MN_OKCANCEL_FILE_TEXT].nImageNumber=0;
 	SMenu[MN_OKCANCEL_FILE_TEXT].nFieldCount=5;
@@ -8511,7 +8511,7 @@ void SmallMenuSet()
 
 ///////////////////////////////////////////////////////////////////////////////////////////
 // html 형식의 text 출력 하는 메세지 박스
-	SMenu[MN_HTML_MESSAGEBOX].x=290;
+	SMenu[MN_HTML_MESSAGEBOX].x=CENTER_X;
 	SMenu[MN_HTML_MESSAGEBOX].y=50;
 	SMenu[MN_HTML_MESSAGEBOX].nImageNumber=13;
 	SMenu[MN_HTML_MESSAGEBOX].nImageType=SMALL_ETC;
@@ -8935,7 +8935,7 @@ void CommonMenuSet()
 /////////////////////////////////////////////////////////////////////////////////////////
 // OK, CACEL 달린 메시지 박스
 	
-	SMenu[MN_OKCANCEL_MESSAGEBOX].x=GABX_SCREEN;
+	SMenu[MN_OKCANCEL_MESSAGEBOX].x=CENTER_X;
 	SMenu[MN_OKCANCEL_MESSAGEBOX].y=0;
 	SMenu[MN_OKCANCEL_MESSAGEBOX].nImageNumber=0;
 	SMenu[MN_OKCANCEL_MESSAGEBOX].nFieldCount=5;
@@ -8980,7 +8980,7 @@ void CommonMenuSet()
 /////////////////////////////////////////////////////////////////////////////////////////
 // OK 달린 메시지 박스
 	
-	SMenu[MN_OK_MESSAGEBOX].x=GABY_SCREEN;
+	SMenu[MN_OK_MESSAGEBOX].x=CENTER_X;
 	SMenu[MN_OK_MESSAGEBOX].y=0;
 	SMenu[MN_OK_MESSAGEBOX].nImageNumber=0;
 	SMenu[MN_OK_MESSAGEBOX].nFieldCount=5;
@@ -9022,7 +9022,7 @@ void CommonMenuSet()
 // 스크립트에서 사용하는 메시지 박스
 	// 020701 YGI
 
-	SMenu[MN_DEFAULT_MESSAGEBOX].x=290;
+	SMenu[MN_DEFAULT_MESSAGEBOX].x=CENTER_X;
 	SMenu[MN_DEFAULT_MESSAGEBOX].y=50;
 	SMenu[MN_DEFAULT_MESSAGEBOX].nImageNumber=13;
 	SMenu[MN_DEFAULT_MESSAGEBOX].nImageType=SMALL_ETC;
@@ -9075,7 +9075,7 @@ void CommonMenuSet()
 
 
 	// acer4
-	SMenu[MN_DEFAULT_MESSAGEBOX2].x=290;
+	SMenu[MN_DEFAULT_MESSAGEBOX2].x=CENTER_X;
 	SMenu[MN_DEFAULT_MESSAGEBOX2].y=50;
 	SMenu[MN_DEFAULT_MESSAGEBOX2].nImageNumber=13;
 	SMenu[MN_DEFAULT_MESSAGEBOX2].nImageType=SMALL_ETC;
