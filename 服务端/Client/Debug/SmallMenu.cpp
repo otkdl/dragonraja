@@ -7676,6 +7676,12 @@ int ViewSmallMap2( int x, int y )
 	mapnumber = g_SmallMapNumber;
 	
 	Spr *s = &small_map_spr[0];
+	// DR-WIDE-B4: center the map on the native canvas and publish the same
+	// origin to house marker fields and their hit rectangles.
+	x = (ClientWidth() - s->xl) / 2;
+	y = (ClientHeight() - s->yl) / 2;
+	SMenu[MN_SMALL_MAP].x = x;
+	SMenu[MN_SMALL_MAP].y = y;
 	PutCompressedImageFX( x+s->ox, y+s->oy, s ,22,1);
 	{
 		//int max = (g_Map.file.wWidth > g_Map.file.wHeight)?g_Map.file.wWidth:g_Map.file.wHeight;
@@ -7727,7 +7733,7 @@ int ViewSmallMap2( int x, int y )
 		}
 		
 		Spr *chspr = 	GetSprOfMenu( NATION_NOW_IMG,iClassImageNo);
-		PutCompressedImage( mx + chspr->ox-(4), my + chspr->oy-chspr->yl, chspr );
+		PutCompressedImage( x + mx + chspr->ox-(4), y + my + chspr->oy-chspr->yl, chspr );
 		
 		if( quest_dot.map_num == MapNumber && quest_dot.on >0 )
 		{
@@ -7738,7 +7744,7 @@ int ViewSmallMap2( int x, int y )
 				for( int j=-2; j<3; j++ )
 				{
 					if( abs(i)+abs(j) > 2 ) continue;
-					PutDot( mx+i, my+j, RGB16(count, count, 255) );	
+					PutDot( x + mx+i, y + my+j, RGB16(count, count, 255) );	
 				}
 				
 				quest_dot--;
@@ -7756,7 +7762,7 @@ int ViewSmallMap2( int x, int y )
 					for( int j=-2; j<3; j++ )
 					{
 						if( abs(i)+abs(j) > 2 ) continue;
-						PutDot( mx+i, my+j, RGB16(255, count, count) );	
+						PutDot( x + mx+i, y + my+j, RGB16(255, count, count) );	
 					}
 			}
 			scan_target_view_time --;
