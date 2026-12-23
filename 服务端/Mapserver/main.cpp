@@ -343,8 +343,11 @@ int InitDRMapServerDatas(void)
         MyLog(LOG_FATAL, "Invalid Operations rates in MapServer.ini (valid percent: 10..1000)");
         return 0;
     }
-    MyLog(LOG_NORMAL, "Operations rates: combat=%d%% npc-draws=%d%%",
-          CurrentOperationsRates().experiencePercent, CurrentOperationsRates().dropPercent);
+    MyLog(LOG_NORMAL, "Operations rates: combat=%d%% npc-draws=%d%% gold=%d%% work-exp=%d%% work-success=%d%% work-output=%d%% work-speed=%d%%",
+          CurrentOperationsRates().experiencePercent, CurrentOperationsRates().dropPercent,
+          CurrentOperationsRates().goldDropPercent, CurrentOperationsRates().workSkillExpPercent,
+          CurrentOperationsRates().workSuccessPercent, CurrentOperationsRates().workOutputPercent,
+          CurrentOperationsRates().workSpeedPercent);
     if (!CurrentOperationsRates().reported) MyLog(LOG_FATAL, "Could not write operations-loaded.json; manager cannot confirm loaded rates");
 	srand( (unsigned)time( NULL ) );
 	

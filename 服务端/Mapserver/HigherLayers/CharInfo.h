@@ -190,6 +190,8 @@ struct CHAR_DATA
 	POS				cur_skillPOS;
 	char			cur_skillTargetName[31];//020531 lsw
 	DWORD			exetime_skill; // 실행될 Skill의 시간.
+	ULONGLONG		exetime_skill_ms; // monotonic GetTickCount64 deadline for work skills
+	ULONGLONG		work_skill_gate_ms; // non-100 work-skill only GetTickCount64 start gate
 
 	short int		MaxWizardSpell ;
 	short int		MaxPriestSpell ;
