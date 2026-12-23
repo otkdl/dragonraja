@@ -1,6 +1,7 @@
 ﻿#include "..\stdafx.h"
 #include "DefaultHeader.h"
 #include "CombatShotServer.h"
+#include "Area.h"
 
 #include "../LowerLayers/mylog.h" //!!
 #include "CItem.h"
@@ -19,6 +20,8 @@
 #include "RegenManager.h"
 #include "UserManager.h"
 #include "GameplaySafety.h"
+
+extern SORT_DATA PC_TABLE[DRAGON_MAX_CONNECTIONS_+1];
 
 extern bool UsesRegularMonsterRespawn(CHARLIST* npc);
 
@@ -297,6 +300,45 @@ int calcRangeCorrection(CHARLIST *a, CHARLIST *d )
 	return 	range_corr;
 }	
 
+// Fixed, server-authoritative party experience qualification.  This is
+// deliberately independent from the player's AOI/area_tbl: legacy addEXP used
+// BoxAndDotCrash(a->MoveSx-15, a->MoveSy-15, 30, 30, ...), whose inclusive
+// bounds mean abs(tile delta) <= 15 on both axes.
+int CollectPartyExpCandidates(CHARLIST* a, CHARLIST* candidates[], int capacity)
+{
+	int count = 0;
+	if (!a || !candidates || capacity <= 0) return 0;
+	for (int index = 0; index < PC_COUNT; ++index)
+	{
+		const int candidateId = PC_TABLE[index].ID;
+		if (candidateId == a->GetServerID()) continue;
+		CHARLIST* candidate = ::CheckServerId(candidateId);
+		if (!candidate || candidate->IsDead()) continue;
+		if (!DragonWideArea::WithinPartyExpShareRange(
+			a->MoveSx, a->MoveSy, candidate->MoveSx, candidate->MoveSy)) continue;
+
+		bool eligiblePartyMember = false;
+		for (int partyIndex = 0; partyIndex < MAX_PARTY_MEMBER; ++partyIndex)
+		{
+			if (a->party[partyIndex].On &&
+				!stricmp(a->party[partyIndex].Name, candidate->Name) &&
+				abs(a->GetLevel() - candidate->GetLevel()) <= ENABLE_PARTY_LEVEL)
+			{
+				eligiblePartyMember = true;
+				break;
+			}
+		}
+		if (!eligiblePartyMember) continue;
+
+		bool alreadyAdded = false;
+		for (int member = 0; member < count; ++member)
+			if (candidates[member] == candidate) { alreadyAdded = true; break; }
+		if (!alreadyAdded && count < capacity)
+			candidates[count++] = candidate;
+	}
+	return count;
+}
+
 int addEXP(CHARLIST *a, CHARLIST *d, int criteria, int damage )
 {	//< CSD-030509
 	if (a == NULL || d == NULL) return 0;
@@ -488,48 +530,7 @@ int addEXP(CHARLIST *a, CHARLIST *d, int criteria, int damage )
 
 		if( partexpflag == 1  ) // ???? ???????, ??? ??? ???. 
 		{
-			AREA *aa = connections[a->GetServerID()].area_tbl;
-
-			for( i = 0; i < MAX_AREA_BUFFER; i ++)
-			{			
-				if( aa[i].bAlive == TRUE )
-				{		
-					switch( aa[i].Type )
-					{						
-					case 1:
-						{
-							CHARLIST *tt = ::CheckServerId(aa[i].ID);
-
-							if (tt != NULL && !tt->IsDead())
-							{
-								if( BoxAndDotCrash( a->MoveSx - 15,  a->MoveSy - 15, 30, 30, tt->MoveSx, tt->MoveSy ) )
-								{	
-									for (int i = 0; i < MAX_PARTY_MEMBER; i++)
-									{
-										if (a->party[i].On && !stricmp(a->party[i].Name, tt->Name))
-										{   // ????? ?? ??
-											if (abs(a->GetLevel() - tt->GetLevel()) <= ENABLE_PARTY_LEVEL)
-											{   //< CSD-030806 : ????? 35???? ??? ??
-												goto YES_FIND_PARTY_;
-											}	//> CSD-030806
-										}
-									}
-									continue;
-	YES_FIND_PARTY_:// ??? ???  tc != 0 ? ??. 
-									bool alreadyAdded = false;
-									for (int member = 0; member < tc; ++member)
-										if (ttt[member] == tt) alreadyAdded = true;
-									if (!alreadyAdded && tc < MAX_PARTY_MEMBER)
-										ttt[tc++] = tt;
-								}		
-							}
-
-							break;
-						}
-					default:	continue;
-					}		
-				}		
-			}	
+			tc = CollectPartyExpCandidates(a, ttt, MAX_PARTY_MEMBER);
 		}
 
 		a->ChangeUpAddExp(exp, d->IsNpc()); // CSD-TW-030624		

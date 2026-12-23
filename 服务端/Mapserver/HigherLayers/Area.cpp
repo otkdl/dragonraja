@@ -594,28 +594,10 @@ int SendRemoveArea(t_connection c[], int cn, int type, int id)
 
 int GetAreaTableCount(t_connection c[], int cn, int type)
 {
-	if (type == 0) // PC
-	{
-		for (int i = 0; i < MAX_AREA_BUFFER; ++i)
-		{
-			if (c[cn].area_tbl[i].bAlive == FALSE)
-			{
-				return i;
-			}
-		}
-	}
-	else // NPC
-	{
-		for (int i = 0; i < MAX_AREA_BUFFER; ++i)
-		{
-			if (NPCList[cn].area_tbl[i].bAlive == FALSE)
-			{
-				return i;
-			}
-		}
-	}
-	
-	return -1;
+	// Shared bounded lookup.  The caller logs a full table; this helper only reports it.
+	return type == 0
+		? DragonWideArea::FindFirstFreeAreaSlot(c[cn].area_tbl, MAX_AREA_BUFFER)
+		: DragonWideArea::FindFirstFreeAreaSlot(NPCList[cn].area_tbl, MAX_AREA_BUFFER);
 }
 
 int AddAreaNPCTable(t_connection c[], int cn, int type, int id)
@@ -648,7 +630,11 @@ int AddAreaTable(t_connection c[], int cn, int type, int id)
 {	
 	if (type == 2) // NPC
 	{
-		AddAreaNPCTable(c, cn, type, id);
+		if (AddAreaNPCTable(c, cn, type, id) < 0)
+		{
+			MyLog(LOG_FATAL, "AREA table full: owner=%d kind=NPC-reverse capacity=%d", id, MAX_AREA_BUFFER);
+			return -1;
+		}
 	}
 	
 	for (int i = 0; i < MAX_AREA_BUFFER; ++i)
@@ -666,6 +652,7 @@ int AddAreaTable(t_connection c[], int cn, int type, int id)
 
 	if (cnt < 0)
 	{
+		MyLog(LOG_FATAL, "AREA table full: owner=%d type=%d capacity=%d", cn, type, MAX_AREA_BUFFER);
 		return -1;
 	}
 
