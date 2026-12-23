@@ -27,6 +27,7 @@ extern struct				CItem_List Item_Ref ;
 extern cLocalWarfield*		g_pLocalWarfield;			// LTS NEW LOCALWAR
 
 extern void SendAttackNPCArea( t_connection c[], int npc );
+extern int GetConnectionAreaHighWater(int cn);
 extern void SendViewTypeChange( int cn, int viewtype );
 
 extern inline int IsNKNation( LPCHARLIST ch );
@@ -1515,7 +1516,7 @@ void SendReadyMoveDate( int cn )
 	int id;
 	t_packet packet;
 	
-	for( int i = 0 ; i <  MAX_AREA_BUFFER ; i ++)
+	for( int i = 0 ; i <  GetConnectionAreaHighWater(cn) ; i ++)
 	{
 		if( a[i].bAlive )
 		{

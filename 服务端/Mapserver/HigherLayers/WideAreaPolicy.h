@@ -90,12 +90,48 @@ inline bool WithinPartyExpShareRange(int actorTileX, int actorTileY,
 }
 
 template <typename Entry>
-inline int FindFirstFreeAreaSlot(const Entry* table, int capacity)
+inline int FindFirstFreeAreaSlot(const Entry* table, int capacity, int highWater)
 {
     if (!table || capacity <= 0) return -1;
-    for (int i = 0; i < capacity; ++i)
+    if (highWater < 0) highWater = 0;
+    if (highWater > capacity) highWater = capacity;
+    for (int i = 0; i < highWater; ++i)
         if (table[i].bAlive == 0) return i;
+    return highWater < capacity ? highWater : -1;
+}
+
+template <typename Entry>
+inline int FindFirstFreeAreaSlot(const Entry* table, int capacity)
+{
+    return FindFirstFreeAreaSlot(table, capacity, capacity);
+}
+
+// Area tables keep a per-owner high-water mark instead of scanning all 8192
+// slots.  All slot creation/removal must go through these helpers so the mark
+// can never drop below a live entry.
+template <typename Entry>
+inline int FindAreaEntryIndex(const Entry* table, int highWater, int type, int id)
+{
+    if (!table) return -1;
+    for (int i = 0; i < highWater; ++i)
+        if (table[i].bAlive != 0 && table[i].Type == type && table[i].ID == id)
+            return i;
     return -1;
+}
+
+template <typename Entry>
+inline void MarkAreaSlotAlive(const Entry* table, int& highWater, int slot)
+{
+    (void)table;
+    if (slot >= highWater) highWater = slot + 1;
+}
+
+template <typename Entry>
+inline void ClearAreaSlot(Entry* table, int& highWater, int slot)
+{
+    if (!table || slot < 0 || slot >= highWater) return;
+    table[slot].bAlive = 0;
+    while (highWater > 0 && table[highWater - 1].bAlive == 0) --highWater;
 }
 }
 

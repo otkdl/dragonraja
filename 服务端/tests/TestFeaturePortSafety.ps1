@@ -28,6 +28,13 @@ $wideProduction += Get-ProductionSection '服务端/Mapserver/HigherLayers/OP_Ba
 [IO.File]::WriteAllBytes((Join-Path $output 'WideAreaGameplayProduction.inc'),
     $encoding.GetBytes($wideProduction))
 
+$areaRelationship = Get-ProductionSection '服务端/Mapserver/HigherLayers/Area.cpp' `
+    'int GetAreaTableCount(t_connection c[], int cn, int type)' 'int CommandAllItem('
+$areaRelationship += Get-ProductionSection '服务端/Mapserver/HigherLayers/Area.cpp' `
+    'int RemoveAllItem(t_connection c[], int n)' 'int SetArea(int Cmd, int Id)'
+[IO.File]::WriteAllBytes((Join-Path $output 'AreaRelationshipProduction.inc'),
+    $encoding.GetBytes($areaRelationship))
+
 $adapterSource = [IO.File]::ReadAllText((Join-Path $root '服务端/Client/Debug/AutoPlayActions.cpp'))
 $adapterStart = $adapterSource.IndexOf('namespace DragonAutoPlayClient')
 if ($adapterStart -lt 0) { throw 'Missing auto play adapter namespace' }
@@ -40,7 +47,7 @@ $vcvars = 'C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Aux
 if (!(Test-Path -LiteralPath $vcvars)) { throw 'Visual Studio C++ build tools not found' }
 $commands = @('@echo off', "call `"$vcvars`" >nul", 'if errorlevel 1 exit /b 1')
 foreach ($test in @('FeaturePortSafetyTest', 'GameplaySafetyTest', 'AutoPlayActionsTest',
-    'WideAreaPolicyTest', 'WideAreaGameplayTest')) {
+    'WideAreaPolicyTest', 'WideAreaGameplayTest', 'AreaRelationshipTest')) {
     $source = Join-Path $PSScriptRoot "$test.cpp"
     $executable = Join-Path $output "$test.exe"
     $object = Join-Path $output "$test.obj"

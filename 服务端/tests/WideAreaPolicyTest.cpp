@@ -38,6 +38,7 @@ static_assert(AreaTableCapacity > (2 * AoiAddHalfX / TileSize + 1) *
     "capacity exceeds one live entry per tile position in the ADD rectangle");
 
 struct AreaEntry { int bAlive; };
+struct TypedAreaEntry { int bAlive; int Type; int ID; };
 
 static void TestShotEnvelope()
 {
@@ -105,12 +106,47 @@ static void TestAreaCapacity()
     assert(FindFirstFreeAreaSlot(static_cast<const AreaEntry*>(nullptr), 4) == -1);
 }
 
+static void TestAreaHighWater()
+{
+    TypedAreaEntry table[8] = {};
+    int high = 0;
+    assert(FindFirstFreeAreaSlot(table, 8, high) == 0);
+    table[0].bAlive = 1; MarkAreaSlotAlive(table, high, 0);
+    assert(high == 1);
+    table[1].bAlive = 1; MarkAreaSlotAlive(table, high, 1);
+    assert(high == 2);
+    assert(FindFirstFreeAreaSlot(table, 8, high) == 2);
+    table[2].bAlive = 1; MarkAreaSlotAlive(table, high, 2);
+    assert(high == 3);
+    // Only the active prefix is scanned: the eighth slot is untouched here.
+    assert(FindFirstFreeAreaSlot(table, 8, high) == 3);
+    table[1].Type = 7; table[1].ID = 42;
+    assert(FindAreaEntryIndex(table, high, 7, 42) == 1);
+    assert(FindAreaEntryIndex(table, high, 7, 43) == -1);
+    ClearAreaSlot(table, high, 1);
+    assert(high == 3 && table[1].bAlive == 0);
+    assert(FindFirstFreeAreaSlot(table, 8, high) == 1);
+    ClearAreaSlot(table, high, 2);
+    assert(high == 1 && table[2].bAlive == 0);
+    ClearAreaSlot(table, high, 0);
+    assert(high == 0 && table[0].bAlive == 0);
+    assert(FindFirstFreeAreaSlot(table, 8, high) == 0);
+    // Filling the bounded prefix never scans or writes past capacity.
+    for (int i = 0; i < 8; ++i) { table[i].bAlive = 1; MarkAreaSlotAlive(table, high, i); }
+    assert(high == 8 && FindFirstFreeAreaSlot(table, 8, high) == -1);
+    ClearAreaSlot(table, high, 7);
+    assert(high == 7 && FindFirstFreeAreaSlot(table, 8, high) == 7);
+    ClearAreaSlot(table, high, 100); // out-of-range clears are ignored
+    assert(high == 7);
+}
+
 int main()
 {
     TestShotEnvelope();
     TestRewardRange();
     TestPartyExpRange();
     TestAreaCapacity();
+    TestAreaHighWater();
     std::puts("Wide-area bounds, gameplay ranges, and capacity boundary passed");
     return 0;
 }

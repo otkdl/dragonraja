@@ -19,6 +19,15 @@ int PC_COUNT = 0;
 int NPC_COUNT = 0;
 int ITEM_COUNT = 0;
 int CMD_AREA_COUNT = 0;
+
+// Per-owner high-water marks for the 8192-slot area tables.  Only live
+// entries (and trailing holes) are scanned; all slot changes use the
+// checked helpers in WideAreaPolicy.h so these marks stay authoritative.
+static int g_connectionAreaHigh[DRAGON_MAX_CONNECTIONS_ + 1] = {};
+static int g_npcAreaHigh[MAX_NPC_LIST] = {};
+int GetConnectionAreaHighWater(int cn) { return g_connectionAreaHigh[cn]; }
+static int NpcAreaHigh(int npc) { return g_npcAreaHigh[npc]; }
+
 // 2000/11/09, chan78 :: New CastMe2Other()
 void CastMe2Other(int cn, t_packet *packet)
 {
@@ -26,7 +35,7 @@ void CastMe2Other(int cn, t_packet *packet)
 	
 	if (connections[cn].dwAgentConnectionIndex)
 	{
-		for (int i = 0; i < MAX_AREA_BUFFER; ++i) 
+		for (int i = 0; i < GetConnectionAreaHighWater(cn); ++i)
 		{
 			if (connections[cn].area_tbl[i].bAlive == TRUE)
 			{
@@ -65,7 +74,7 @@ void CastNPC2Other(int npc, t_packet *packet)
 {	// NPC를 가지고 있는 모든 PC에게 뿌려준다. 
 	 for (int i = 0; i < PC_COUNT; ++i)
 	 {
-		for (int j = 0; j < MAX_AREA_BUFFER; ++j)
+		for (int j = 0; j < GetConnectionAreaHighWater(PC_TABLE[i].ID); ++j)
 		{
 			if (connections[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
 			{
@@ -104,7 +113,7 @@ void SendModifyPositionNPC( t_connection c[], int ch )
 
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		for (int j = 0; j < MAX_AREA_BUFFER; ++j)
+		for (int j = 0; j < GetConnectionAreaHighWater(PC_TABLE[i].ID); ++j)
 		{
 			if (c[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
 			{
@@ -167,7 +176,7 @@ void RecvNPCModifyPos( int cn, int id, int mx, int my )
 		
 	for (int i = 0; i < PC_COUNT; ++i)
 	{	
-		for (int j = 0; j < MAX_AREA_BUFFER; ++j)
+		for (int j = 0; j < GetConnectionAreaHighWater(PC_TABLE[i].ID); ++j)
 		{
 			if (connections[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
 			{
@@ -207,7 +216,7 @@ void SendMoveNPCArea(t_connection c[], int npc )
 
 	for(i = 0; i < PC_COUNT; i ++)
 	{
-		for(j = 0; j < MAX_AREA_BUFFER; j ++)
+		for(j = 0; j < GetConnectionAreaHighWater(PC_TABLE[i].ID); j ++)
 		{
 			if(c[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
 			{
@@ -334,7 +343,7 @@ void SendChatArea(const int cn, t_packet *packet)
 	packet->u.server_chat_data.length		= iLen;///다행히 위에서 255로 막는다
 
 	t_connection *pConnect = &connections[cn];
-	for( int i = 0; i < MAX_AREA_BUFFER; i++ ) 
+	for( int i = 0; i < GetConnectionAreaHighWater(cn); i++ )
 	{
 		if( TRUE != pConnect->area_tbl[i].bAlive){continue;}
 		if( pConnect->area_tbl[i].Type == 1
@@ -594,324 +603,319 @@ int SendRemoveArea(t_connection c[], int cn, int type, int id)
 
 int GetAreaTableCount(t_connection c[], int cn, int type)
 {
-	// Shared bounded lookup.  The caller logs a full table; this helper only reports it.
 	return type == 0
-		? DragonWideArea::FindFirstFreeAreaSlot(c[cn].area_tbl, MAX_AREA_BUFFER)
-		: DragonWideArea::FindFirstFreeAreaSlot(NPCList[cn].area_tbl, MAX_AREA_BUFFER);
+		? DragonWideArea::FindFirstFreeAreaSlot(c[cn].area_tbl, MAX_AREA_BUFFER, g_connectionAreaHigh[cn])
+		: DragonWideArea::FindFirstFreeAreaSlot(NPCList[cn].area_tbl, MAX_AREA_BUFFER, g_npcAreaHigh[cn]);
+}
+
+static int EraseNpcAreaEntry(int npcId, int type, int id)
+{
+	int removed = 0;
+	for (;;)
+	{
+		const int slot = DragonWideArea::FindAreaEntryIndex(
+			NPCList[npcId].area_tbl, g_npcAreaHigh[npcId], type, id);
+		if (slot < 0) break;
+		DragonWideArea::ClearAreaSlot(NPCList[npcId].area_tbl, g_npcAreaHigh[npcId], slot);
+		++removed;
+	}
+	return removed;
+}
+
+static int EraseConnectionAreaEntry(t_connection c[], int owner, int type, int id, bool notify)
+{
+	int removed = 0;
+	for (;;)
+	{
+		const int slot = DragonWideArea::FindAreaEntryIndex(
+			c[owner].area_tbl, g_connectionAreaHigh[owner], type, id);
+		if (slot < 0) break;
+		DragonWideArea::ClearAreaSlot(c[owner].area_tbl, g_connectionAreaHigh[owner], slot);
+		++removed;
+		if (notify) SendRemoveArea(c, owner, type, id);
+	}
+	return removed;
+}
+
+static void ClearAllNpcAreaEntries(int npcId)
+{
+	memset(NPCList[npcId].area_tbl, 0, sizeof(NPCList[npcId].area_tbl));
+	g_npcAreaHigh[npcId] = 0;
 }
 
 int AddAreaNPCTable(t_connection c[], int cn, int type, int id)
 {
-	for (int i = 0; i < MAX_AREA_BUFFER; ++i)
+	for (int i = 0; i < g_npcAreaHigh[id]; ++i)
 	{
-		if (NPCList[id].area_tbl[i].bAlive == TRUE)
-		{
-			if (NPCList[id].area_tbl[i].Type == 1 && NPCList[id].area_tbl[i].ID == cn)
-			{
-				return 0;
-			}
-		}
+		if (NPCList[id].area_tbl[i].bAlive == TRUE &&
+			NPCList[id].area_tbl[i].Type == 1 && NPCList[id].area_tbl[i].ID == cn)
+			return 0;
 	}
 
-	int cnt = GetAreaTableCount(c, id, 1);
-
-	if (cnt < 0)
-	{
-		return -1;
-	}
+	const int cnt = GetAreaTableCount(c, id, 1);
+	if (cnt < 0) return -1;
 
 	NPCList[id].area_tbl[cnt].Type = 1;
 	NPCList[id].area_tbl[cnt].ID = cn;
 	NPCList[id].area_tbl[cnt].bAlive = TRUE;
+	DragonWideArea::MarkAreaSlotAlive(NPCList[id].area_tbl, g_npcAreaHigh[id], cnt);
 	return 1;
 }
 
 int AddAreaTable(t_connection c[], int cn, int type, int id)
-{	
+{
 	if (type == 2) // NPC
 	{
-		if (AddAreaNPCTable(c, cn, type, id) < 0)
+		const int reverse = AddAreaNPCTable(c, cn, type, id);
+		if (reverse < 0)
 		{
 			MyLog(LOG_FATAL, "AREA table full: owner=%d kind=NPC-reverse capacity=%d", id, MAX_AREA_BUFFER);
 			return -1;
 		}
 	}
-	
-	for (int i = 0; i < MAX_AREA_BUFFER; ++i)
-	{
-		if (c[cn].area_tbl[i].bAlive == TRUE)
-		{
-			if (c[cn].area_tbl[i].Type == type && c[cn].area_tbl[i].ID == id)
-			{
-				return 0;
-			}
-		}
-	}
-	
-	const int cnt = GetAreaTableCount(c, cn, 0);
 
+	if (DragonWideArea::FindAreaEntryIndex(c[cn].area_tbl,
+		g_connectionAreaHigh[cn], type, id) >= 0)
+		return 0;
+
+	const int cnt = GetAreaTableCount(c, cn, 0);
 	if (cnt < 0)
 	{
-		MyLog(LOG_FATAL, "AREA table full: owner=%d type=%d capacity=%d", cn, type, MAX_AREA_BUFFER);
+		// A failed pair must not keep the reverse half.  This also cleans up
+		// a pre-existing half left by an older build before retrying.
+		if (type == 2) EraseNpcAreaEntry(id, 1, cn);
+		MyLog(LOG_FATAL, "AREA table full: owner=%d type=%d capacity=%d (relationship rolled back)", cn, type, MAX_AREA_BUFFER);
 		return -1;
 	}
 
 	c[cn].area_tbl[cnt].Type = type;
 	c[cn].area_tbl[cnt].ID = id;
 	c[cn].area_tbl[cnt].bAlive = TRUE;
+	DragonWideArea::MarkAreaSlotAlive(c[cn].area_tbl, g_connectionAreaHigh[cn], cnt);
 	SendAddArea(c, cn, type, id);
-	
+	return 1;
+}
+
+// Player visibility is a symmetric pair.  Preflight both tables before adding
+// either edge; roll back a newly sent edge if the opposite add still fails.
+static int EnsurePlayerAreaPair(t_connection c[], int cn, int other)
+{
+	const int forward = DragonWideArea::FindAreaEntryIndex(
+		c[cn].area_tbl, g_connectionAreaHigh[cn], 1, other);
+	const int reverse = DragonWideArea::FindAreaEntryIndex(
+		c[other].area_tbl, g_connectionAreaHigh[other], 1, cn);
+	if (forward >= 0 && reverse >= 0) return 1;
+
+	if (forward < 0 && DragonWideArea::FindFirstFreeAreaSlot(
+		c[cn].area_tbl, MAX_AREA_BUFFER, g_connectionAreaHigh[cn]) < 0)
+	{
+		MyLog(LOG_FATAL, "AREA table full: owner=%d type=1 capacity=%d (pair forward)", cn, MAX_AREA_BUFFER);
+		return -1;
+	}
+	if (reverse < 0 && DragonWideArea::FindFirstFreeAreaSlot(
+		c[other].area_tbl, MAX_AREA_BUFFER, g_connectionAreaHigh[other]) < 0)
+	{
+		MyLog(LOG_FATAL, "AREA table full: owner=%d type=1 capacity=%d (pair reverse)", other, MAX_AREA_BUFFER);
+		return -1;
+	}
+
+	bool addedForward = false;
+	if (forward < 0)
+	{
+		const int result = AddAreaTable(c, cn, 1, other);
+		if (result < 0) return -1;
+		addedForward = (result == 1);
+	}
+	if (reverse < 0)
+	{
+		const int result = AddAreaTable(c, other, 1, cn);
+		if (result < 0)
+		{
+			if (addedForward) EraseConnectionAreaEntry(c, cn, 1, other, true);
+			return -1;
+		}
+	}
 	return 1;
 }
 
 int CheckAreaPC(t_connection c[], int cn, int ID)
 {
-	if (c[ID].chrlst.X >= c[cn].chrlst.X-ADD_AREA_X && 
+	if (c[ID].chrlst.X >= c[cn].chrlst.X-ADD_AREA_X &&
 	    c[ID].chrlst.X <= c[cn].chrlst.X+ADD_AREA_X &&
 	    c[ID].chrlst.Y >= c[cn].chrlst.Y-ADD_AREA_Y &&
 	    c[ID].chrlst.Y <= c[cn].chrlst.Y+ADD_AREA_Y)
 	{
-		if (AddAreaTable(c, cn, 1, ID) < 0)
-		{
-			return -1;
-		}
-
+		if (EnsurePlayerAreaPair(c, cn, ID) < 0) return -1;
 		return 1;
 	}
-
 	return 0;
 }
-	
+
 int CheckAreaAllPC(t_connection c[], int cn)
-{	
+{
+	bool failed = false;
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		if (PC_TABLE[i].ID != cn)
-		{
-			if (CheckAreaPC(c, cn, PC_TABLE[i].ID) == 1)
-			{
-				AddAreaTable(c, PC_TABLE[i].ID, 1, cn);
-			}
-		}
+		if (PC_TABLE[i].ID != cn && CheckAreaPC(c, cn, PC_TABLE[i].ID) < 0)
+			failed = true;
 	}
-	
+
 	for (int j = 0; j < NPC_COUNT; ++j)
 	{
-		if (NPC_TABLE[j].X >= c[cn].chrlst.X-ADD_AREA_X && 
-			NPC_TABLE[j].X <= c[cn].chrlst.X+ADD_AREA_X && 
-			NPC_TABLE[j].Y >= c[cn].chrlst.Y-ADD_AREA_Y && 
+		if (NPC_TABLE[j].X >= c[cn].chrlst.X-ADD_AREA_X &&
+			NPC_TABLE[j].X <= c[cn].chrlst.X+ADD_AREA_X &&
+			NPC_TABLE[j].Y >= c[cn].chrlst.Y-ADD_AREA_Y &&
 			NPC_TABLE[j].Y <= c[cn].chrlst.Y+ADD_AREA_Y)
 		{
-			if (AddAreaTable(c, cn, 2, NPC_TABLE[j].ID) < 0)
-			{
-				break;
-			}
+			if (AddAreaTable(c, cn, 2, NPC_TABLE[j].ID) < 0) failed = true;
 		}
 	}
-	
+
 	for (int k = 0; k < ITEM_COUNT; ++k)
 	{
-		if (ITEM_TABLE[k].X >= c[cn].chrlst.X-ADD_AREA_X && 
-		    ITEM_TABLE[k].X <= c[cn].chrlst.X+ADD_AREA_X && 
-		    ITEM_TABLE[k].Y >= c[cn].chrlst.Y-ADD_AREA_Y && 
-		    ITEM_TABLE[k].Y <= c[cn].chrlst.Y+ADD_AREA_Y)
+		if (ITEM_TABLE[k].X >= c[cn].chrlst.X-ADD_AREA_X &&
+			ITEM_TABLE[k].X <= c[cn].chrlst.X+ADD_AREA_X &&
+			ITEM_TABLE[k].Y >= c[cn].chrlst.Y-ADD_AREA_Y &&
+			ITEM_TABLE[k].Y <= c[cn].chrlst.Y+ADD_AREA_Y)
 		{
-			if (AddAreaTable(c, cn, 3, ITEM_TABLE[k].ID) < 0)
-			{
-				break;
-			}
+			if (AddAreaTable(c, cn, 3, ITEM_TABLE[k].ID) < 0) failed = true;
 		}
 	}
-	
-	return 1;
+	return failed ? -1 : 1;
 }
 
 void RemoveAllPC(t_connection c[], int cn)
 {
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		if (PC_TABLE[i].ID != cn)
-		{
-			for (int j = 0; j < MAX_AREA_BUFFER; ++j)
-			{
-				if (c[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
-				{
-					if (c[PC_TABLE[i].ID].area_tbl[j].Type == 1 && c[PC_TABLE[i].ID].area_tbl[j].ID == cn)
-					{
-						c[PC_TABLE[i].ID].area_tbl[j].bAlive = FALSE;
-						SendRemoveArea(c, PC_TABLE[i].ID, 1, cn);
-					}
-				}
-			}
-		}
+		const int other = PC_TABLE[i].ID;
+		if (other != cn) EraseConnectionAreaEntry(c, other, 1, cn, true);
+	}
+	// The reverse NPC->player tables must not retain a disconnected player.
+	for (int npc = NPC_LIST_START; npc < MAX_NPC_LIST; ++npc)
+	{
+		if (g_npcAreaHigh[npc] > 0) EraseNpcAreaEntry(npc, 1, cn);
 	}
 }
 
 int RemoveAreaAllPC(t_connection c[], int cn)
 {
-	for (int i = 0; i < MAX_AREA_BUFFER; ++i)
+	for (int i = 0; i < g_connectionAreaHigh[cn]; ++i)
 	{
-		int x = 0, y = 0;
+		if (c[cn].area_tbl[i].bAlive != TRUE) continue;
+		const int type = c[cn].area_tbl[i].Type;
+		const int id = c[cn].area_tbl[i].ID;
 
-		if (c[cn].area_tbl[i].bAlive == TRUE)
+		if (type == 1) // PC
 		{
-			if (c[cn].area_tbl[i].Type == 1) // PC
+			const int x = c[id].chrlst.X;
+			const int y = c[id].chrlst.Y;
+			if (x <= c[cn].chrlst.X-REM_AREA_X ||
+				x >= c[cn].chrlst.X+REM_AREA_X ||
+				y <= c[cn].chrlst.Y-REM_AREA_Y ||
+				y >= c[cn].chrlst.Y+REM_AREA_Y)
 			{
-				x = c[c[cn].area_tbl[i].ID].chrlst.X;
-				y = c[c[cn].area_tbl[i].ID].chrlst.Y;
-				
-				if (x <= c[cn].chrlst.X-REM_AREA_X ||
-					x >= c[cn].chrlst.X+REM_AREA_X ||
-					y <= c[cn].chrlst.Y-REM_AREA_Y ||
-					y >= c[cn].chrlst.Y+REM_AREA_Y)
-				{
-					c[cn].area_tbl[i].bAlive = FALSE;
-					SendRemoveArea(c, cn, 1, c[cn].area_tbl[i].ID);
-					
-					for (int j = 0; j < MAX_AREA_BUFFER; ++j)
-					{
-						if (c[c[cn].area_tbl[i].ID].area_tbl[j].bAlive == TRUE)
-						{
-							if (c[c[cn].area_tbl[i].ID].area_tbl[j].Type == 1 && c[c[cn].area_tbl[i].ID].area_tbl[j].ID == cn)
-							{
-								c[c[cn].area_tbl[i].ID].area_tbl[j].bAlive = FALSE;
-								SendRemoveArea(c, c[cn].area_tbl[i].ID, 1, cn);
-							}
-						}
-					}
-				}
+				EraseConnectionAreaEntry(c, cn, 1, id, true);
+				EraseConnectionAreaEntry(c, id, 1, cn, true);
 			}
-			else if(c[cn].area_tbl[i].Type == 2) // NPC
+		}
+		else if (type == 2) // NPC
+		{
+			const int x = NPCList[id].X;
+			const int y = NPCList[id].Y;
+			if (x <= c[cn].chrlst.X-REM_AREA_X ||
+				x >= c[cn].chrlst.X+REM_AREA_X ||
+				y <= c[cn].chrlst.Y-REM_AREA_Y ||
+				y >= c[cn].chrlst.Y+REM_AREA_Y)
 			{
-				x = NPCList[c[cn].area_tbl[i].ID].X;
-				y = NPCList[c[cn].area_tbl[i].ID].Y;
-				
-				if (x <= c[cn].chrlst.X-REM_AREA_X ||
-					x >= c[cn].chrlst.X+REM_AREA_X ||
-					y <= c[cn].chrlst.Y-REM_AREA_Y ||
-					y >= c[cn].chrlst.Y+REM_AREA_Y)
-				{
-					c[cn].area_tbl[i].bAlive = FALSE;
-					SendRemoveArea(c, cn, 2, c[cn].area_tbl[i].ID);
-				}
+				EraseConnectionAreaEntry(c, cn, 2, id, true);
+				EraseNpcAreaEntry(id, 1, cn);
 			}
-			else if(c[cn].area_tbl[i].Type == 3) // ITEM
+		}
+		else if (type == 3) // ITEM
+		{
+			const int x = ItemList[id].x;
+			const int y = ItemList[id].y;
+			if (x <= c[cn].chrlst.X-REM_AREA_X ||
+				x >= c[cn].chrlst.X+REM_AREA_X ||
+				y <= c[cn].chrlst.Y-REM_AREA_Y ||
+				y >= c[cn].chrlst.Y+REM_AREA_Y)
 			{
-				x = ItemList[c[cn].area_tbl[i].ID].x;
-				y = ItemList[c[cn].area_tbl[i].ID].y;
-				
-				if (x <= c[cn].chrlst.X-REM_AREA_X ||
-					x >= c[cn].chrlst.X+REM_AREA_X ||
-					y <= c[cn].chrlst.Y-REM_AREA_Y ||
-					y >= c[cn].chrlst.Y+REM_AREA_Y)
-				{
-					c[cn].area_tbl[i].bAlive = FALSE;
-					SendRemoveArea(c, cn, 3, c[cn].area_tbl[i].ID);
-				}
-			}
-			else
-			{
-				continue;
+				EraseConnectionAreaEntry(c, cn, 3, id, true);
 			}
 		}
 	}
-	
 	return 1;
 }
 
 int CheckAreaAllNPC(t_connection c[], int n)
 {
+	bool failed = false;
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		if (NPCList[n].X >= c[PC_TABLE[i].ID].chrlst.X-ADD_AREA_X && 
-		    NPCList[n].X <= c[PC_TABLE[i].ID].chrlst.X+ADD_AREA_X && 
-		    NPCList[n].Y >= c[PC_TABLE[i].ID].chrlst.Y-ADD_AREA_Y && 
-			NPCList[n].Y <= c[PC_TABLE[i].ID].chrlst.Y+ADD_AREA_Y)
-		{					   
-			AddAreaTable(c, PC_TABLE[i].ID, 2, n);
+		const int owner = PC_TABLE[i].ID;
+		if (NPCList[n].X >= c[owner].chrlst.X-ADD_AREA_X &&
+		    NPCList[n].X <= c[owner].chrlst.X+ADD_AREA_X &&
+		    NPCList[n].Y >= c[owner].chrlst.Y-ADD_AREA_Y &&
+			NPCList[n].Y <= c[owner].chrlst.Y+ADD_AREA_Y)
+		{
+			if (AddAreaTable(c, owner, 2, n) < 0) failed = true;
 		}
 	}
-
-	return 0;
+	return failed ? -1 : 1;
 }
 
 int RemoveAllNPC(t_connection c[], int n)
-{	// 모든 PC에서 NPC n을 제거한다. 
+{
 	for (int i = 0; i < PC_COUNT; ++i)
-	{
-		for (int j = 0; j < MAX_AREA_BUFFER; ++j)
-		{
-			if (c[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
-			{
-				if (c[PC_TABLE[i].ID].area_tbl[j].Type == 2 && c[PC_TABLE[i].ID].area_tbl[j].ID == n)
-				{
-					c[PC_TABLE[i].ID].area_tbl[j].bAlive = FALSE;
-					SendRemoveArea(c, PC_TABLE[i].ID, 2, n);
-				}
-			}
-		}
-	}
-
+		EraseConnectionAreaEntry(c, PC_TABLE[i].ID, 2, n, true);
+	// NPC reverse entries are not packets, but must leave with the NPC.
+	ClearAllNpcAreaEntries(n);
 	return 0;
 }
 
 int RemoveAreaAllNPC(t_connection c[], int n)
 {
-	for (int i = 0; i < MAX_AREA_BUFFER; ++i)
+	for (int i = 0; i < g_npcAreaHigh[n]; ++i)
 	{
-		if (NPCList[n].area_tbl[i].bAlive == TRUE)
+		if (NPCList[n].area_tbl[i].bAlive != TRUE) continue;
+		const int cn = NPCList[n].area_tbl[i].ID;
+		const int x = c[cn].chrlst.X;
+		const int y = c[cn].chrlst.Y;
+		if (NPCList[n].X <= x-REM_AREA_X ||
+			NPCList[n].X >= x+REM_AREA_X ||
+			NPCList[n].Y <= y-REM_AREA_Y ||
+			NPCList[n].Y >= y+REM_AREA_Y)
 		{
-			const int cn = NPCList[n].area_tbl[i].ID;
-			const int x  = c[cn].chrlst.X;
-			const int y  = c[cn].chrlst.Y;
-			
-			if (NPCList[n].X <= x-REM_AREA_X || 
-				NPCList[n].X >= x+REM_AREA_X || 
-				NPCList[n].Y <= y-REM_AREA_Y || 
-				NPCList[n].Y >= y+REM_AREA_Y)
-			{
-				NPCList[n].area_tbl[i].bAlive = FALSE;
-				SendRemoveArea(c, cn, 2, n);
-				
-				for (int j = 0; j < MAX_AREA_BUFFER; j ++)
-				{
-					if (c[cn].area_tbl[j].bAlive == TRUE)
-					{
-						if (c[cn].area_tbl[j].Type == 2 && c[cn].area_tbl[j].ID == n)
-						{
-							c[cn].area_tbl[j].bAlive = FALSE;
-							SendRemoveArea(c, cn, 2, n);
-						}
-					}
-				}
-			}
+			EraseNpcAreaEntry(n, 1, cn);
+			EraseConnectionAreaEntry(c, cn, 2, n, true);
 		}
 	}
-	
 	return 0;
 }
 
 int CheckAreaAllItem(t_connection c[], int n)
 {
+	bool failed = false;
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		if (ItemList[n].x >= c[PC_TABLE[i].ID].chrlst.X-ADD_AREA_X && 
-			ItemList[n].x <= c[PC_TABLE[i].ID].chrlst.X+ADD_AREA_X && 
-			ItemList[n].y >= c[PC_TABLE[i].ID].chrlst.Y-ADD_AREA_Y && 
-			ItemList[n].y <= c[PC_TABLE[i].ID].chrlst.Y+ADD_AREA_Y)
+		const int owner = PC_TABLE[i].ID;
+		if (ItemList[n].x >= c[owner].chrlst.X-ADD_AREA_X &&
+			ItemList[n].x <= c[owner].chrlst.X+ADD_AREA_X &&
+			ItemList[n].y >= c[owner].chrlst.Y-ADD_AREA_Y &&
+			ItemList[n].y <= c[owner].chrlst.Y+ADD_AREA_Y)
 		{
-			AddAreaTable(c, PC_TABLE[i].ID, 3, n);
+			if (AddAreaTable(c, owner, 3, n) < 0) failed = true;
 		}
 	}
-	
-	return 0;
+	return failed ? -1 : 1;
 }
 
 int CommandAllItem(t_connection c[], int n, int command)
 {
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		for (int j = 0; j < MAX_AREA_BUFFER; ++j)
+		for (int j = 0; j < GetConnectionAreaHighWater(PC_TABLE[i].ID); ++j)
 		{
 			if (c[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
 			{	// Type이 아이템이면서 n번째 Item이면...
@@ -967,13 +971,14 @@ int RemoveAllItem(t_connection c[], int n)
 {
 	for (int i = 0; i < PC_COUNT; ++i)
 	{
-		for (int j = 0; j < MAX_AREA_BUFFER; ++j)
+		for (int j = 0; j < GetConnectionAreaHighWater(PC_TABLE[i].ID); ++j)
 		{
 			if (c[PC_TABLE[i].ID].area_tbl[j].bAlive == TRUE)
 			{
 				if (c[PC_TABLE[i].ID].area_tbl[j].Type == 3 && c[PC_TABLE[i].ID].area_tbl[j].ID == n)
 				{
-					c[PC_TABLE[i].ID].area_tbl[j].bAlive = FALSE;
+					DragonWideArea::ClearAreaSlot(c[PC_TABLE[i].ID].area_tbl,
+						g_connectionAreaHigh[PC_TABLE[i].ID], j);
 					SendRemoveArea(c, PC_TABLE[i].ID, 3, n);
 				}
 			}
@@ -1046,47 +1051,37 @@ void RunArea(t_connection c[])
 		}	
 	}		
 				
-	for (int l = 0; l < CMD_AREA_COUNT; ++l)
+	const int pending = CMD_AREA_COUNT;
+	for (int l = 0; l < pending; ++l)
 	{
-		switch (CMD_AREA_TABLE[l].Cmd)
+		const int cmd = CMD_AREA_TABLE[l].Cmd;
+		const int id = CMD_AREA_TABLE[l].ID;
+		bool retry = false;
+		switch (cmd)
 		{
 		case ADD_PC_AREA:
-			{
-				CheckAreaAllPC(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			if (CheckAreaAllPC(c, id) < 0) retry = true;
+			break;
 		case MOVE_PC_AREA:
-			{
-				CheckAreaAllPC(c, CMD_AREA_TABLE[l].ID);
-				RemoveAreaAllPC(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			if (CheckAreaAllPC(c, id) < 0) retry = true;
+			RemoveAreaAllPC(c, id);
+			break;
 		case REMOVE_PC_AREA:
-			{
-				RemoveAllPC(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			RemoveAllPC(c, id);
+			break;
 		case ADD_NPC_AREA:
-			{
-				CheckAreaAllNPC(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			if (CheckAreaAllNPC(c, id) < 0) retry = true;
+			break;
 		case MOVE_NPC_AREA:
-			{
-				CheckAreaAllNPC(c, CMD_AREA_TABLE[l].ID);
-				RemoveAreaAllNPC(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			if (CheckAreaAllNPC(c, id) < 0) retry = true;
+			RemoveAreaAllNPC(c, id);
+			break;
 		case REMOVE_NPC_AREA:
-			{
-				RemoveAllNPC(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			RemoveAllNPC(c, id);
+			break;
 		case ADD_ITEM_AREA:
-			{
-				CheckAreaAllItem(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			if (CheckAreaAllItem(c, id) < 0) retry = true;
+			break;
 		case CHANGE_IA2_DURATION_ITEM_AREA:
 		case CHANGE_IA2_LIMIT_ITEM_AREA:
 		case CHANGE_IA2_ATTR_ITEM_AREA:
@@ -1094,17 +1089,26 @@ void RunArea(t_connection c[])
 		case CHANGE_IA2_RESERVED0_ITEM_AREA:
 		case CHANGE_IA2_RESERVED1_ITEM_AREA:
 		case ITEM_EXPLOTION_AREA:
-			{
-				CommandAllItem(c, CMD_AREA_TABLE[l].ID, CMD_AREA_TABLE[l].Cmd);
-				break;
-			}
+			CommandAllItem(c, id, cmd);
+			break;
 		case REMOVE_ITEM_AREA:
-			{
-				RemoveAllItem(c, CMD_AREA_TABLE[l].ID);
-				break;
-			}
+			RemoveAllItem(c, id);
+			break;
 		}
+		if (retry && SetArea(cmd, id) < 0)
+			MyLog(LOG_FATAL, "AREA retry queue full: cmd=%d id=%d capacity=%d", cmd, id, MAX_CMD_AREA);
 	}
 
-	CMD_AREA_COUNT = 0;
+	// Commands appended while processing are retries for the next short tick;
+	// keep them at the front without processing them again in this pass.
+	if (CMD_AREA_COUNT > pending)
+	{
+		const int retryCount = CMD_AREA_COUNT - pending;
+		memmove(CMD_AREA_TABLE, CMD_AREA_TABLE + pending, retryCount * sizeof(CMD_AREA));
+		CMD_AREA_COUNT = retryCount;
+	}
+	else
+	{
+		CMD_AREA_COUNT = 0;
+	}
 }	//> CSD-CN-031213
