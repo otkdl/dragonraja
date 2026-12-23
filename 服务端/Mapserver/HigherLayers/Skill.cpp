@@ -1,5 +1,6 @@
 ﻿#include "..\stdafx.h"
 #include "../../Library/Shared/LegacySkillMap.h"
+#include "../../Library/Shared/OperationsRates.h"
 #include "DefaultHeader.h"
 #include "Citem.h"
 #include "Kein_item.h"
@@ -26,6 +27,36 @@ int Npc_Item_Table[NPC_ITEM_TABLE_X][NPC_ITEM_TABLE_Y];	//npc啊 磷阑锭 唱�
 int SkillLevelExp[ SKILL_LEVEL_EXP_TABLE_MAX_ + 1 ][ SKILL_LEVEL_EXP_TABLE_MAX_ +1 ];
 int SkillExp[ SKILL_EXP_TABLE_MAX_ +1 ][SKILL_EXP_TABLE_MAX_ +1 ];
 int MAX_JOB_LEVEL = 100; // CSD-040223
+
+// Operations work skills are the production/job families (MotherSkillType 7..22)
+// plus Taming.  Combat, trap, stealth, music, appraisal and GM skills stay out.
+bool IsOperationsWorkSkill(int skillno)
+{
+	if (skillno <= 0 || skillno >= MAX_SKILLMAIN) return false;
+	const int mother = SkillTbl[skillno].MotherSkillType;
+	return (mother >= 7 && mother <= 22) || skillno == SKILL_TAMING;
+}
+
+static int ApplyOperationsWorkSuccess(int skillno, int baseHitrate)
+{
+	if (!IsOperationsWorkSkill(skillno) || CurrentOperationsRates().workSuccessPercent == 100)
+		return baseHitrate;
+	int scaled = 0;
+	if (!ScaleOperationsWorkSuccess(baseHitrate, CurrentOperationsRates().workSuccessPercent, scaled))
+		return 0;
+	return scaled;
+}
+
+static int ScaleOperationsWorkOutputForSkill(int skillno, int baseQuantity)
+{
+	const int percent = CurrentOperationsRates().workOutputPercent;
+	if (!IsOperationsWorkSkill(skillno) || baseQuantity <= 0 || percent == 100)
+		return baseQuantity;
+	int scaled = baseQuantity;
+	if (!ScaleOperationsWorkOutput(baseQuantity, percent, scaled))
+		return baseQuantity;
+	return scaled;
+}
 
 //<! BBD 040311
 unsigned short	g_UsercountInServerSet = 1501;		// 弥檬 1501悼立捞扼绊 焊绊 矫累茄促.
@@ -1033,6 +1064,15 @@ int AddSkillExp(const int cn, int skillno, int hitrate )
 	//001214 zhh	//酒贰俊 乐带 版氰摹 林绰 风凭阑 困肺 缠绢 棵啡促.胶懦 版氰摹绰 救棵扼档 版氰摹绰 坷弗档废 荐沥.
 	AddSkillExp2Exp( cn, skillno, hitrate );
 
+	// Character experience from AddSkillExp2Exp above stays at its original value.
+	// Only the work-skill experience written below is scaled.
+	if (IsOperationsWorkSkill(skillno) && CurrentOperationsRates().workSkillExpPercent != 100)
+	{
+		int scaledExp = expadd;
+		if (ScaleOperationsWorkSkillExperience(expadd, CurrentOperationsRates().workSkillExpPercent, scaledExp))
+			expadd = scaledExp;
+	}
+
 	if (connections[cn].chrlst.skillexp[inc].skillexp >= MAX_JOB_LEVEL*10000)
 	{	//< CSD-040223
 		return 1;
@@ -1168,6 +1208,7 @@ void SkillTargetTypeItemMake(const int cn, t_client_skill_info *sp)
 
 	const int check = SkillMgr.CheckYouCanSkillIt( cn, join, skillno, x, y, target_id );//鉴辑 林狼.. //咯扁辑 Join阑 函版 矫难霖促
 	const int hitrate = ReturnSkillProbablityNoExpAdd( cn, skillno, x, y, targettype, target_id, &join );
+	const int successHitrate = ApplyOperationsWorkSuccess(skillno, hitrate);
 
 	switch(iTryRare)
 	{
@@ -1205,8 +1246,8 @@ void SkillTargetTypeItemMake(const int cn, t_client_skill_info *sp)
 
 	for(int count = 0  ; count < iTryMakeCount ; count++)
 	{
-		int r = (rand()%100)+1;	// 己傍犬伏阑 拌魂茄促. 
-		if( r < hitrate ) 	{ 	SuccessMuch++;	}//己傍茄 肮荐 备茄促
+		int r = (rand()%100)+1;	// Original random order/count stays unchanged.
+		if( r < successHitrate ) 	{ 	SuccessMuch++;	}//己傍茄 肮荐 备茄促
 	}
 	
 	int	amount[4]	={	join.resource1_amount,join.resource2_amount,join.resource3_amount,join.resource4_amount	};
@@ -1292,6 +1333,8 @@ void SkillTargetTypeItemMake(const int cn, t_client_skill_info *sp)
 		{	iAmount  = 1;	}
 		else 
 		{	iAmount = join.item_amount;	}
+		// Rare-labelled products are excluded from R-03; only normal base outputs grow.
+		if (!iAttr3) iAmount = ScaleOperationsWorkOutputForSkill(skillno, iAmount);
 
 		for(int c = 0; c< iAmount;c++)
 		{
@@ -1635,7 +1678,19 @@ void RecvSkillInfo(const int cn, t_client_skill_info *sp)//020531 lsw
 		memcpy(ch->cur_skillTargetName	,sp->TargetName,30);
 		ch->cur_skillTargetName[30] = 0;//strcmp且锭 NtDll俊辑 欢唱绰芭 抗规
 		//020531 lsw		<
-		ch->exetime_skill			= g_curr_time + SkillTbl[ skillno].Time_judge / 10;
+		const int baseDelaySeconds = SkillTbl[ skillno].Time_judge / 10;
+		ch->exetime_skill = g_curr_time + baseDelaySeconds;
+		if (IsOperationsWorkSkill(skillno))
+		{
+			unsigned long long delayMs = 0;
+			if (!ScaleOperationsWorkDelayMs(baseDelaySeconds, CurrentOperationsRates().workSpeedPercent, delayMs))
+				delayMs = static_cast<unsigned long long>(baseDelaySeconds) * 1000ULL;
+			ch->exetime_skill_ms = GetTickCount64() + delayMs;
+		}
+		else
+		{
+			ch->exetime_skill_ms = 0;
+		}
 		break;						
 	}
 	return;
@@ -1846,7 +1901,7 @@ void CheckSkillTimeElapsed( void )
 
 				if (pTarget->cur_skillno)
 				{
-					if (pTarget->exetime_skill < g_curr_time)
+					if (!IsOperationsWorkSkill(pTarget->cur_skillno) && pTarget->exetime_skill < g_curr_time)
 					{
 						SkillMapper(i, pTarget->cur_skillno, pTarget->cur_skillx, pTarget->cur_skilly, pTarget->cur_skilltargettype, pTarget->cur_skilltarget_id, pTarget->cur_skillPOS);
 						pTarget->cur_skillno = 0;
@@ -1885,6 +1940,22 @@ void CheckSkillTimeElapsed( void )
 
 	UpdateSadonixCount();
 }	//> CSD-HK-030829
+void CheckWorkSkillTimeElapsed(void)
+{
+	const ULONGLONG now = GetTickCount64();
+	for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS; ++i)
+	{
+		if (!connections[i].dwAgentConnectionIndex || connections[i].state < CONNECT_JOIN) continue;
+		CHARLIST* target = &connections[i].chrlst;
+		if (target->bAlive != ALIVE_ || !target->cur_skillno || !IsOperationsWorkSkill(target->cur_skillno)) continue;
+		if (!target->exetime_skill_ms || now < target->exetime_skill_ms) continue;
+
+		SkillMapper(i, target->cur_skillno, target->cur_skillx, target->cur_skilly,
+			target->cur_skilltargettype, target->cur_skilltarget_id, target->cur_skillPOS);
+		target->cur_skillno = 0;
+		target->exetime_skill_ms = 0;
+	}
+}
 
 //瘤况具 且 巴 鞍篮 窃荐 涝聪促.
 void RecvSkillCursorView(const int cn, t_client_skill_cursor_view  *p)
@@ -2770,7 +2841,7 @@ int skill_Sow				(const int cn, const int skillno, const int x, const int y, con
 	}
 
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );
-	if( 0 == hitrate ) 
+	if( 0 == ApplyOperationsWorkSuccess(skillno, hitrate) )
 	{
 		goto ERROR_; 
 	}
@@ -2862,7 +2933,9 @@ int skill_Havest			(  int cn, const int skillno, const int x, const int y, const
 		// 茄锅 撤龙俊 荐犬且荐 乐绰 樊阑 沥茄促. 
 		amount = 5;
 		if( target->attr[ IATTR_RESERVED0] < amount ) amount = target->attr[ IATTR_RESERVED0];
-		target->attr[ IATTR_RESERVED0] -= amount;
+		const int baseAmount = amount;
+		amount = ScaleOperationsWorkOutputForSkill(skillno, baseAmount);
+		target->attr[ IATTR_RESERVED0] -= baseAmount;
 		
 		for( i = 0 ; i < amount ; i ++)
 		{
@@ -2930,7 +3003,7 @@ int skill_Mining	(const int cn, const int skillno, const int x, const int y, con
 
 //	hitrate = ReturnSkillProbablityNoExpAdd( cn, skillno, x, y, targettype, target_id );
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );//010612 lsw 抗傈栏肺
-	if( r >= hitrate ) { goto FAIL_; }
+	if( r >= ApplyOperationsWorkSuccess(skillno, hitrate) ) { goto FAIL_; }
 
 	ep = &EarthPower;
 	
@@ -2955,7 +3028,9 @@ int skill_Mining	(const int cn, const int skillno, const int x, const int y, con
 			amount=1;
 		}
 		
-		ep->mining[ mt->type_Num ] -= amount;
+		const int baseAmount = amount;
+		amount = ScaleOperationsWorkOutputForSkill(skillno, baseAmount);
+		ep->mining[ mt->type_Num ] -= baseAmount;
 		if( ep->mining[ mt->type_Num ] < 0 ) ep->mining[ mt->type_Num ]  = 0;
 	}	
 	else
@@ -3016,7 +3091,7 @@ int skill_Fish				(const int cn, const int skillno, const int x, const int y, co
 	r = rand()%100;
 //	hitrate = ReturnSkillProbablityNoExpAdd( cn, skillno, x, y, targettype, target_id );
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );//010612 lsw 抗傈栏肺
-	if( r >= hitrate ) { goto FAIL_; }
+	if( r >= ApplyOperationsWorkSuccess(skillno, hitrate) ) { goto FAIL_; }
 
 	//1009 zhh
 	int i;
@@ -3042,7 +3117,9 @@ int skill_Fish				(const int cn, const int skillno, const int x, const int y, co
 			amount=1;
 		}
 		
-		ep->fishing[ mt->type_Num ] -= amount;
+		const int baseAmount = amount;
+		amount = ScaleOperationsWorkOutputForSkill(skillno, baseAmount);
+		ep->fishing[ mt->type_Num ] -= baseAmount;
 		if( ep->fishing[ mt->type_Num ] < 0 ) ep->fishing[ mt->type_Num ]  = 0;
 	}	
 	else
@@ -3106,7 +3183,7 @@ int skill_Netting			(const int cn, const int skillno, const int x, const int y, 
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );
 	r = rand()%100;
 	//1011 zhh
-	if( r >= hitrate ) { goto FAIL_; }
+	if( r >= ApplyOperationsWorkSuccess(skillno, hitrate) ) { goto FAIL_; }
 
 	//1009 zhh
 	int i;
@@ -3130,7 +3207,9 @@ int skill_Netting			(const int cn, const int skillno, const int x, const int y, 
 			amount=1;
 	//	amount = SkillTbl[ skillno].Produce_Fix * (( hitrate ) + 2 ) / 10000;
 		
-		ep->fishing[ mt->type_Num ] -= amount;
+		const int baseAmount = amount;
+		amount = ScaleOperationsWorkOutputForSkill(skillno, baseAmount);
+		ep->fishing[ mt->type_Num ] -= baseAmount;
 		if( ep->fishing[ mt->type_Num ] < 0 ) ep->fishing[ mt->type_Num ]  = 0;
 	}	
 	else
@@ -3196,7 +3275,7 @@ int skill_Cutting			(const int cn, const int skillno, const int x, const int y, 
 //	hitrate = ReturnSkillProbablityNoExpAdd( cn, skillno, x, y, targettype, target_id );
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );//010612 lsw 抗傈栏肺
 	DecreaseEquipDuration(ch,rand()%8+1,WT_WEAPON,0,true);//020803 lsw
-	if( r >= hitrate ) { goto FAIL_; }
+	if( r >= ApplyOperationsWorkSuccess(skillno, hitrate) ) { goto FAIL_; }
 
 	//1011 zhh
 
@@ -3219,7 +3298,9 @@ int skill_Cutting			(const int cn, const int skillno, const int x, const int y, 
 		}
 	//	amount = 1 + rand() % 5;
 
-		ep->cutting[ mt->type_Num ] -= amount;
+		const int baseAmount = amount;
+		amount = ScaleOperationsWorkOutputForSkill(skillno, baseAmount);
+		ep->cutting[ mt->type_Num ] -= baseAmount;
 		if( ep->cutting[ mt->type_Num ] < 0 ) ep->cutting[ mt->type_Num ]  = 0;
 		SendSkillGauge( cn, skillno, x, y );
 	}	
@@ -3292,14 +3373,18 @@ int skill_Lumbering			(const int cn, const int skillno, const int x, const int y
 
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id , join );
 	r = rand()%100;
-	if( r >= hitrate ) 
+	if( r >= ApplyOperationsWorkSuccess(skillno, hitrate) )
 	{
 		goto _FAIL; 
 	}
  
 	RemoveItemList( target_id );
-	item = GenerateItem(iResultItemNo);
-	AddItemList( item.item_no, item.attr,0,  x, y, 0,0 );
+	const int outputCount = ScaleOperationsWorkOutputForSkill(skillno, 1);
+	for (int produced = 0; produced < outputCount; ++produced)
+	{
+		item = GenerateItem(iResultItemNo);
+		AddItemList( item.item_no, item.attr,0,  x, y, 0,0 );
+	}
 	
 	SendSkillResult( cn, skillno, target_id, x, y, 1 );
 	return 1; 
@@ -3364,7 +3449,7 @@ int skill_Butchering		(const int cn, const int skillno, const int x, const int y
 	ret = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );
 	r = rand()%100;
 	//1011 zhh
-	if( r > ret ) goto FAIL_;
+	if( r > ApplyOperationsWorkSuccess(skillno, ret) ) goto FAIL_;
 				
 	// Meat..
 	itemno = n->Get_meat;
@@ -3378,7 +3463,9 @@ int skill_Butchering		(const int cn, const int skillno, const int x, const int y
 			sx = connections[cn].chrlst.X - 30 + rand()%60;
 			sy = connections[cn].chrlst.Y - 30 + rand()%60;
 			item = GenerateItem(itemno);	
-			DropItem( sx-50+rand()%100, sy-50+rand()%100, &item);
+			const int outputCount = ScaleOperationsWorkOutputForSkill(skillno, 1);
+			for (int produced = 0; produced < outputCount; ++produced)
+				DropItem( sx-50+rand()%100, sy-50+rand()%100, &item);
 			//1002 zhh
 			SendSkillResult( cn, skillno, target_id, x, y, 1 );
 		}
@@ -3401,7 +3488,9 @@ int skill_Butchering		(const int cn, const int skillno, const int x, const int y
 			sx = connections[cn].chrlst.X - 30 + rand()%60;
 			sy = connections[cn].chrlst.Y - 30 + rand()%60;
 			item = GenerateItem( itemno);//020509 lsw 
-			DropItem( sx-50+rand()%100, sy-50+rand()%100, &item);
+			const int outputCount = ScaleOperationsWorkOutputForSkill(skillno, 1);
+			for (int produced = 0; produced < outputCount; ++produced)
+				DropItem( sx-50+rand()%100, sy-50+rand()%100, &item);
 			//1002 zhh
 			SendSkillResult( cn, skillno, target_id, x, y, 1 );
 /*
@@ -3471,7 +3560,7 @@ int skill_Digging			(const int cn, const int skillno, const int x, const int y, 
 	r = rand()%100;
 //	hitrate = ReturnSkillProbablityNoExpAdd( cn, skillno, x, y, targettype, target_id );
 	hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );//010612 lsw 抗傈栏肺
-	if( r >= hitrate ) { goto FAIL_; }
+	if( r >= ApplyOperationsWorkSuccess(skillno, hitrate) ) { goto FAIL_; }
 
 	ep = &EarthPower;
 	//	纳尘 距檬啊 乐栏搁 
@@ -3492,7 +3581,9 @@ int skill_Digging			(const int cn, const int skillno, const int x, const int y, 
 		{
 			amount=1;//唱棵 荐樊捞肺绊..
 		}
-		ep->digging[ mt->type_Num ] -= amount;
+		const int baseAmount = amount;
+		amount = ScaleOperationsWorkOutputForSkill(skillno, baseAmount);
+		ep->digging[ mt->type_Num ] -= baseAmount;
 		if( ep->digging[ mt->type_Num ] < 0 ) ep->digging[ mt->type_Num ]  = 0;
 		SendSkillGauge( cn, skillno, x, y );
 	}	
@@ -3568,14 +3659,16 @@ int skill_Shear				(const int cn, const int skillno, const int x, const int y, c
 	{
 		hitrate = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );//010604 lsw
 		r = rand()%100;
-		if( r > hitrate )  goto FAIL_;
+		if( r > ApplyOperationsWorkSuccess(skillno, hitrate) )  goto FAIL_;
 
 		n->Wool_amount--;
 		sx = connections[cn].chrlst.X + 30 + rand()%60;
 		sy = connections[cn].chrlst.Y + 30 + rand()%60;
 		item = GenerateItem( itemno);//020509 lsw 
 		
-		DropItem( sx-50+rand()%100, sy-50+rand()%100, &item);
+		const int outputCount = ScaleOperationsWorkOutputForSkill(skillno, 1);
+		for (int produced = 0; produced < outputCount; ++produced)
+			DropItem( sx-50+rand()%100, sy-50+rand()%100, &item);
 
 		//1002 zhh
 		SendSkillResult( cn, skillno, target_id, x, y, 1 );
@@ -3612,7 +3705,7 @@ int skill_Oiling			(const int cn, const int skillno, const int x, const int y, c
 	int sx, sy;
 
 	int ret = ReturnSkillProbablity( cn, skillno, x, y, targettype, target_id );
-	if( ret == 0 ) { SendSkillResultFail(cn, skillno); return 0; }
+	if( ApplyOperationsWorkSuccess(skillno, ret) == 0 ) { SendSkillResultFail(cn, skillno); return 0; }
 
 	if( target_id < 10000 )
 	{
@@ -3791,7 +3884,7 @@ int skill_Taming			(const int cn, const int skillno, const int x, const int y, c
 	// 捞力何磐 林牢捞 绝绊, 捞仇阑 怕怪窍绰 荤恩档 林困俊 绝促. 
 
 	r=rand()%100;
-	if( hitrate > r )
+	if( ApplyOperationsWorkSuccess(skillno, hitrate) > r )
 	{
 		int add=ReturnTamingPoint( cn ,skillno, target_id );
 		

@@ -404,6 +404,7 @@ extern void RecvCMD_FOOT_ON_TRAP_1_ITEM( int cn, t_client_foot_on_trap1 *p );
 extern void RecvSkillGauge( int cn, t_client_skill_gauge *p );
 extern int AddSkillExp( int cn, int skillno, int hitrate );
 extern void CheckSkillTimeElapsed( void );
+extern void CheckWorkSkillTimeElapsed( void );
 extern DWORD ReturnHowLongTimeGrow( LPITEMLIST i );
 extern bool youvegotitInventory( int cn, ItemAttr *item );
 extern void RecvDebugChangeSkillExp( t_debug_change_skill_exp *tp );

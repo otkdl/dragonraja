@@ -30,6 +30,13 @@ DragonGameplay::MagicPreparationGate s_preparation[DRAGON_MAX_CONNECTIONS_ + 1];
 
 
 
+uint32_t MillisecondsRemaining(ULONGLONG expires, ULONGLONG now)
+{
+    if (expires <= now) return 0;
+    const ULONGLONG milliseconds = expires - now;
+    return milliseconds > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(milliseconds);
+}
+
 uint32_t SecondsRemaining(DWORD expires, DWORD now)
 {
     if (expires <= now) return 0;
@@ -116,8 +123,10 @@ void QueryWork(CHARLIST& actor, const Request& request, Response& response)
     AddWait(response, difference > 0 ? uint32_t(difference) + 1 : 0);
     if (actor.cur_skillno != 0)
     {
-        uint32_t remaining = SecondsRemaining(actor.exetime_skill, g_curr_time);
-        // Execution pending completion is still busy at the exact second.
+        const uint32_t remaining = actor.exetime_skill_ms != 0
+            ? MillisecondsRemaining(actor.exetime_skill_ms, GetTickCount64())
+            : SecondsRemaining(actor.exetime_skill, g_curr_time);
+        // Pending completion remains busy even just after the deadline tick.
         AddWait(response, remaining != 0 ? remaining : 250);
     }
     // Coordinates, materials, tools, terrain, and per-skill completion remain
