@@ -984,6 +984,15 @@ void MouseProc( void )
 
 //----------------------
 
+	if( g_WideSnapViewPending && Hero != NULL && (Hero->position.x != 0 || Hero->position.y != 0) )
+	{
+		StartSetView(Hero);
+		g_WideSnapViewPending = false;
+		char sbuf[128];
+		sprintf(sbuf, "retry heroPos=%d,%d tox=%d,%d map=%d,%d", Hero->position.x, Hero->position.y, g_Map.tox, g_Map.toy, g_Map.x, g_Map.y);
+		WideTrace("SNAP_VIEW_RETRY", sbuf);
+	}
+
 	Mapx = g_Map.x * TILE_SIZE - g_Map.oX;
 	Mapy = g_Map.y * TILE_SIZE - g_Map.oY;
 

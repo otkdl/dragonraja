@@ -14,6 +14,7 @@ static unsigned short g_WideStage[800 * 600];
 static char g_WideBackdropKey[48] = {0};
 bool g_WideFullscreenRequested = false;
 bool g_WideFullscreenActive = false;
+bool g_WideSnapViewPending = false;
 static RECT g_WideWindowRect = {0,0,0,0};
 static LONG_PTR g_WideWindowStyle = 0;
 static bool g_WideHaveWindowPlacement = false;

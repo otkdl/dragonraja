@@ -26,5 +26,6 @@ void WideHud_Retarget(int oldW, int oldH, int newW, int newH);
 void WideDisplay_LaunchWindowedOrFull(); // reads parsed startup mode, sets target layout before device init
 extern bool g_WideFullscreenRequested;
 extern bool g_WideFullscreenActive;
+extern bool g_WideSnapViewPending;
 
 #endif

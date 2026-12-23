@@ -644,7 +644,9 @@ START_GAME_:
 	// SetView only advances one tile per rendered frame, so actors were culled
 	// for ~120 slow frames while the camera crawled to the hero. Snap it once
 	// to the hero before the first game frame.
+	g_WideSnapViewPending = true;
 	if( Hero != NULL ) StartSetView( Hero );
+	if( g_Map.tox != 0 || g_Map.toy != 0 ) g_WideSnapViewPending = false;
 	WideTrace("START_GAME", "camera snapped; SendAllReady");
 	SendAllReady();	
 	// 팁보기 저랩은 기본으로 보이게 한다.  0818 khs
