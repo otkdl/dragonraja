@@ -11,6 +11,7 @@
 
 
 #include "stdafx.h"
+#include "WideStartUi.h"
 #include "AnimationTableLoader.h"
 #include <windows.h>
 #include <windowsx.h>
@@ -7720,6 +7721,7 @@ int LoadCharSpriteData_Sub( char *filename, char **buf, DWORD *length, Character
 int LoadCharSpriteData( char *filename, char **buf, DWORD *length, CharacterSprite *charactersprite, int mode )
 {
 	int ret;
+	DWORD trStart = timeGetTime();
 	if( StartLoadCharSpriteDataThreadFlag )
 	{
 		ret = 0;
@@ -7728,6 +7730,13 @@ int LoadCharSpriteData( char *filename, char **buf, DWORD *length, CharacterSpri
 	else
 	{
 		ret = LoadCharSpriteData_Sub( filename, buf, length, charactersprite, mode );
+	}
+	DWORD trElapsed = timeGetTime() - trStart;
+	if( trElapsed >= 30 )
+	{
+		char trBuf[160];
+		sprintf(trBuf, "%s ms=%lu mode=%d", filename, (unsigned long)trElapsed, mode);
+		WideTrace("LOAD_CHARSPRITE", trBuf);
 	}
 	return ret ;
 }

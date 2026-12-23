@@ -10,6 +10,7 @@
 \*****************************************************************************/
 																	
 #include "stdafx.h"
+#include "WideStartUi.h"
 #include "CombatShotClient.h"
 #include "AutoPlay.h"
 #include "../../Library/Shared/AutoPlayProtocol.h"
@@ -2153,6 +2154,10 @@ int RecvChangeMap( t_server_change_map *p )		// 0918	// 0923 YGI
 {			
 	MSG msg;
 	int c = 0;
+	DWORD wmStart = timeGetTime();
+	int wmLastC = -1;
+	char wmBuf[160];
+	WideTrace("MAP_BEGIN", p->mapname);
 			
 	ChangeMapFlag = 0;
 	NowLoading = 1;
@@ -2192,6 +2197,11 @@ int RecvChangeMap( t_server_change_map *p )		// 0918	// 0923 YGI
 //>soto-030626
 			g_mgrBattle.SendCombatClear();
 
+			if( c != wmLastC )
+			{
+				sprintf(wmBuf, "stage=%d elapsed=%lu", c, (unsigned long)(timeGetTime()-wmStart)); WideTrace("MAP_STAGE", wmBuf);
+				wmLastC = c;
+			}
 			switch( c )			
 			{
 			case 0:{ g_Volume_Off=1; c = 20;}break;
@@ -2264,7 +2274,8 @@ SUCCESS_:
 		CallServer( CMD_PLEASE_GIVE_LIFE1 );
 	}
 
-	NowLoading = 0;	
+		sprintf(wmBuf, "elapsed=%lu", (unsigned long)(timeGetTime()-wmStart)); WideTrace("MAP_SUCCESS", wmBuf);
+NowLoading = 0;	
 	g_Menu_Variable.clear3();
 	if( g_Menu_Variable.m_PartySelect )
 	{

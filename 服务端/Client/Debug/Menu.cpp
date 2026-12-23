@@ -1294,6 +1294,7 @@ void MenuChecking()
 void MenuSetting()
 {
 	WideStartUi_Leave();
+	WideTrace("MENU_SETTING", "enter world: leave start UI");
 	g_StartMenuOn = false;
 	for(int x=0;x<MAX_MAIN;x++)  //老窜 葛电 皋春 备炼眉甸阑 厚劝己栏肺 汲沥
 	{

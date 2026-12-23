@@ -455,6 +455,16 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 #endif 
 	char*	pTemp = NULL;//soto-HK
 	g_OldOrderInfoCount = g_OrderInfo.count;									
+	static DWORD trNext = 0; static int trSeq = 0;
+	DWORD trNow = timeGetTime();
+	if( trNext == 0 ) trNext = trNow;
+	if( trSeq < 60 && (long)(trNow - trNext) >= 0 )
+	{
+		char trBuf[180];
+		sprintf(trBuf, "active=%d loading=%d hero=%d next=%d orders=%d surfaces=%d ms=%lu", (int)g_bIsActive, NowLoading, Hero!=0, (Hero && Hero->lpNext!=0), NewOrderC, (g_DirectDrawInfo.lpDirectDrawSurfaceBack!=0), (unsigned long)trNow);
+		WideTrace("GAME_FRAME", trBuf);
+		trNext = trNow + 250; trSeq++;
+	}
 	g_OrderInfo.count = 0;											
 	LightCount = 0;												
 	HeroActionProcChecked = false;
@@ -4002,6 +4012,8 @@ void DisplaySprite_DestPoint(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 //////////////////////// 0502 lkh 추가 (8번 패턴->Void & High Trans 복합) ////////////////////////////
 void DisplaySprite( void )
 {
+	static bool trFirst = true;
+	if( trFirst ) { trFirst = false; char trBuf[96]; sprintf(trBuf, "first call orders=%d surface=%d active=%d", NewOrderC, (g_DirectDrawInfo.lpDirectDrawSurfaceBack!=0), (int)g_bIsActive); WideTrace("DISPLAYSPRITE_FIRST", trBuf); }
 	int x = 0, y= 0;
 	int count = 0;
 	for ( register int i = 0; i < NewOrderC ; i++ )

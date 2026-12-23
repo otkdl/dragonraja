@@ -18,6 +18,16 @@ static RECT g_WideWindowRect = {0,0,0,0};
 static LONG_PTR g_WideWindowStyle = 0;
 static bool g_WideHaveWindowPlacement = false;
 
+// Lightweight field diagnostic: appends tagged millisecond timestamps to
+// ./wide_trace.log. Inactive paths do not call it, so normal play adds no I/O.
+void WideTrace(const char* tag, const char* detail)
+{
+	FILE* fp = fopen("./wide_trace.log", "a");
+	if( !fp ) return;
+	fprintf(fp, "%lu %s %s\n", (unsigned long)timeGetTime(), tag, detail ? detail : "");
+	fclose(fp);
+}
+
 void WideDisplay_EnableDpiAwareness()
 {
 	typedef BOOL (WINAPI *SetDpiCtx)(HANDLE);

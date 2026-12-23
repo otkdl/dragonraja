@@ -637,7 +637,9 @@ MAIN_MENU_:
 					
 START_GAME_:		
 					
+	WideTrace("START_GAME", "START_GAME_ before MenuSetting");
 	MenuSetting();	
+	WideTrace("START_GAME", "MenuSetting done; SendAllReady");
 	SendAllReady();	
 	// 팁보기 저랩은 기본으로 보이게 한다.  0818 khs
 	// 010205 KHS

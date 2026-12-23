@@ -17,6 +17,7 @@ void WideStartUi_ComposeFrame();
 // Future artist drop-in: raw RGB565 little-endian, W*H*2 bytes, row-major.
 // Leave key null/empty to use the procedural placeholder.
 void WideStartUi_SetBackdropAssetKey(const char* key);
+void WideTrace(const char* tag, const char* detail);
 void WideDisplay_EnableDpiAwareness();
 void WideDisplay_ToggleFullscreen(HWND hwnd);
 bool WideDisplay_IsFullscreen();
