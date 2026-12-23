@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 #include <Stdio.h>
 #include <Process.h>
 #include <Direct.h>
@@ -25,6 +25,7 @@
 #include "Effect.h"
 #include "LineCommand.h"
 #include "Tool.h"
+#include "GmDevMenu.h"
 #include "ItemTable.h"
 #include "Midi.h"
 #include "MouseCursor.h"
@@ -761,6 +762,18 @@ MyRegisterClass( HINSTANCE hInstance )
 	wcex.hbrBackground	= ( HBRUSH )( COLOR_WINDOW + 1 );
 	
 	//acer7
+#ifdef GM_DEV_BUILD
+	// M1 GM shell: only the new Chinese top menu (IDR_GM_DEV); the legacy
+	// IDC_DRAGON / IDR_GM menus are not loaded by the GM build.
+	if (SysInfo.enable_menu)
+	{
+		wcex.lpszMenuName = (LPCSTR)IDR_GM_DEV;
+	}
+	else
+	{
+		wcex.lpszMenuName = NULL;
+	}
+#else
 	if( SysInfo.enable_menu ) 
 	{
 		if( SysInfo.notdead )
@@ -776,6 +789,7 @@ MyRegisterClass( HINSTANCE hInstance )
 	{
 		wcex.lpszMenuName	= NULL; 
 	}
+#endif
 
 	wcex.lpszClassName	= g_szWindowClass;
 	wcex.hIconSm		= LoadIcon( wcex.hInstance, ( LPCTSTR )IDI_SMALL );
@@ -1234,14 +1248,23 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		}
 	case WM_COMMAND:
 		{
+#ifdef GM_DEV_BUILD
+			// New GM shell handles only its own ID_GM_* commands; the legacy
+			// SystemMenuProcess stays compiled as the Release no-op.
+			if (GmDevMenuProcess(wParam)) break;
+#endif
 			SystemMenuProcess ( wParam );	
 			break;
 		}
 	case WM_INITMENU:
 		{	//soto 030307
+#ifdef GM_DEV_BUILD
+			GmDevMenuOnInitMenu((HMENU)wParam);
+#else
 		#ifdef _DEBUG
 			MainMenuSelected(wParam,lParam);
 		#endif
+#endif
 			break;
 		}	//soto End.
 	case WM_CREATE:

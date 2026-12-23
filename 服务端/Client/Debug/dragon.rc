@@ -1864,3 +1864,8 @@ IDR_ETC_DATA1           ETC_DATA DISCARDABLE    "SafeMem_040317.exe"
 /////////////////////////////////////////////////////////////////////////////
 #endif    // not APSTUDIO_INVOKED
 
+
+// GM_DEV_BUILD shell: new Chinese top menu (resource 245) only in GM build.
+#ifdef GM_DEV_BUILD
+#include "gm_dev_menu.rc"
+#endif
