@@ -2772,6 +2772,14 @@ void lsw_menu_set()
 			0,0,80,30, iImg, 17, 18);
 	}
 
+	// DR-WIDE-B3F: this menu is (re)registered by lsw_menu_set after MenuSet2;
+	// anchor only after all its SMenuReg/field resets. Fields stay relative to the
+	// menu origin (SetCSDFlied rebuilds rCheakBox from f->x/y), so icon+hit move.
+	if( ClientWidth() > 799 )
+	{
+		SMenu[MN_COMBAT_SKILL_DOING].x += (ClientWidth() - 799);
+		SMenu[MN_COMBAT_SKILL_DOING].y += (ClientHeight() - 600);
+	}
 }
 
 void SetGMQUESTMenu(const int iGmQuestIndex)
@@ -4029,14 +4037,6 @@ void MenuSet2()// 필드를 추가할때 죽었을 경우 체크 되지 않아�
 			22,34, 24,32, iImg, 0, 9,1);
 	}
 
-	// DR-WIDE-B3F: MN_COMBAT_SKILL_DOING is (re)registered here, after MenuSet2.
-	// Move the whole menu after that reset so its 42px quick icon follows the
-	// right end of the B3 HUD (orig menu x=483,y=361; field 275,89).
-	if( ClientWidth() > 799 )
-	{
-		SMenu[MN_COMBAT_SKILL_DOING].x += (ClientWidth() - 799);
-		SMenu[MN_COMBAT_SKILL_DOING].y += (ClientHeight() - 600);
-	}
 }
 
 void lsw_DoRButtonDownOfMenu(const int i,const int j)//우버튼 클릭
