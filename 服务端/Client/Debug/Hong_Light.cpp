@@ -14,6 +14,7 @@
 #include "stdafx.h"
 #include <Math.h>
 #include <stdio.h>
+#include "RGB565Target.h"
 
 
 #include "Dragon.h"
@@ -122,7 +123,7 @@ void MakergbTable( void )
 
 void PutMapBright( LPVOID dest, LPVOID alpha)
 {	
-	DWORD	k = 1280,j;
+	DWORD	k = DRT_GetStride(),j; // legacy 32bpp helper: active canvas pitch
 	LPVOID	Dtmp = (LPVOID)(dest);
 	
 	j = SCREEN_WIDTH;
@@ -180,7 +181,7 @@ loop_alpha:
 	
 void PutMapBright2( LPVOID dest, LPVOID alpha)
 {		
-	DWORD	k = (GAME_SCREEN_XSIZE*2),j;
+	DWORD	k = DRT_GetStride(),j; // bytes between RGB565 canvas rows
 	LPVOID	Dtmp = (LPVOID)(dest);
 		
 	j = SCREEN_WIDTH;

@@ -4,6 +4,7 @@
 		
 #include "stdafx.h"
 #include <Stdio.h>
+#include "RGB565Target.h"
 #include "io.h"
 		
 		
@@ -2288,7 +2289,7 @@ void OutputSmallMap( void )//020730 lsw
 						{
 							if( curx >= xl ) continue;
 							*((WORD *)( buf + ( curx + sy * xl ) * 2 )) = 
-								*(( WORD*)( g_DestBackBuf + (xx + yy * SCREEN_WIDTH) * 2 ));
+								*(( WORD*)( g_DestBackBuf + (size_t)yy * DRT_GetStride() + xx * 2 ));
 							curx++;
 						}
 					}
@@ -2435,7 +2436,7 @@ void LoadingLoadMaskTable( void )
 		}
 	}
 
-	MemAlloc( LoadMaskBackBuf, dDxSize * SCREEN_HEIGHT );
+	MemAlloc( LoadMaskBackBuf, DRT_GetStride() * SCREEN_HEIGHT );
 	
 	g_DestBackBuf = (char *)LoadMaskBackBuf; 
 	for ( i = 0; i < NewOrderC; i++ ){ neworder[i].show = 1;  neworder[i].sort = 1;  }
@@ -2466,17 +2467,17 @@ void LoadingLoadMaskTable( void )
 	for( j = 31 ; j >= 14 ; j--)
 	{
 		g_DestBackBuf = GetSurfacePointer( g_DirectDrawInfo.lpDirectDrawSurfaceBack );
-		memcpy( g_DestBackBuf, LoadMaskBackBuf, dDxSize * SCREEN_HEIGHT );
+		memcpy( g_DestBackBuf, LoadMaskBackBuf, DRT_GetStride() * SCREEN_HEIGHT );
 
 		t = (WORD *)g_DestBackBuf;
-		for( i = 0 ; i < (int)(dDxSize * SCREEN_HEIGHT) ; i +=2, t++)	{	
+		for( i = 0 ; i < (int)(DRT_GetStride() * SCREEN_HEIGHT) ; i +=2, t++)	{
 			*t = rgbTable[ j * 65536 + *t];					}
 
 		FlipScreen( &g_DirectDrawInfo );
 	}
 
 	t = (WORD *)LoadMaskBackBuf;
-	for( i = 0 ; i < (int)(dDxSize * SCREEN_HEIGHT) ; i +=2, t++)	*t = rgbTable[ j * 65536 + *t];		
+	for( i = 0 ; i < (int)(DRT_GetStride() * SCREEN_HEIGHT) ; i +=2, t++)	*t = rgbTable[ j * 65536 + *t];
 
 	for( i = 0 ; i < SCREEN_WIDTH*SCREEN_HEIGHT ; i ++)
 		*( LoadMaskBuf + i ) = *( LoadMaskBuf + i ) >> 3;
@@ -2504,8 +2505,8 @@ void ViewLoadMask( void )
 
 	for( i = 0 ; i < SCREEN_HEIGHT ; i ++)
 	{
-		backbuf = (WORD *)(LoadMaskBackBuf + dDxSize * i);
-		buf = (WORD *)(g_DestBackBuf + dDxSize * i);
+		backbuf = (WORD *)(LoadMaskBackBuf + DRT_GetStride() * i);
+		buf = (WORD *)(g_DestBackBuf + DRT_GetStride() * i);
 		lm = LoadMaskBuf + SCREEN_WIDTH * i;
 		for( j = 0 ; j < SCREEN_WIDTH ; j ++)
 		{

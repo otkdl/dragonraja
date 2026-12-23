@@ -17,6 +17,7 @@
 
 #include "Dragon.h"
 #include <Ddraw.h>
+#include "RGB565Target.h"
 #include "tOOL.H"
 #include "Music.h"
 
@@ -324,7 +325,7 @@ void PutHangul( int x, int y, WORD color, BYTE *s )
         for( j = 0, xx = x; j < 2; j++ ) {
             c = *s++;
             for( k = 0; k < 8; k++, xx++ ) {
-                if( c & 0x80 ) *(WORD*)(h_DestBuf + y * 1280 + xx *2 ) = color;
+                if( c & 0x80 ) *(WORD*)(h_DestBuf + (size_t)y * DRT_GetStride() + xx *2 ) = color;
                 c <<= 1;
             }
         }
@@ -351,7 +352,7 @@ void PutEnglish( int x, int y, WORD color, BYTE *s )
 
     for( i = 0; i < Y_SIZE; i++, y++ ) {
         for( j = 0, xx = x, k = 0x80; j < ENGLISH_SIZE; j++, xx++, k >>= 1 ) {
-            if( (*s & k) != 0 ) *(WORD*)(h_DestBuf + y * 1280 + xx *2 ) = color;
+            if( (*s & k) != 0 ) *(WORD*)(h_DestBuf + (size_t)y * DRT_GetStride() + xx *2 ) = color;
         }
         s++;
     }
@@ -576,13 +577,12 @@ static void hprintcolor( HDC hdc, int percent, int x, int y, char *s )
 			
 void HprintC( int x, int y, char *destbuf, char *temp )
 {			
-	HDC		hdc;
-	LPDIRECTDRAWSURFACE	lpSurface = g_DirectDrawInfo.lpDirectDrawSurfaceBack;
+	HDC hdc = DRT_GetGDI();
 	
-	if( lpSurface == NULL ) return;
+	if( hdc == NULL ) return;
 
-	if ( lpSurface->GetDC( &hdc ) == DD_OK )								
-	{																	
+	{
+
 		int			nBkMode;										
 		nBkMode = ::SetBkMode( hdc, TRANSPARENT );								
 							
@@ -600,18 +600,17 @@ void HprintC( int x, int y, char *destbuf, char *temp )
 		DeleteObject( MainHrgn );
 		DeleteObject( __HFontDial[HangulFontType] );
 		
-		lpSurface->ReleaseDC( hdc );
+		DRT_ReleaseGDI( hdc );
 	}				
 }		
 void Hprint( const int x, const int y, char *destbuf, const char *szStr )
 {		
-	HDC		hdc;
-	LPDIRECTDRAWSURFACE	lpSurface = g_DirectDrawInfo.lpDirectDrawSurfaceBack;
+	HDC hdc = DRT_GetGDI();
 
-	if( lpSurface == NULL ) return;
+	if( hdc == NULL ) return;
 
-	if ( lpSurface->GetDC( &hdc ) == DD_OK )								
-	{																	
+	{
+
 		int			nBkMode;										
 		nBkMode = ::SetBkMode( hdc, TRANSPARENT );								
 		
@@ -622,7 +621,7 @@ void Hprint( const int x, const int y, char *destbuf, const char *szStr )
 		TextOut( hdc, x, y, szStr, strlen( szStr ));
 		::SetBkMode( hdc, nBkMode );
 		
-		lpSurface->ReleaseDC( hdc );
+		DRT_ReleaseGDI( hdc );
 	}				
 }		
 		
@@ -638,10 +637,9 @@ void HprintC2( int x, int y, char *destbuf, char *s, ... )
 	char *txt;
 
     va_list arg;
-	HDC		hdc;
-	LPDIRECTDRAWSURFACE	lpSurface = g_DirectDrawInfo.lpDirectDrawSurfaceBack;
+	HDC hdc = DRT_GetGDI();
 
-	if( lpSurface == NULL ) return;
+	if( hdc == NULL ) return;
 		
     va_start( arg, s );
     vsprintf( (char *)temp, s, arg );
@@ -650,8 +648,8 @@ void HprintC2( int x, int y, char *destbuf, char *s, ... )
 	txt = (char *)temp;
 
 
-	if ( lpSurface->GetDC( &hdc ) == DD_OK )								
-	{																	
+	{
+
 		int			nBkMode;										
 		nBkMode = ::SetBkMode( hdc, TRANSPARENT );								
 
@@ -661,7 +659,7 @@ void HprintC2( int x, int y, char *destbuf, char *s, ... )
 		TextOut( hdc, x, y, txt, strlen( txt ));
 		::SetBkMode( hdc, nBkMode );
 
-		lpSurface->ReleaseDC( hdc );
+		DRT_ReleaseGDI( hdc );
 	}			
 }
 	
@@ -669,10 +667,9 @@ void Hprint2( const int x, const int y, char *destbuf, char *s,... )
 {//020828 lsw	
     BYTE temp[ 1000]={0,};
     va_list arg;
-	HDC		hdc;
-	LPDIRECTDRAWSURFACE	lpSurface = g_DirectDrawInfo.lpDirectDrawSurfaceBack;
+	HDC hdc = DRT_GetGDI();
 
-	if( lpSurface == NULL ) return;
+	if( hdc == NULL ) return;
 		
     va_start( arg, s );
     vsprintf( (char *)temp, s, arg );
@@ -680,8 +677,8 @@ void Hprint2( const int x, const int y, char *destbuf, char *s,... )
 
 	const char *szStr = (char *)temp;
 
-	if ( lpSurface->GetDC( &hdc ) == DD_OK )								
-	{																	
+	{
+
 		int			nBkMode;										
 		nBkMode = ::SetBkMode( hdc, TRANSPARENT );								
 		
@@ -691,7 +688,7 @@ void Hprint2( const int x, const int y, char *destbuf, char *s,... )
 		::SetTextColor( hdc, RGB( HR, HG, HB ));
 		::TextOut( hdc, x, y, szStr, ::strlen( szStr ));
 		::SetBkMode( hdc, nBkMode );
-		lpSurface->ReleaseDC( hdc );
+		DRT_ReleaseGDI( hdc );
 	}			
 }
 
@@ -700,10 +697,9 @@ void HprintBold( const int x, const int y, const int fc, const int bc, char *s, 
     BYTE temp[ 1000]={0,};
 	
     va_list arg;
-	HDC		hdc;
-	LPDIRECTDRAWSURFACE	lpSurface = g_DirectDrawInfo.lpDirectDrawSurfaceBack;
+	HDC hdc = DRT_GetGDI();
 
-	if( lpSurface == NULL ) return;
+	if( hdc == NULL ) return;
 		
     va_start( arg, s );
     vsprintf( (char *)temp, s, arg );
@@ -711,8 +707,8 @@ void HprintBold( const int x, const int y, const int fc, const int bc, char *s, 
 
 	const char *txt = (char *)temp;
 
-	if ( lpSurface->GetDC( &hdc ) == DD_OK )								
-	{																	
+	{
+
 		int			nBkMode;										
 		HFONT	hFontOld = ( HFONT )SelectObject( hdc, __HFontDial[HangulFontType] );
 		nBkMode = ::SetBkMode( hdc, TRANSPARENT );								
@@ -732,7 +728,7 @@ void HprintBold( const int x, const int y, const int fc, const int bc, char *s, 
 		SelectObject( hdc, hFontOld );
 //		DeleteObject( __HFontDial[HangulFontType] );
 
-		lpSurface->ReleaseDC( hdc );
+		DRT_ReleaseGDI( hdc );
 	}			
 }
 
@@ -743,10 +739,9 @@ void HprintBoldcolor( int x, int y, int percent, char *s, ... )
 	char *txt;
 
     va_list arg;
-	HDC		hdc;
-	LPDIRECTDRAWSURFACE	lpSurface = g_DirectDrawInfo.lpDirectDrawSurfaceBack;
+	HDC hdc = DRT_GetGDI();
 
-	if( lpSurface == NULL ) return;
+	if( hdc == NULL ) return;
 		
     va_start( arg, s );
     vsprintf( (char *)temp, s, arg );
@@ -754,8 +749,8 @@ void HprintBoldcolor( int x, int y, int percent, char *s, ... )
 		
 	txt = (char *)temp;
 		
-	if ( lpSurface->GetDC( &hdc ) == DD_OK )								
-	{																		
+	{
+
 		int			nBkMode;										
 		HFONT	hFontOld = ( HFONT )SelectObject( hdc, __HFontDial[HangulFontType] );
 		nBkMode = ::SetBkMode( hdc, TRANSPARENT );								
@@ -766,7 +761,7 @@ void HprintBoldcolor( int x, int y, int percent, char *s, ... )
 		SelectObject( hdc, hFontOld );
 //		DeleteObject( __HFontDial[HangulFontType] );
 		
-		lpSurface->ReleaseDC( hdc );
+		DRT_ReleaseGDI( hdc );
 	}				
 }		
 				

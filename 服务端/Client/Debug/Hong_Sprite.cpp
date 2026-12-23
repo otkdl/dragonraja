@@ -37,6 +37,7 @@
 #include "Hong_Sub.h"
 
 #include "Convert565to555.h"
+#include "RGB565Target.h"
 #include "MouseCursor.h"
 #include "Effect.h"
 
@@ -59,7 +60,14 @@ bool g_bOffWeatherSystem = false; // CSD-CN-031217
 
 /////////////////////
 char *GetSurfacePointer(LPDIRECTDRAWSURFACE  pSurface)
-{	
+{
+	// The back surface is now a present-only wire. All callers that draw or
+	// inspect the game frame get the canonical CPU RGB565 pixels instead.
+	if( pSurface != NULL && pSurface == g_DirectDrawInfo.lpDirectDrawSurfaceBack && DRT_IsReady() )
+	{
+		DRT_SyncLegacyStride();
+		return (char*)DRT_GetPixelBase();
+	}
     char *buf;
     DDSURFACEDESC ddSurfaceDesc;
     
@@ -108,34 +116,20 @@ int	GetBitsPerPixel( void )
 
 
 void	CheckColorBitMask(  LPDIRECTDRAWSURFACE  surface )
-{		
+{
 	DDSURFACEDESC ddSurfaceDesc;
-	
-	ZeroMemory( &ddSurfaceDesc, sizeof( DDSURFACEDESC ) );
-	ddSurfaceDesc.dwSize  = sizeof( ddSurfaceDesc );
-	//ddSurfaceDesc.dwFlags = DDSD_PIXELFORMAT | DDSD_PITCH;
+	ZeroMemory( &ddSurfaceDesc, sizeof( ddSurfaceDesc ) );
+	ddSurfaceDesc.dwSize = sizeof( ddSurfaceDesc );
 	HRESULT hResult = surface->GetSurfaceDesc( &ddSurfaceDesc );
-	
-	if( g_DirectDrawInfo.bFullscreen )
-	{	
-		FILE *fp = Fopen( "c:/dxsize.txt", "wt" );
+	if( hResult != DD_OK ) return;
+	if( ddSurfaceDesc.lPitch > 0 )
+	{
 		wSurDxSize = (WORD)ddSurfaceDesc.lPitch;
 		dSurDxSize = (DWORD)ddSurfaceDesc.lPitch;
-		
-		fprintf( fp, "%d %d \n", wDxSize, dSurDxSize );
-		fclose(fp);
-	}	
-	else 
-	{	
-		wDxSize = SCREEN_WIDTH * 2;
-		dDxSize = SCREEN_WIDTH * 2;
-	}	
-	
-	wDxSize = SCREEN_WIDTH * 2;
-	dDxSize = SCREEN_WIDTH * 2;
-	
-	if (hResult != 0)//DD_OK)
-		return;
+	}
+	// dDxSize/wDxSize are compatibility aliases for the active CPU target;
+	// their value comes from the DIB, never from SCREEN_WIDTH * 2.
+	DRT_SyncLegacyStride();
 	
 	_PixelInfo.BitMaskR = ddSurfaceDesc.ddpfPixelFormat.dwRBitMask;
 	_PixelInfo.BitMaskG = ddSurfaceDesc.ddpfPixelFormat.dwGBitMask;

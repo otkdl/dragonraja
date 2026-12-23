@@ -13,6 +13,7 @@
 #include <Stdio.h>
 #include "dragon.h"
 #include "directdraw.h"
+#include "RGB565Target.h"
 
 #include "MouseCursor.h"
 
@@ -44,6 +45,178 @@ void	InitGammaControl( void );
 void	ResetGammaCtrl( void );
 int		ColorCtrlBrightness( long v );
 
+extern WORD  wDxSize;
+extern DWORD dDxSize;
+
+namespace {
+
+// Canonical drawing surface: top-down, 16bpp BI_BITFIELDS DIB (RGB565).
+// GDI text, CPU sprite writers and the presentation copy address the same
+// pixels. DirectDraw surfaces are only a wire target.
+drt::RGB565View g_CPUCanvas = { NULL, 0, 0, 0 };
+HDC			g_CPUCanvasDC = NULL;
+HBITMAP		g_CPUCanvasBitmap = NULL;
+HGDIOBJ		g_CPUCanvasOldBitmap = NULL;
+
+BOOL UploadCanvasToBack( LPDIRECTDRAWSURFACE surface )
+{
+	if( surface == NULL || !g_CPUCanvas.valid() ) return FALSE;
+
+	DDSURFACEDESC desc;
+	HRESULT result;
+	int spin = 0;
+	int restores = 0;
+	for( ;; )
+	{
+		ZeroMemory( &desc, sizeof( desc ) );
+		desc.dwSize = sizeof( desc );
+		result = surface->Lock( NULL, &desc,
+			DDLOCK_SURFACEMEMORYPTR | DDLOCK_WAIT, NULL );
+		if( result == DD_OK ) break;
+		if( result == DDERR_SURFACELOST )
+		{
+			if( restores++ != 0 || !RestoreAllSurfaces( &g_DirectDrawInfo ) ) return FALSE;
+			continue;
+		}
+		if( result == DDERR_WASSTILLDRAWING && spin++ < 100 ) continue;
+		return FALSE;
+	}
+
+	BOOL ok = desc.lpSurface != NULL &&
+		desc.lPitch >= (LONG)((size_t)g_CPUCanvas.width * drt::kRGB565BytesPerPixel);
+	if( ok )
+	{
+		const size_t rowBytes = (size_t)g_CPUCanvas.width * drt::kRGB565BytesPerPixel;
+		for( int y = 0; y < g_CPUCanvas.height; ++y )
+		{
+			memcpy( (BYTE*)desc.lpSurface + (size_t)y * (size_t)desc.lPitch,
+				drt::Row565( g_CPUCanvas, y ), rowBytes );
+		}
+	}
+	surface->Unlock( NULL );
+	return ok;
+}
+
+} // namespace
+
+extern "C" BOOL DRT_IsReady( void )
+{
+	return g_CPUCanvas.valid() ? TRUE : FALSE;
+}
+
+extern "C" BOOL DRT_GetView( drt::RGB565View* out )
+{
+	if( out == NULL || !g_CPUCanvas.valid() ) return FALSE;
+	*out = g_CPUCanvas;
+	return TRUE;
+}
+
+extern "C" BYTE* DRT_GetPixelBase( void )
+{
+	return g_CPUCanvas.valid() ? (BYTE*)g_CPUCanvas.pixels : NULL;
+}
+
+extern "C" DWORD DRT_GetStride( void )
+{
+	return g_CPUCanvas.valid() ? (DWORD)g_CPUCanvas.pitchBytes : 0;
+}
+
+extern "C" HDC DRT_GetGDI( void )
+{
+	if( !g_CPUCanvas.valid() ) return NULL;
+	return g_CPUCanvasDC;
+}
+
+extern "C" void DRT_ReleaseGDI( HDC hdc )
+{
+	// The compatible DC and its selected RGB565 DIB live for the process.
+	(void)hdc;
+}
+
+extern "C" void DRT_SyncLegacyStride( void )
+{
+	if( !g_CPUCanvas.valid() ) return;
+	dDxSize = (DWORD)g_CPUCanvas.pitchBytes;
+	wDxSize = (WORD)g_CPUCanvas.pitchBytes;
+}
+
+extern "C" BOOL DRT_IsRGB565( const DDSURFACEDESC* desc )
+{
+	if( desc == NULL ) return FALSE;
+	const DDPIXELFORMAT& pf = desc->ddpfPixelFormat;
+	return (pf.dwFlags & DDPF_RGB) != 0 &&
+		pf.dwRGBBitCount == 16 &&
+		pf.dwRBitMask == 0xF800 &&
+		pf.dwGBitMask == 0x07E0 &&
+		pf.dwBBitMask == 0x001F;
+}
+
+BOOL DRT_EnsureCPUCanvas( void )
+{
+	if( g_CPUCanvas.valid() )
+	{
+		DRT_SyncLegacyStride();
+		return TRUE;
+	}
+
+	struct {
+		BITMAPINFOHEADER header;
+		DWORD masks[3];
+	} bmi;
+	ZeroMemory( &bmi, sizeof( bmi ) );
+	bmi.header.biSize = sizeof( BITMAPINFOHEADER );
+	bmi.header.biWidth = SCREEN_WIDTH;
+	bmi.header.biHeight = -SCREEN_HEIGHT; // row zero is the top scanline
+	bmi.header.biPlanes = 1;
+	bmi.header.biBitCount = 16;
+	bmi.header.biCompression = BI_BITFIELDS;
+	bmi.masks[0] = 0xF800;
+	bmi.masks[1] = 0x07E0;
+	bmi.masks[2] = 0x001F;
+
+	void* bits = NULL;
+	HBITMAP bitmap = CreateDIBSection( NULL, (BITMAPINFO*)&bmi,
+		DIB_RGB_COLORS, &bits, NULL, 0 );
+	if( bitmap == NULL || bits == NULL ) return FALSE;
+
+	HDC dc = CreateCompatibleDC( NULL );
+	if( dc == NULL )
+	{
+		DeleteObject( bitmap );
+		return FALSE;
+	}
+	HGDIOBJ old = SelectObject( dc, bitmap );
+	if( old == NULL || old == (HGDIOBJ)HGDI_ERROR )
+	{
+		DeleteDC( dc );
+		DeleteObject( bitmap );
+		return FALSE;
+	}
+
+	BITMAP bm;
+	if( !GetObject( bitmap, sizeof( bm ), &bm ) ||
+		bm.bmBitsPixel != 16 || bm.bmWidth != SCREEN_WIDTH ||
+		bm.bmHeight != SCREEN_HEIGHT ||
+		bm.bmWidthBytes < SCREEN_WIDTH * 2 )
+	{
+		SelectObject( dc, old );
+		DeleteDC( dc );
+		DeleteObject( bitmap );
+		return FALSE;
+	}
+
+	g_CPUCanvas.pixels = (unsigned short*)bits;
+	g_CPUCanvas.width = SCREEN_WIDTH;
+	g_CPUCanvas.height = SCREEN_HEIGHT;
+	g_CPUCanvas.pitchBytes = (size_t)bm.bmWidthBytes;
+	g_CPUCanvasDC = dc;
+	g_CPUCanvasBitmap = bitmap;
+	g_CPUCanvasOldBitmap = old;
+	memset( bits, 0, g_CPUCanvas.pitchBytes * SCREEN_HEIGHT );
+	DRT_SyncLegacyStride();
+	return TRUE;
+}
+
 
 ///////////////////////////////////////////////////////////////////////////////
 //	
@@ -58,6 +231,10 @@ InitDirectDraw( HWND hWnd, LPDIRECTDRAWINFO lpDirectDrawInfo )
 	RECT					rectClipper;
 	HRESULT					hResult;
 	
+	if( !DRT_EnsureCPUCanvas() )
+	{
+		return	ShowErrorMessage( "RGB565 CPU canvas creation failed!" );
+	}
 	if(lpDirectDrawInfo->lpDirectDraw != NULL)	return TRUE;
 
 	hResult = DirectDrawCreate( NULL, &lpDirectDrawInfo->lpDirectDraw, NULL );
@@ -187,14 +364,22 @@ InitDirectDraw( HWND hWnd, LPDIRECTDRAWINFO lpDirectDrawInfo )
 		hResult = lpDirectDrawInfo->lpDirectDraw->CreateSurface( &ddsd, &lpDirectDrawInfo->lpDirectDrawSurfaceBack, NULL );
 		if ( hResult != DD_OK )
 		{
-			// Fallback without forcing pixel format
-			ddsd.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
-			ZeroMemory( &ddsd.ddpfPixelFormat, sizeof( ddsd.ddpfPixelFormat ) );
-			hResult = lpDirectDrawInfo->lpDirectDraw->CreateSurface( &ddsd, &lpDirectDrawInfo->lpDirectDrawSurfaceBack, NULL );
-			if ( hResult != DD_OK )
-			{
-				return	ShowErrorMessage( "CreateSurface(Back) Failed!" );
-			}
+			return	ShowErrorMessage( "CreateSurface(Back RGB565) Failed!" );
+		}
+	}
+
+	// Sprite writers are RGB565-only. Never keep drawing into a surface
+	// whose format differs after an implicit DirectDraw fallback.
+	{
+		DDSURFACEDESC actualFormat;
+		ZeroMemory( &actualFormat, sizeof( actualFormat ) );
+		actualFormat.dwSize = sizeof( actualFormat );
+		hResult = lpDirectDrawInfo->lpDirectDrawSurfaceBack->GetSurfaceDesc( &actualFormat );
+		if( hResult != DD_OK || !DRT_IsRGB565( &actualFormat ) )
+		{
+			ShowErrorMessage( "RGB565 back buffer required (16-bit, masks F800/07E0/001F)!" );
+			CleanupDirectDraw( lpDirectDrawInfo );
+			return FALSE;
 		}
 	}
 
@@ -245,11 +430,14 @@ CleanupDirectDraw( LPDIRECTDRAWINFO lpDirectDrawInfo )
 	if ( !lpDirectDrawInfo->bFullscreen && lpDirectDrawInfo->lpClipper )
 	{
 		lpDirectDrawInfo->lpClipper->SetClipList( NULL, 0 );
+	}
+	if ( lpDirectDrawInfo->lpClipper )
+	{
 		lpDirectDrawInfo->lpClipper->Release( );
 		lpDirectDrawInfo->lpClipper = NULL;
 	}
 
-	if ( !lpDirectDrawInfo->bFullscreen && ( lpDirectDrawInfo->lpDirectDrawSurfaceBack != NULL ) )
+	if ( lpDirectDrawInfo->lpDirectDrawSurfaceBack != NULL )
 	{
 		lpDirectDrawInfo->lpDirectDrawSurfaceBack->Release( );
 		lpDirectDrawInfo->lpDirectDrawSurfaceBack = NULL;
@@ -340,6 +528,12 @@ FlipScreen( LPDIRECTDRAWINFO lpDirectDrawInfo )
 	HRESULT		hResult;
 					
 	extern bool chinese_input;
+	if( lpDirectDrawInfo == NULL ||
+		lpDirectDrawInfo->lpDirectDrawSurfacePrimary == NULL ||
+		lpDirectDrawInfo->lpDirectDrawSurfaceBack == NULL ) return;
+	// DDraw back is only a wire target. Publish the complete canonical
+	// frame using its real pitch before the unscaled DirectDraw present.
+	if( !UploadCanvasToBack( lpDirectDrawInfo->lpDirectDrawSurfaceBack ) ) return;
 	if ( lpDirectDrawInfo->bFullscreen )
 	{				
 		if( chinese_input )
@@ -359,11 +553,12 @@ FlipScreen( LPDIRECTDRAWINFO lpDirectDrawInfo )
 			}		
 			if ( hResult == DDERR_SURFACELOST )
 			{		
-				hResult = RestoreAllSurfaces(  lpDirectDrawInfo );
-				if ( hResult != DD_OK )
+				if ( !RestoreAllSurfaces( lpDirectDrawInfo ) ||
+					!UploadCanvasToBack( lpDirectDrawInfo->lpDirectDrawSurfaceBack ) )
 				{	
 					return;
 				}	
+				continue;
 			}		
 			if ( hResult != DDERR_WASSTILLDRAWING )
 			{		
@@ -371,8 +566,8 @@ FlipScreen( LPDIRECTDRAWINFO lpDirectDrawInfo )
 			}		
 		}			
 	}				
-	else			
-	{			
+	else
+	{
 		RECT rectSrc;
 		DDBLTFX clear_fx;
 		SetRect(&rectSrc, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -397,7 +592,8 @@ FlipScreen( LPDIRECTDRAWINFO lpDirectDrawInfo )
 
 		if (hResult == DDERR_SURFACELOST)
 		{
-			if (RestoreAllSurfaces(lpDirectDrawInfo) == DD_OK)
+			if (RestoreAllSurfaces(lpDirectDrawInfo) &&
+				UploadCanvasToBack(lpDirectDrawInfo->lpDirectDrawSurfaceBack))
 			{
 				lpDirectDrawInfo->lpDirectDrawSurfacePrimary->Blt(
 					&lpDirectDrawInfo->rectPrimarySurface,
@@ -410,41 +606,18 @@ FlipScreen( LPDIRECTDRAWINFO lpDirectDrawInfo )
 	}				
 }					
 					
-void				
+void
 EraseScreen( LPDIRECTDRAWINFO lpDirectDrawInfo, WORD color )
-{					
-	DDBLTFX		ddbltfx;
-	HRESULT		hResult;
-					
-	ddbltfx.dwSize = sizeof( ddbltfx );
-	ddbltfx.dwFillColor = color;//	RGB16( 0, 0, 255 );
-
-	if( lpDirectDrawInfo == NULL ) return;
-					
-	while( 1 )		
-	{				
-		hResult = lpDirectDrawInfo->lpDirectDrawSurfaceBack->Blt( NULL, NULL, NULL, DDBLT_COLORFILL, &ddbltfx );
-		if ( hResult == DD_OK )
-		{			
-			break;	
-		}			
-		if ( hResult == DDERR_SURFACELOST )
-		{			
-			hResult = RestoreAllSurfaces( lpDirectDrawInfo );
-			if ( hResult != DD_OK )
-			{		
-				return;
-			}		
-		}			
-		if ( hResult != DDERR_WASSTILLDRAWING )
-		{			
-			return;	
-		}			
-	}				
-}					
-	
-///////////////////////////////////////////////////////////////////////////////
-//
+{
+	(void)lpDirectDrawInfo;
+	drt::RGB565View view;
+	if( !DRT_GetView( &view ) ) return;
+	for( int y = 0; y < view.height; ++y )
+	{
+		unsigned short* row = drt::Row565( view, y );
+		for( int x = 0; x < view.width; ++x ) row[x] = color;
+	}
+}
 
 BOOL
 DDLoadBitmap( LPDIRECTDRAW lpDirectDraw, LPSURFACEINFO lpSurfaceInfo, char* lpszFilePath )
@@ -1177,9 +1350,6 @@ int ColorCtrlBrightness( long v )
 //	SetColorControls( &g_DisplayGamma );  
 	return v;
 }
-
-
-
 
 
 

@@ -16,6 +16,7 @@
 #include "Hangul.h"
 #include "DirectSound.h"
 #include "Hong_Sprite.h"
+#include "RGB565Target.h"
 #include "Hong_Light.h"
 #include "Hong_Sub.h"
 #include "Convert565to555.h"
@@ -224,7 +225,7 @@ void GetImageBox( char *backbuf, char *ground, int sx, int sy, int ex, int ey )
 
 	for( ; sy <= ey ; sy ++) 
 	{
-		memcpy( backbuf + c * xl, ground + sx * 2 + sy * dDxSize, xl );
+		memcpy( backbuf + c * xl, ground + sx * 2 + sy * DRT_GetStride(), xl );
 		c++;
 	}
 }
@@ -236,7 +237,7 @@ void PutImageBox( char *backbuf, char *ground, int sx, int sy, int ex, int ey )
 
 	for( ; sy <= ey ; sy ++) 
 	{
-		memcpy( ground + sx * 2 + sy * dDxSize, backbuf + c * xl, xl );
+		memcpy( ground + sx * 2 + sy * DRT_GetStride(), backbuf + c * xl, xl );
 		c++;
 	}
 }
