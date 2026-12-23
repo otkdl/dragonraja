@@ -10164,3 +10164,25 @@ void DisplayMailIconExplain(const int iX, const int iY,const int iMailType)
 	iCount += iReultLineCount;
 	TxtOut.PutTextTailBGImg(iX,iY+iBlankGab+iLineGab*iCount,iWidth);
 }
+
+
+// DR-WIDE-B7: B3 anchored HUD fields at the initial target. Move only the
+// right group's fields/hit rects and the bottom origin on a mode switch.
+void WideHud_Retarget( int oldW, int oldH, int newW, int newH )
+{
+	const int dx = newW - oldW;
+	const int dy = newH - oldH;
+	if( dx == 0 && dy == 0 ) return;
+	const int oldExtra = oldW > 799 ? oldW - 799 : 0;
+	for( int f = 0; f < 50; ++f )
+	{
+		SFIELD* field = &SMenu[MN_MAININTERFACE].nField[f];
+		if( field->x >= 609 + oldExtra )
+		{
+			field->x += dx;
+			OffsetRect( &field->rCheakBox, dx, 0 );
+		}
+	}
+	SMenu[MN_MAININTERFACE].y += dy;
+	SMenu[MN_MAIN_EXPLAIN].y += dy;
+}

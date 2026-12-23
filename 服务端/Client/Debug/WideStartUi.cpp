@@ -29,6 +29,12 @@ void WideDisplay_EnableDpiAwareness()
 
 bool WideDisplay_IsFullscreen() { return g_WideFullscreenActive; }
 
+void WideStartUi_GetTargetSize(int* w, int* h)
+{
+	if( w ) *w = g_WideStartActive ? g_WideStartSavedW : g_ClientLayout.width;
+	if( h ) *h = g_WideStartActive ? g_WideStartSavedH : g_ClientLayout.height;
+}
+
 void WideDisplay_ApplyMonitorLayout(HWND hwnd, bool fullscreen)
 {
 	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
@@ -53,6 +59,8 @@ void WideDisplay_ToggleFullscreen(HWND hwnd)
 	if( hwnd == NULL || !IsWindow(hwnd) ) return;
 	const bool wantFull = !g_WideFullscreenActive;
 	const bool wasStart = WideStartUi_IsActive();
+	int oldW = 0, oldH = 0;
+	WideStartUi_GetTargetSize(&oldW, &oldH);
 	if( wasStart ) WideStartUi_Leave();
 	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
 	MONITORINFO mi; mi.cbSize = sizeof(mi);
@@ -68,6 +76,7 @@ void WideDisplay_ToggleFullscreen(HWND hwnd)
 	}
 	CleanupDirectDraw(&g_DirectDrawInfo);
 	WideDisplay_ApplyMonitorLayout(hwnd, wantFull);
+	WideHud_Retarget(oldW, oldH, g_ClientLayout.width, g_ClientLayout.height);
 	if( !DRT_ResizeCPUCanvas() )
 	{
 		if( wasStart ) WideStartUi_Enter();

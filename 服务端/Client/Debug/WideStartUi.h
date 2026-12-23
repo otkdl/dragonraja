@@ -20,6 +20,8 @@ void WideStartUi_SetBackdropAssetKey(const char* key);
 void WideDisplay_EnableDpiAwareness();
 void WideDisplay_ToggleFullscreen(HWND hwnd);
 bool WideDisplay_IsFullscreen();
+void WideStartUi_GetTargetSize(int* w, int* h);
+void WideHud_Retarget(int oldW, int oldH, int newW, int newH);
 void WideDisplay_LaunchWindowedOrFull(); // reads parsed startup mode, sets target layout before device init
 extern bool g_WideFullscreenRequested;
 extern bool g_WideFullscreenActive;
