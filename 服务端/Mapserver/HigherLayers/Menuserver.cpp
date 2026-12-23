@@ -1,4 +1,5 @@
 ﻿#include "..\stdafx.h"
+extern int GetConnectionAreaHighWater(int cn);
 #include "..\LowerLayers\servertable.h"
 #include "..\LowerLayers\recvmsg.h"
 #include "..\LowerLayers\mylog.h"
@@ -2499,7 +2500,7 @@ int EqualPosByPos( const POS *pos1, const POS *pos2 )
 // �� �þ� �ȿ� �װ� �ִ� �� �������� �Ǵ�.	name->Ư�� �� ����̸�, cn->���� Ŭ���̾�Ʈ�� ���̵�
 int IsMySightInWho( char *name, short int cn)		
 {
-	for(int i = 0; i < MAX_AREA_BUFFER; i ++)
+	for(int i = 0; i < GetConnectionAreaHighWater(cn); i ++)
 	{
 		if(connections[cn].area_tbl[i].bAlive == TRUE && connections[cn].area_tbl[i].Type == 1)
 		{
@@ -2514,7 +2515,7 @@ int IsMySightInWho( char *name, short int cn)
 
 int IsMySightInWhoById( short int check_id, short int cn )
 {
-	for(int i = 0; i < MAX_AREA_BUFFER; i ++)
+	for(int i = 0; i < GetConnectionAreaHighWater(cn); i ++)
 	{
 		if(connections[cn].area_tbl[i].bAlive && connections[cn].area_tbl[i].Type == 1)
 		{

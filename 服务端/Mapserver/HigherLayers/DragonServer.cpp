@@ -89,10 +89,12 @@ extern void SendNK( int id, int nk3, int nk4, int nk6 );
 extern int SearchItemByInv( int item_no, CHARLIST *ch );
 extern int HandleCommand3( t_packet *p, t_connection c[], const int cn );		// 021028 kyo
 
+extern void ResetConnectionAreaState(int cn);
 void CleanUpConnection(short idServer)
 {
     ResetCombatShotSession(idServer);	//< CSD-HK-030829
 	memset(&connections[idServer], 0, sizeof(t_connection));
+	ResetConnectionAreaState(idServer);
 	memset(var[idServer], 0, SIZE_OF_SCRIPT_VAR);
 }	//> CSD-HK-030829
 

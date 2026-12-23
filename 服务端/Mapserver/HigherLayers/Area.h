@@ -1,11 +1,13 @@
 #ifndef _DRAGON_AREA_
 #define _DRAGON_AREA_
 
-#define ADD_AREA_X (18*32)
-#define ADD_AREA_Y (14*32)
+#include "WideAreaPolicy.h"
 
-#define REM_AREA_X (21*32)
-#define REM_AREA_Y (17*32)
+#define ADD_AREA_X DragonWideArea::AoiAddHalfX
+#define ADD_AREA_Y DragonWideArea::AoiAddHalfY
+
+#define REM_AREA_X DragonWideArea::AoiRemoveHalfX
+#define REM_AREA_Y DragonWideArea::AoiRemoveHalfY
 
 //----------------------------------------------------------------------------------------------
 #define MAX_CMD_AREA			1000	// �ϳ��� Area�� 1000������ ���� �ִ�. 
@@ -59,6 +61,8 @@ extern void JustMessage( char *txt, ... );
 
 extern int Zip(BYTE * pbIn, int iSize,BYTE *pbOut,int iMax);
 
+extern int GetConnectionAreaHighWater(int cn);
+extern void ResetConnectionAreaState(int cn);
 extern int PC_COUNT;
 extern int NPC_COUNT;
 extern int ITEM_COUNT;

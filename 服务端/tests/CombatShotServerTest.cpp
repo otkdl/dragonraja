@@ -13,12 +13,19 @@
 #pragma pack(pop)
 #include "../Library/Shared/CombatShotLedger.h"
 #include "../Mapserver/HigherLayers/CombatShotServer.h"
+#include "../Mapserver/HigherLayers/WideAreaPolicy.h"
+
+static_assert(DragonWideArea::ShotTargetHalfX > DragonWideArea::AoiAddHalfX &&
+    DragonWideArea::ShotTargetHalfX < DragonWideArea::AoiRemoveHalfX,
+    "shot X authority is independent from AOI and covers every newly replicated target");
+static_assert(DragonWideArea::ShotTargetHalfY > DragonWideArea::AoiAddHalfY &&
+    DragonWideArea::ShotTargetHalfY < DragonWideArea::AoiRemoveHalfY,
+    "shot Y authority is independent from AOI and covers every newly replicated target");
 
 enum { DRAGON_CONNECTIONS_START = 1, DRAGON_MAX_CONNECTIONS = 8,
     CONNECT_JOIN = 3, FIRE_ARROW = 29, ICE_ARROW = 38, TACTICS_Archery = 50, TACTICS_Hurl = 51,
     IK_THROW_EVENT = 60, WR_LONG1 = 70, WR_LONG2 = 71, WR_LONG3 = 72,
-    CMD_SCRIPT_MESSAGE_BOX = 10273, TILE_SIZE = 32,
-    REM_AREA_X = 21 * 32, REM_AREA_Y = 17 * 32, ALIVE_ = 1,
+    CMD_SCRIPT_MESSAGE_BOX = 10273, TILE_SIZE = 32, ALIVE_ = 1,
     Num_Of_Magic = 256, REMOVE_CURSE = 78, MP = 1, MK_WARNING = 2, MK_NORMAL = 3,
     FIRE_BALL = 30, ICE_BALL = 39, CON_FROZEN = 2, FLYING_SPARK = 89, BLITZ_SPEAR = 100,
     DEATH_FIRE = 87, SHADOW_OF_EVIL = 98, FLAME_ARROW = 110 };
@@ -233,9 +240,9 @@ int main()
     hit.x = -1; Submit(hit); hit.x = 100; Submit(hit);
     Require(settlements == 2, "invalid coordinates cannot retry same action");
     issued = Issue(); hit = HitFor(issued);
-    connections[2].chrlst.X = 100 + REM_AREA_X + 1;
+    connections[2].chrlst.X = 100 + DragonWideArea::ShotTargetHalfX + 1;
     Submit(hit); connections[2].chrlst.X = 100; Submit(hit);
-    Require(settlements == 2, "out-of-area target cannot retry");
+    Require(settlements == 2, "outside independent shot envelope cannot retry");
     issued = Issue(); hit = HitFor(issued);
     connections[1].chrlst.hasArrow = false;
     Submit(hit); connections[1].chrlst.hasArrow = true; Submit(hit);
@@ -655,5 +662,65 @@ int main()
         ResetCombatShotSession(1);
         Require(!CanReportPaidWallMagic(1, magic), "disconnect/map reset clears paid wall proof");
     }
+
+    // Widescreen target authority: an old AOI REMOVE edge is now inside the
+    // legal shot envelope, exact new bounds settle, and only past-bound targets
+    // remain rejected (the existing anti-retry contract still spends them).
+    ResetCombatShotSession(1); nowMs += 201;
+    RecvCombatShotHello(1, &hello, sizeof(hello));
+    caster.active = 0;
+    caster.magic = 0; // ordinary physical shots, not prepared magic-arrow mode
+    caster.preparedMagic = FIRE_ARROW;
+    caster.prepared = caster.doing = caster.locked = true;
+    caster.learned = caster.filterAllowed = caster.battleAllowed = caster.enabled = true;
+    caster.Hp = 100; caster.bAlive = ALIVE_; caster.hasArrow = true; caster.state = 0;
+    caster.tactics = TACTICS_Archery; caster.Mana = 1000;
+    connections[2].chrlst.X = 100; connections[2].chrlst.Y = 100;
+    connections[2].chrlst.Hp = 100; connections[2].chrlst.bAlive = ALIVE_;
+    unsigned wideExpected = settlements.load();
+
+    issued = Issue(); hit = HitFor(issued);
+    connections[2].chrlst.X = 100 + 21 * 32; // old AOI REMOVE boundary
+    Submit(hit); connections[2].chrlst.X = 100;
+    Require(settlements == wideExpected + 1,
+        "target beyond old AOI REMOVE settles under independent widescreen shot envelope");
+    ++wideExpected;
+
+    issued = Issue(); hit = HitFor(issued);
+    connections[2].chrlst.X = 100 + DragonWideArea::ShotTargetHalfX;
+    Submit(hit); connections[2].chrlst.X = 100;
+    Require(settlements == wideExpected + 1, "exact +X shot authority boundary settles once");
+    ++wideExpected;
+
+    issued = Issue(); hit = HitFor(issued);
+    connections[2].chrlst.Y = 100 + DragonWideArea::ShotTargetHalfY;
+    Submit(hit); connections[2].chrlst.Y = 100;
+    Require(settlements == wideExpected + 1, "exact +Y shot authority boundary settles once");
+    ++wideExpected;
+
+    issued = Issue(); hit = HitFor(issued);
+    connections[2].chrlst.X = 100 + DragonWideArea::ShotTargetHalfX + 1;
+    Submit(hit); connections[2].chrlst.X = 100; Submit(hit);
+    Require(settlements == wideExpected, "past independent shot envelope is rejected and spends the action");
+
+    caster.magic = caster.preparedMagic = FireBallMagic;
+    caster.prepared = caster.doing = caster.locked = true;
+    caster.learned = caster.filterAllowed = caster.battleAllowed = caster.enabled = true;
+    caster.Mana = 1000; caster.hasArrow = false; caster.active = 0;
+    caster.tactics = TACTICS_Archery; caster.state = 0;
+    t_client_magic_execute wideRequest = {};
+    wideRequest.nMagic = FireBallMagic; wideRequest.idTarget = 2;
+    wideRequest.nX = wideRequest.nY = 100;
+    nowMs += MagicRepeatIntervalMs;
+    Require(IssueProjectileMagic(1, &wideRequest, sizeof(wideRequest)),
+        "widescreen-bound versioned magic release accepted");
+    ArrowIssued wideCast; memcpy(&wideCast, sent.back().u.data, sizeof(wideCast));
+    connections[2].chrlst.X = 100 + DragonWideArea::ShotTargetHalfX;
+    const unsigned wideMagicBefore = magicSettlements;
+    Submit(HitFor(wideCast.shot));
+    connections[2].chrlst.X = 100;
+    Require(magicSettlements == wideMagicBefore + 1,
+        "versioned magic projectile at widescreen authority boundary settles once");
+
     std::cout << "Production combat shot server tests passed\n";
 }

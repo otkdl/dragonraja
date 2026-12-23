@@ -1,7 +1,7 @@
 #include "..\stdafx.h"
 #include "CombatShotServer.h"
 #include "BattleManager.h"
-#include "Area.h"
+#include "WideAreaPolicy.h"
 #include "PlayerSessionSafety.h"
 #include "../../Library/Shared/CombatShotLedger.h"
 #include <map>
@@ -203,11 +203,12 @@ void SettleCombatShot(int connection, const PreparationIdentity& owner,
         action.attack_kind == WR_LONG1 && !actor.IsArrow()) return;
     if (hitX < 0 || hitY < 0 || hitX / TILE_SIZE >= g_lpMapFile->wWidth ||
         hitY / TILE_SIZE >= g_lpMapFile->wHeight) return;
-    // Ordinary shots can intercept another entity. Bound candidates to the
-    // existing server visibility rectangle around the actual release position.
+    // Ordinary shots can intercept another entity. Bound candidates to an
+    // independent widescreen envelope around the actual release position;
+    // this is deliberately not the AOI ADD/REMOVE rectangle.
     const int64_t dx = int64_t(target->X) - action.launch_x;
     const int64_t dy = int64_t(target->Y) - action.launch_y;
-    if (dx > REM_AREA_X || dx < -REM_AREA_X || dy > REM_AREA_Y || dy < -REM_AREA_Y) return;
+    if (!DragonWideArea::WithinShotTargetEnvelope(dx, dy)) return;
     if (action.magic)
     {
         t_client_magic_result result = {};

@@ -2,6 +2,7 @@
 #include "../stdafx.h"
 //#include "MySql.h"
 #include "Dr_network.h"
+#include "WideAreaPolicy.h"
 #include "QuestFunction.h"
 #include "Scrp_exe.h"
 #include <assert.h>
@@ -1074,15 +1075,19 @@ void CQuestInMap::GiveRequitalByCn( const int cn, table_requital_list& table)
 list<int> CQuestInMap::GetRoundUser( const int cn)
 {
 	list<int> RtList;
-	for( int i = 0; i < PC_COUNT; i++ )
-		for(int j = 0; j < MAX_AREA_BUFFER; j ++)
-		if( connections[PC_TABLE[i].ID	].area_tbl[j].bAlive == TRUE )
-		if( connections[PC_TABLE[i].ID	].area_tbl[j].Type == 2 )
-		if( connections[	PC_TABLE[i].ID	].area_tbl[j].ID == cn)
-		if( connections[	PC_TABLE[i].ID	].dwAgentConnectionIndex) 
-		{ 
-			RtList.push_back(  PC_TABLE[i].ID );
-		}
+	// Server gameplay range, frozen at the pre-widescreen reward rectangle.
+	// This must not follow AOI growth or a client resolution choice.
+	if (cn < 0 || cn >= MAX_NPC_LIST) return RtList;
+	const int npcX = NPCList[cn].X;
+	const int npcY = NPCList[cn].Y;
+	for (int i = 0; i < PC_COUNT; ++i)
+	{
+		const int id = PC_TABLE[i].ID;
+		CHARLIST* player = CheckServerId(id);
+		if (!player || !connections[id].dwAgentConnectionIndex) continue;
+		if (DragonWideArea::WithinLegacyRewardRange(npcX, npcY, player->X, player->Y))
+			RtList.push_back(id);
+	}
 	return RtList;
 }
 

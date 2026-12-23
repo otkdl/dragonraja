@@ -1,4 +1,5 @@
 #pragma once
+#include "WideAreaPolicy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <conio.h>
@@ -30,7 +31,7 @@ const int Num_Of_NPC_Generation	= 398;
 const int MAX_LOG_TYPE = 4;     // CSD-TW-030622
 const int MAX_COMBAT_LEVEL = 3; // CSD-TW-030622
 const int MAX_NATION = 7;
-const int MAX_AREA_BUFFER =	1000;
+const int MAX_AREA_BUFFER = DragonWideArea::AreaTableCapacity;
 const int MAX_MAUL = 10;
 const int MAX_MAP_IN_MAUL = 20;
 const int MAX_GAMBLE_ITEM_KIND = 8;
