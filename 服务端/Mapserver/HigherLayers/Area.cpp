@@ -601,6 +601,16 @@ int SendRemoveArea(t_connection c[], int cn, int type, int id)
 	return 1;
 }
 
+// Called after the whole t_connection is zeroed (or as its area-only reset).
+// Keeps the separate high-water metadata in lockstep with area_tbl on
+// disconnect and before the connection slot is reused by GetNewCN/ACCESSJOIN.
+void ResetConnectionAreaState(int cn)
+{
+	if (cn < 0 || cn > DRAGON_MAX_CONNECTIONS_) return;
+	memset(connections[cn].area_tbl, 0, sizeof(connections[cn].area_tbl));
+	g_connectionAreaHigh[cn] = 0;
+}
+
 int GetAreaTableCount(t_connection c[], int cn, int type)
 {
 	return type == 0

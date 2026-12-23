@@ -62,6 +62,7 @@ extern void JustMessage( char *txt, ... );
 extern int Zip(BYTE * pbIn, int iSize,BYTE *pbOut,int iMax);
 
 extern int GetConnectionAreaHighWater(int cn);
+extern void ResetConnectionAreaState(int cn);
 extern int PC_COUNT;
 extern int NPC_COUNT;
 extern int ITEM_COUNT;

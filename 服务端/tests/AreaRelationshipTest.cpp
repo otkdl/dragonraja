@@ -8,6 +8,7 @@ enum
     MAX_AREA_BUFFER = DragonWideArea::AreaTableCapacity,
     MAX_NPC_LIST = 8,
     NPC_LIST_START = 2,
+    DRAGON_MAX_CONNECTIONS_ = 7,
     TRUE_VALUE = 1,
     FALSE_VALUE = 0
 };
@@ -279,12 +280,53 @@ static void TestNpcAndItemRemovalAndFailurePropagation()
     assert(!ConnectionEntry(1, 3, 4));
 }
 
+static void TestConnectionAreaResetAndReuse()
+{
+    ResetFixture();
+    connections[1].chrlst.X = 500;
+    connections[1].chrlst.Y = 500;
+    ItemList[4].x = 500;
+    ItemList[4].y = 500;
+    NPCList[3].X = 500;
+    NPCList[3].Y = 500;
+    assert(AddAreaTable(connections, 1, 3, 4) == 1);
+    assert(AddAreaTable(connections, 1, 3, 5) == 1);
+    assert(AddAreaTable(connections, 1, 2, 3) == 1);
+    assert(g_connectionAreaHigh[1] == 3);
+    assert(ConnectionEntry(1, 3, 4) && ConnectionEntry(1, 2, 3));
+
+    // This is the production helper called by CleanUpConnection after its
+    // whole-connection memset.  It must clear the table and high-water together.
+    ResetConnectionAreaState(1);
+    assert(g_connectionAreaHigh[1] == 0);
+    for (int i = 0; i < 3; ++i) assert(connections[1].area_tbl[i].bAlive == 0);
+    assert(!ConnectionEntry(1, 3, 4) && !ConnectionEntry(1, 2, 3));
+    // Bounds guard leaves unrelated slots untouched.
+    assert(g_connectionAreaHigh[2] == 0);
+    connections[2].area_tbl[0].bAlive = 1;
+    g_connectionAreaHigh[2] = 1;
+    ResetConnectionAreaState(-1);
+    ResetConnectionAreaState(DRAGON_MAX_CONNECTIONS_ + 1);
+    assert(g_connectionAreaHigh[2] == 1 && connections[2].area_tbl[0].bAlive == 1);
+
+    // Reusing the connection after reset starts again from a clean prefix and
+    // can add normally (the NPC reverse entry is cleaned by RemoveAllPC during
+    // the normal disconnect path; AddAreaTable also tolerates its presence).
+    ResetConnectionAreaState(2);
+    assert(AddAreaTable(connections, 1, 3, 4) == 1);
+    assert(g_connectionAreaHigh[1] == 1 && ConnectionEntry(1, 3, 4));
+    assert(AddAreaTable(connections, 1, 3, 5) == 1);
+    assert(g_connectionAreaHigh[1] == 2 && ConnectionEntry(1, 3, 5));
+    assert(AddAreaTable(connections, 1, 3, 4) == 0 && g_connectionAreaHigh[1] == 2);
+}
+
 int main()
 {
     TestNpcPairRollsBackBothHalves();
     TestPlayerPairPreflightAndSymmetricRemove();
     TestNpcMoveAndLogoutCleanBothDirections();
     TestNpcAndItemRemovalAndFailurePropagation();
+    TestConnectionAreaResetAndReuse();
     std::puts("Production area relationship rollback, propagation and symmetry passed");
     return 0;
 }

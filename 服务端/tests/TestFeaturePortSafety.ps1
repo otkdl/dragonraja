@@ -29,7 +29,7 @@ $wideProduction += Get-ProductionSection '服务端/Mapserver/HigherLayers/OP_Ba
     $encoding.GetBytes($wideProduction))
 
 $areaRelationship = Get-ProductionSection '服务端/Mapserver/HigherLayers/Area.cpp' `
-    'int GetAreaTableCount(t_connection c[], int cn, int type)' 'int CommandAllItem('
+    'void ResetConnectionAreaState(int cn)' 'int CommandAllItem('
 $areaRelationship += Get-ProductionSection '服务端/Mapserver/HigherLayers/Area.cpp' `
     'int RemoveAllItem(t_connection c[], int n)' 'int SetArea(int Cmd, int Id)'
 [IO.File]::WriteAllBytes((Join-Path $output 'AreaRelationshipProduction.inc'),
