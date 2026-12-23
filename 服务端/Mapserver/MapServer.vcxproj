@@ -165,6 +165,7 @@
   <!-- Source Files - 根目录 -->
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="AdminControl.cpp" />
     <ClCompile Include="MapServer.cpp" />
     <ClCompile Include="StdAfx.cpp" />
     <ClCompile Include="GameDefine.cpp" />

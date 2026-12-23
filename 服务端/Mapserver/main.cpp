@@ -777,6 +777,10 @@ void OnDestroy()
 // ----------------------------------------------------------------------------------------------
 // Main()
 // ----------------------------------------------------------------------------------------------
+extern void AdminControlStartFromIni();
+extern void AdminControlProcess();
+extern void AdminControlStop();
+
 int main()
 {	//< CSD-HK-030829
 	CGameFactory gameFactory;
@@ -853,9 +857,11 @@ int main()
 	// Now Start GhostChecker
 	g_pINet->ResumeTimer(2);
 	MyLog(LOG_NORMAL, "Timers resumed. Entering main loop...");
+	AdminControlStartFromIni();
 	
 	while ( g_pServerTable->IsServerRunning() )
 	{
+		AdminControlProcess();
 		// Use WaitForSingleObject with timeout to avoid blocking forever
 		DWORD waitResult = WaitForSingleObject(hIn, 100); // 100ms timeout
 		
@@ -890,6 +896,7 @@ int main()
 	}
 	
 FinishMapServer:
+	AdminControlStop();
 	EndTextScript();//020314 lsw
 	MyLog( LOG_NORMAL, "-- MapServer ShutDown :: Now Release SQL" );
 	Release_SQL();
