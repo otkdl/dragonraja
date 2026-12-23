@@ -81,13 +81,15 @@
 #define	SCREENMODE_WINDOW			0
 #define	SCREENMODE_FULLSCREEN		1
 
-#define	SCREEN_WIDTH				800
-#define	SCREEN_HEIGHT				600
+#include "ClientLayout.h"
 
-#define GAME_SCREEN_XSIZE			800
-#define GAME_SCREEN_YSIZE			520// 352//020515 lsw
+#define	SCREEN_WIDTH				(ClientWidth())
+#define	SCREEN_HEIGHT				(ClientHeight())
 
-// Window outer size for display scale (logic stays 800x600)
+#define GAME_SCREEN_XSIZE			(WorldWidth())
+#define GAME_SCREEN_YSIZE			(WorldHeight()) // runtime native world height
+
+// Legacy preset identifiers kept for debug-only dialogs; Release uses g_ClientLayout only.
 #define WINDOW_OUTER_800x600		0
 #define WINDOW_OUTER_1024x768		1
 #define WINDOW_OUTER_1280x960		2

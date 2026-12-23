@@ -2206,8 +2206,8 @@ void PutSmallMapBack( int x, int y )
 
 
 
-BYTE ZXTABLE[ SCREEN_WIDTH];
-BYTE ZYTABLE[ SCREEN_HEIGHT];
+BYTE ZXTABLE[ CLIENT_MAX_WIDTH];
+BYTE ZYTABLE[ CLIENT_MAX_HEIGHT];
 	
 void MakeZoomTable(int xl,int yl,int zx,int zy)
 {	

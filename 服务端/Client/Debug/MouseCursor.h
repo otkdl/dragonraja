@@ -83,7 +83,7 @@ extern int queueout( t_queue *n);
 #else
 
 
-	int PmcSx = SCREEN_WIDTH,	PmcSy = SCREEN_HEIGHT,PmcEx, PmcEy; 
+	int PmcSx = CLIENT_BASE_WIDTH,	PmcSy = CLIENT_BASE_HEIGHT,PmcEx, PmcEy;
 	int MouseCursorFlag;
 	
 	char			MgBuf[MAX_MOUSE_AREA_BUF_SIZE];

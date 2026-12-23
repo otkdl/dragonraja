@@ -841,6 +841,10 @@ void StartMenuSetting()
 
 	LoadHangulEnglishFont( "./data/han.fnt", "./data/eng.fnt" );
 	HangulOutputArea( 0, SCREEN_WIDTH-1, 0, SCREEN_HEIGHT-1);
+	// The startup loading splash was centered for the old 4:3 canvas. Clear the
+	// complete native canvas before drawing the first/next start-menu frame;
+	// otherwise the old splash remains visible around the opaque 800-class art.
+	EraseScreen( &g_DirectDrawInfo, RGB( 0x00, 0x00, 0x00 ) );
 
 	SCharSource.nCharacterData[FACE] = -1;		// 처음 설정에 -1;
 	QuitFlag = 0;

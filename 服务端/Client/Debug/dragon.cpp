@@ -39,6 +39,7 @@
 #include "Music.h"
 //1206 zhh
 #include "CReadArgument.h"
+#include "ClientLayout.h"
 #include "FrameMgr.h"
 #include "LottoMgr.h"//soto-030501
 //< CSD-CN-031215
@@ -71,8 +72,9 @@ CHARACTERLIST		g_CharacterList;
 	
 POINT				g_pointMouse, g_pointFuzz;
 long				g_pointMouseX, g_pointMouseY;
-int g_WindowOuterW = SCREEN_WIDTH;
-int g_WindowOuterH = SCREEN_HEIGHT;
+int g_WindowOuterW = CLIENT_BASE_WIDTH;
+int g_WindowOuterH = CLIENT_BASE_HEIGHT;
+ClientLayout g_ClientLayout = { CLIENT_BASE_WIDTH, CLIENT_BASE_HEIGHT, CLIENT_BASE_WIDTH, CLIENT_BASE_HEIGHT };
 int					g_nLButtonState, g_nRButtonState;
 int					g_nLDButtonState, g_nRDButtonState;
 int					g_nOldLButtonState, g_nOldRButtonState;
@@ -913,26 +915,11 @@ void ExitApplication( const eExitAppType eEAType )
 	
 void ApplyWindowOuterSize(int outerMode)
 {
-	if (outerMode == WINDOW_OUTER_1024x768)
-	{
-		g_WindowOuterW = 1024;
-		g_WindowOuterH = 768;
-	}
-	else if (outerMode == WINDOW_OUTER_1280x960)
-	{
-		g_WindowOuterW = 1280;
-		g_WindowOuterH = 960;
-	}
-	else if (outerMode == WINDOW_OUTER_1600x1200)
-	{
-		g_WindowOuterW = 1600;
-		g_WindowOuterH = 1200;
-	}
-	else
-	{
-		g_WindowOuterW = SCREEN_WIDTH;
-		g_WindowOuterH = SCREEN_HEIGHT;
-	}
+	(void)outerMode;
+	// B2 exposes one native-pixel profile. Scaled 4:3 presets are retired;
+	// borderless fullscreen and runtime-selected profiles belong to later batches.
+	g_WindowOuterW = ClientWidth();
+	g_WindowOuterH = ClientHeight();
 }
 
 void MapClientToLogic(int* px, int* py)
@@ -982,12 +969,10 @@ void ParseCommandLine( LPSTR lpCmdLine )
 				{
 					SysInfo.dx = 0;
 					g_DirectDrawInfo.bFullscreen = FALSE;
-					if (w == 1024 && h == 768)
-						ApplyWindowOuterSize(WINDOW_OUTER_1024x768);
-					else if (w == 1280 && h == 960) ApplyWindowOuterSize(WINDOW_OUTER_1280x960);
-					else if (w == 1600 && h == 1200) ApplyWindowOuterSize(WINDOW_OUTER_1600x1200);
-					else
-						ApplyWindowOuterSize(WINDOW_OUTER_800x600);
+					// Only the current native canvas is accepted; no stale 4:3 preset
+					// may select a stretched client size. B3-B7 add their own UX.
+					(void)w; (void)h;
+					ApplyWindowOuterSize(WINDOW_OUTER_800x600);
 
 					while (*lpCmdLine && *lpCmdLine != ' ' && *lpCmdLine != '\t')
 						lpCmdLine++;

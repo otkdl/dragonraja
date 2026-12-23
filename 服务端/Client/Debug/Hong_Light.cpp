@@ -42,7 +42,7 @@ int   LightCount = 0;
 LIGHT Light[ LIGHT_MAX_]= {0,};
 LIGHT g_OutLight[ MAX_OUTLIGHT_]= {0,};	
 
-char BrightBuf[ (GAME_SCREEN_XSIZE/2) * (GAME_SCREEN_YSIZE/2) ]= {0};
+char BrightBuf[ CLIENT_MAX_WORLD_PIXELS/4 ]= {0}; // storage max; active extent follows layout
 WORD rgbTable[32 * 65536] = {0,};
 
 void MakergbTable( void )
@@ -124,6 +124,7 @@ void MakergbTable( void )
 void PutMapBright( LPVOID dest, LPVOID alpha)
 {	
 	DWORD	k = DRT_GetStride(),j; // legacy 32bpp helper: active canvas pitch
+	DWORD frameWidth = GAME_SCREEN_XSIZE, frameHeight = GAME_SCREEN_YSIZE;
 	LPVOID	Dtmp = (LPVOID)(dest);
 	
 	j = SCREEN_WIDTH;
@@ -139,7 +140,7 @@ void PutMapBright( LPVOID dest, LPVOID alpha)
 		xor		eax,eax;
 		xor		ecx,ecx;
 
-		mov		cx, GAME_SCREEN_YSIZE
+		mov		cx, word ptr [frameHeight]
 
 		mov		esi, alpha
 
@@ -148,7 +149,7 @@ void PutMapBright( LPVOID dest, LPVOID alpha)
 	
 		push    cx
 		xor		eax,eax;
-		mov		cx,SCREEN_WIDTH;	//load data num
+		mov		cx, word ptr [frameWidth];	//load data num
 	
 loop_alpha:
 		xor		eax,eax;
@@ -182,6 +183,7 @@ loop_alpha:
 void PutMapBright2( LPVOID dest, LPVOID alpha)
 {		
 	DWORD	k = DRT_GetStride(),j; // bytes between RGB565 canvas rows
+	DWORD frameHalfWidth = GAME_SCREEN_XSIZE/2, frameHalfHeight = GAME_SCREEN_YSIZE/2;
 	LPVOID	Dtmp = (LPVOID)(dest);
 		
 	j = SCREEN_WIDTH;
@@ -197,7 +199,7 @@ void PutMapBright2( LPVOID dest, LPVOID alpha)
 		xor		eax,eax;
 		xor		ecx,ecx;
 		
-		mov		cx, (GAME_SCREEN_YSIZE/2)
+		mov		cx, word ptr [frameHalfHeight]
 		
 		mov		esi, alpha
 						
@@ -205,7 +207,7 @@ void PutMapBright2( LPVOID dest, LPVOID alpha)
 		mov		edi,Dtmp;
 						
 		push    cx		
-		mov		cx,(GAME_SCREEN_XSIZE/2);	//load data num
+		mov		cx, word ptr [frameHalfWidth];	//load data num
 						
 loop_alpha:					
 						
@@ -238,14 +240,14 @@ skip_1:
 
 	//--------------
 
-		sub     esi, (GAME_SCREEN_XSIZE/2)  // 1 라인의 데이타를 가지고 두번찍을것이기때문.
+		sub     esi, frameHalfWidth  // 1 라인의 데이타를 가지고 두번찍을것이기때문.
 
 		mov		edx,Dtmp;
 		add		edx,k;
 		mov		Dtmp,edx;
 		mov		edi,Dtmp;
 
-		mov		cx,(GAME_SCREEN_XSIZE/2);	//load data num
+		mov		cx, word ptr [frameHalfWidth];	//load data num
 
 loop_alpha2:			
 		

@@ -161,6 +161,9 @@ BOOL DRT_EnsureCPUCanvas( void )
 		DRT_SyncLegacyStride();
 		return TRUE;
 	}
+	if( ClientWidth() <= 0 || ClientHeight() <= 0 ||
+		ClientWidth() > CLIENT_MAX_WIDTH || ClientHeight() > CLIENT_MAX_HEIGHT )
+		return FALSE;
 
 	struct {
 		BITMAPINFOHEADER header;
@@ -351,7 +354,7 @@ InitDirectDraw( HWND hWnd, LPDIRECTDRAWINFO lpDirectDrawInfo )
 			return	ShowErrorMessage( "CreateSurface(Primary Failed!" );
 		}
 
-		// Logic surface: fixed 800x600 16-bit. Outer window may be 1024x768 and stretch on Flip.
+		// Presentation surface; the canonical CPU RGB565 canvas has the active layout size.
 		ZeroMemory( &ddsd, sizeof( ddsd ) );
 		ddsd.dwSize = sizeof( ddsd );
 		ddsd.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
@@ -1353,8 +1356,6 @@ int ColorCtrlBrightness( long v )
 //	SetColorControls( &g_DisplayGamma );  
 	return v;
 }
-
-
 
 
 

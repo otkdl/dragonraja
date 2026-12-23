@@ -38,7 +38,7 @@ extern LIGHT Light[ LIGHT_MAX_];
 extern LIGHT g_OutLight[ MAX_OUTLIGHT_];	
 
 
-extern char BrightBuf[ (GAME_SCREEN_XSIZE/2) * (GAME_SCREEN_YSIZE/2) ];;
+extern char BrightBuf[ CLIENT_MAX_WORLD_PIXELS/4 ];;
 extern WORD rgbTable[32 * 65536];
 //////////////////// 0807 lkh Ãß°¡ //////////////////
 extern void	PutCharacterLight(LPCHARACTER	lpChar, int time);
