@@ -1115,8 +1115,18 @@ int CSkillMgr::GenerateNPCItem2(CHARLIST *NPC, NPC_Generation *NPCGenerate)
 		{
 			iRandMoney = 0;
 		}
-		const int iMoney= NPCGenerate->Money_min + iRandMoney;
+		int iMoney= NPCGenerate->Money_min + iRandMoney;
 		ItemAttr item;
+		if (iMoney > 0 && CurrentOperationsRates().goldDropPercent != 100)
+		{
+			int scaledMoney = 0;
+			if (!ScaleOperationsGoldDrop(iMoney, CurrentOperationsRates().goldDropPercent, scaledMoney))
+			{
+				MyLog(LOG_FATAL, "Gold drop multiplier rejected: invalid amount/rate");
+				scaledMoney = 0;
+			}
+			iMoney = scaledMoney;
+		}
 		if( iMoney> 0 )
 		{
 			if(LocalMgr.IsChangeMoney())//030102 lsw

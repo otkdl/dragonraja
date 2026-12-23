@@ -84,6 +84,7 @@ void NPCRegen( DWORD all, DWORD now )
 void very_short_terms()		// 150 ms
 {	//< CSD-HK-030829		
 	prepare(connections);
+	CheckWorkSkillTimeElapsed();
 	g_pUserManager->Execute();
 }	//> CSD-HK-030829
 		
