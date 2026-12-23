@@ -61,6 +61,9 @@ HGDIOBJ		g_CPUCanvasOldBitmap = NULL;
 BOOL UploadCanvasToBack( LPDIRECTDRAWSURFACE surface )
 {
 	if( surface == NULL || !g_CPUCanvas.valid() ) return FALSE;
+	// Hangul text uses the GDI DC while sprites use pixel pointers. Flush
+	// batched GDI writes before reading the shared DIB for presentation.
+	if( !GdiFlush() ) return FALSE;
 
 	DDSURFACEDESC desc;
 	HRESULT result;
@@ -1350,7 +1353,6 @@ int ColorCtrlBrightness( long v )
 //	SetColorControls( &g_DisplayGamma );  
 	return v;
 }
-
 
 
 
