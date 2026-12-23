@@ -1986,12 +1986,12 @@ void MoveMenu()
 			break;   //이렇게 해서 마우스 입력을 막는다.
 		}
 	case MM_ITEM_CLOSE :   
-		SMenu[MN_ITEM].x=480+64*cRMoveMenu;  //32는 타일크기, 한번에 타일크기씩 이동이다.
+		SMenu[MN_ITEM].x=(SCREEN_WIDTH-320)+64*cRMoveMenu;  //32는 타일크기, 한번에 타일크기씩 이동이다.
 		if(cRMoveMenu == 5 )
 		{
 			cRMoveMenu=0;
 			fRMoveMenu=0;
-			SMenu[MN_ITEM].x=480;
+			SMenu[MN_ITEM].x=(SCREEN_WIDTH-320);
 			SMenu[MN_ITEM].bActive=FALSE;
 			if( nItemOther ) 
 			{
@@ -2030,12 +2030,12 @@ void MoveMenu()
 		// 파티 메뉴 움직이면서 퇴장
 	case MM_PARTY_CLOSE :   
 		if(nPartyState) SMenu[nPartyState].bActive=TRUE;  //먼저 전에 떠있었던 메뉴를 활성화 시키고
-		SMenu[MN_PARTY].x=480+64*cRMoveMenu;  //32는 타일크기, 한번에 타일크기씩 이동이다.
+		SMenu[MN_PARTY].x=(SCREEN_WIDTH-320)+64*cRMoveMenu;  //32는 타일크기, 한번에 타일크기씩 이동이다.
 		if(cRMoveMenu == 5)
 		{
 			cRMoveMenu=0;
 			fRMoveMenu=0;
-			SMenu[MN_PARTY].x=480;
+			SMenu[MN_PARTY].x=(SCREEN_WIDTH-320);
 			SMenu[MN_PARTY].bActive=FALSE;
 			MenuStack.DelMenu(MN_PARTY);
 			if(nPartyState != nPartyOther || nPartyState)
