@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include <Stdio.h>
 #include <Process.h>
 #include <Direct.h>
@@ -829,7 +829,12 @@ InitInstance( HINSTANCE hInstance, int nCmdShow )
 	if (SysInfo.dx == 0 && !g_WideFullscreenRequested)
 	{
 		RECT rc = { 0, 0, g_WindowOuterW, g_WindowOuterH };
-		AdjustWindowRectEx(&rc, nStyle, FALSE, 0);
+		BOOL hasMenu = FALSE;
+#ifdef GM_DEV_BUILD
+		// Keep the native 1280x720 client area below the new GM menu bar.
+		if (SysInfo.enable_menu) hasMenu = TRUE;
+#endif
+		AdjustWindowRectEx(&rc, nStyle, hasMenu, 0);
 		cx = rc.right - rc.left;
 		cy = rc.bottom - rc.top;
 	}
@@ -1344,9 +1349,16 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	case WM_GETMINMAXINFO:
 		{								
 			pMinMax = (MINMAXINFO*)lParam;
+			BOOL minHasMenu = FALSE;
+#ifdef GM_DEV_BUILD
+			// The menu bar is part of the non-client area and must be counted
+			// here too; otherwise ptMaxTrackSize clamps the window and the
+			// client area becomes 1280x700 instead of 1280x720.
+			if (SysInfo.enable_menu) minHasMenu = TRUE;
+#endif
 			RECT bounds = {0, 0, g_WindowOuterW, g_WindowOuterH};
 			AdjustWindowRectEx(&bounds,
-				WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE, 0);
+				WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, minHasMenu, 0);
 			pMinMax->ptMinTrackSize.x = bounds.right - bounds.left;
 			pMinMax->ptMinTrackSize.y = bounds.bottom - bounds.top;
 			pMinMax->ptMaxTrackSize.x = pMinMax->ptMinTrackSize.x;

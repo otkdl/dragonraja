@@ -168,7 +168,13 @@ try {
         $res = Join-Path $outDir ('dragon-' + $mode + '.res')
         $rcLog = Join-Path $logDir ('rc-' + $mode + '.log')
         $rcArgs = @('/nologo')
-        if ($DevMode) { $rcArgs += '/dGM_DEV_BUILD' }
+        if ($DevMode) {
+            $rcArgs += '/dGM_DEV_BUILD'
+            # GM menu strings are GBK (gm_dev_menu.rc, #pragma code_page(936));
+            # pass the default code page explicitly so included files are decoded
+            # as CP936 as well (verified with GetMenuStringW).
+            $rcArgs += @('/c', '936')
+        }
         $rcArgs += @('/i', $clientBuildDir, '/i', "$sdk\include\um", '/i', "$sdk\include\shared", '/i', "$sdk\include\winrt", '/fo', $res, (Join-Path $clientBuildDir 'dragon.rc'))
         & $rc @rcArgs *> $rcLog
         $rcCode = $LASTEXITCODE

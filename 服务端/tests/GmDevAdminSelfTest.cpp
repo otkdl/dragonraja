@@ -36,6 +36,13 @@
 char MapName[MAX_PATH] = "MA-IN";
 t_connection connections[DRAGON_MAX_CONNECTIONS_ + 1];
 
+// Minimal ctors/statics needed to link the t_connection array (normally from
+// CharInfo.cpp / MagicState.cpp / ResistState.cpp / LottoSystem.cpp).
+CCharInfo::CCharInfo() {}
+CMagicState::CMagicState() {}
+CResistState::CResistState() {}
+CLottoSystem *CLottoSystem::m_pClass = NULL;
+
 void MyLog(const int type, char *logmsg, ...)
 {
     (void)type;

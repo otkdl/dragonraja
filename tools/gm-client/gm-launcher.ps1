@@ -1,4 +1,4 @@
-# gm-launcher.ps1 -- launcher skeleton for the isolated GM client directory.
+﻿# gm-launcher.ps1 -- launcher skeleton for the isolated GM client directory.
 #
 # What it does (M0 skeleton; M1 extends the GM handshake):
 #   * picks dragonraja-gm.exe (preferred) or dragonraja-baseline.exe (M0),

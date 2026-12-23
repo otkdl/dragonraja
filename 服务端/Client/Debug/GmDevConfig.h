@@ -7,6 +7,11 @@
 #include <string>
 #include <vector>
 
+// Game headers included before this file in some TUs leave non-default
+// #pragma pack state behind.  Pin the layout so every TU sees the same
+// GmDevConfig offsets (otherwise std::string fields are misread).
+#pragma pack(push, 8)
+
 struct GmDevMapPort
 {
     std::string name;
@@ -44,5 +49,7 @@ void GmDevLoadConfig();
 std::string GmDevNormalizeMap(const char *mapName);
 int GmDevFindPortForMap(const char *mapName);
 std::string GmDevGetClientDir();
+
+#pragma pack(pop)
 
 #endif // GM_DEV_BUILD

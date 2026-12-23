@@ -1,0 +1,177 @@
+﻿launcher> [06:19:23] ---- GM client launcher ----
+launcher> [06:19:23] 可执行文件: dragonraja-gm.exe [GM 开发构建]
+launcher> [06:19:24] SHA256: 86BF0880D4D8BFE68075BC923160A9844B38612895B769B1E4BEF9A61CBD042E
+launcher> [06:19:24] dragon.ini: 仅 127.0.0.1（agent_port=7100, proxy_port=3000）
+launcher> [06:19:24] gm-token.txt: 复用现有本机令牌
+launcher> [06:19:24] AdminControl: 127.0.0.1 可达 4 个地图管理口: k_sung2:15010, ma_in:15000, scholium:15300, scholium2:15830
+launcher> [06:19:24] gm-dev.txt: 已更新（enable_menu=1, gamemakemode=0, admin_ports=4）
+launcher> [06:19:24] 跳过本机服务端口检查（-NoServerCheck）
+launcher> [06:19:24] 已启动 PID=52700 参数=-w
+launcher exit=0 ms=1224
+pid=52700 exe=D:\DragonRajaGM\gm-client\dragonraja-gm.exe sha256=86BF0880D4D8BFE68075BC923160A9844B38612895B769B1E4BEF9A61CBD042E
+window title='DragonRaja Online' class=DRAGONRAJA_CLASS rect=104,104,1400,883 client=1280x720 GETMENU=27528857
+---- MENU DUMP ----
+TOP[0] GM
+    [0] ENABLED  连接与状态...
+    [1] ENABLED  GM 通道自检...
+    [2] GRAYED  (separator)
+    [3] GRAYED  还原全部预览（M2 起）
+    [4] GRAYED  (separator)
+    [5] GRAYED  本图/全服公告...（M6）
+    [6] GRAYED  (separator)
+    [7] ENABLED  打开审计目录...
+    [8] ENABLED  打开 GM 客户端目录...
+    [9] ENABLED  查看启动器日志...
+    [10] GRAYED  (separator)
+    [11] ENABLED  关于 GM 客户端...
+TOP[1] 刷怪
+    [0] GRAYED  刷怪面板...（M2）
+    [1] GRAYED  删除刚刚生成的怪物（M2）
+    [2] GRAYED  还原刷怪预览（M2）
+TOP[2] NPC
+    [0] GRAYED  NPC 列表 / 属性编辑...（M3）
+    [1] GRAYED  移动到坐标...（M3）
+    [2] GRAYED  还原 NPC 修改（M3）
+TOP[3] 地图
+    [0] GRAYED  地图属性（Map Attr）...（M4a）
+    [1] GRAYED  地图物件（MapObject）...（M4a）
+    [2] GRAYED  传送点 / 出入口...（M4a）
+    [3] GRAYED  还原地图修改（M4a）
+TOP[4] 角色/物品
+    [0] GRAYED  角色 / 物品面板...（M5）
+    [1] GRAYED  还原角色临时修改（M5）
+TOP[5] 调试
+    [0] ENABLED  GM 通道自检（只读）
+    [1] ENABLED  查看启动器日志...
+    [2] GRAYED  (separator)
+    [3] ENABLED  旧版调试工具（未迁移，禁用）
+        [0] GRAYED  强制移动
+        [1] GRAYED  强制下线
+        [2] GRAYED  幽灵
+        [3] GRAYED  复活
+        [4] GRAYED  本图公告
+        [5] GRAYED  全服公告
+        [6] GRAYED  角色基础信息
+        [7] GRAYED  战术数据
+        [8] GRAYED  技能经验
+        [9] GRAYED  生成物品
+        [10] GRAYED  地图属性
+        [11] GRAYED  .SKB 工具
+    [4] GRAYED  (separator)
+    [5] GRAYED  开发数据模式（gamemakemode）
+---- END MENU ----
+login wait ms=70 corner=24,32,41 centerSum=454
+login_page_ready=True ms=78
+GM menu rect ok=True rect=112,135,147,154
+STATUS_DIALOG[login] title='GM 客户端状态' chars=539
+---- status dialog login ----
+  | 确定
+  | GM 客户端状态
+  | --------------------------------
+  | 构建：GM_DEV_BUILD（M1 壳）
+  | 配置：gm-dev.txt 已加载（enable_menu=1, gm_enabled=1, gamemakemode=0）
+  | 令牌：gm-token.txt 有效（已隐藏，不显示内容）
+  | operator：local-gm    admin_host：127.0.0.1
+  | 当前角色：未登录
+  | 当前地图：-
+  | 当前地图管理口：未在 gm_admin_map_ports 中匹配
+  | 预览：0 项（M1 无预览能力；“还原全部预览”禁用）
+  | GM 管理口（127.0.0.1）：
+  |   [ERR unknown command] 15010
+  |   [ERR unknown command] 15000
+  |   [ERR unknown command] 15300
+  |   [ERR unknown command] 15830
+  | --------------------------------
+  | 审计目录：D:\DragonRajaGM\audit
+  | 提示：M1 仅只读自检；所有 GM 请求均由服务端审计（每图 JSONL）。
+---- end status ----
+clicked login Enter
+char-select wait ms=1183 diff=0
+char-select wait ms=2465 diff=0
+char-select wait ms=4419 diff=0
+char-select wait ms=6617 diff=0
+char-select wait ms=8517 diff=0
+char-select wait ms=10624 diff=0
+char-select wait ms=12662 diff=0
+char-select wait ms=14617 diff=0
+char-select wait ms=16044 diff=0
+char-select wait ms=18710 diff=0
+char-select wait ms=20604 diff=0
+char-select wait ms=22588 diff=0
+char-select wait ms=24629 diff=0
+char-select wait ms=26530 diff=0
+char-select wait ms=28629 diff=0
+char-select wait ms=30643 diff=0
+char-select wait ms=32515 diff=0
+char-select wait ms=34555 diff=0
+char-select wait ms=36634 diff=0
+char-select wait ms=38554 diff=0
+char-select wait ms=40565 diff=0
+char-select wait ms=42595 diff=0
+char-select wait ms=44497 diff=0
+char-select timeout; retry
+char-select-retry wait ms=292 diff=0
+char-select-retry wait ms=2198 diff=0
+char-select-retry wait ms=4120 diff=0
+char-select-retry wait ms=6002 diff=0
+char-select-retry wait ms=8564 diff=0
+char-select-retry wait ms=10593 diff=0
+char-select-retry wait ms=12579 diff=0
+char-select-retry wait ms=14498 diff=0
+char-select-retry wait ms=16480 diff=0
+char-select-retry wait ms=18534 diff=0
+char-select-retry wait ms=20483 diff=0
+char-select-retry wait ms=22416 diff=0
+char-select-retry wait ms=24522 diff=0
+char-select-retry wait ms=26429 diff=0
+char-select-retry wait ms=28395 diff=0
+char-select-retry wait ms=30496 diff=0
+char-select-retry wait ms=32440 diff=0
+char-select-retry wait ms=34379 diff=0
+char-select-retry wait ms=36331 diff=0
+character-select visible
+clicked character confirm
+city-select wait ms=133 diff=6616
+city-select visible
+clicked recent-offline wall=06:21:25.345
+world wait ms=196 green=0,0,0 diff=0
+world wait ms=2129 green=0,0,0 diff=0
+world wait ms=4426 green=0,0,0 diff=0
+world wait ms=6318 green=0,0,0 diff=0
+world wait ms=8091 green=0,0,0 diff=0
+world wait ms=10139 green=0,0,0 diff=0
+world wait ms=12508 green=0,0,0 diff=0
+world wait ms=14300 green=0,0,0 diff=0
+world wait ms=16150 green=0,0,0 diff=0
+world wait ms=18564 green=0,0,0 diff=0
+world wait ms=20381 green=0,0,0 diff=0
+world wait ms=22228 green=0,0,0 diff=0
+world wait ms=24068 green=0,0,0 diff=0
+WORLD_VISIBLE=True t_ms=25088 green=90,816.5,263.0
+STATUS_DIALOG[world] title='GM 客户端状态' chars=527
+---- status dialog world ----
+  | 确定
+  | GM 客户端状态
+  | --------------------------------
+  | 构建：GM_DEV_BUILD（M1 壳）
+  | 配置：gm-dev.txt 已加载（enable_menu=1, gm_enabled=1, gamemakemode=0）
+  | 令牌：gm-token.txt 有效（已隐藏，不显示内容）
+  | operator：local-gm    admin_host：127.0.0.1
+  | 当前角色：Rei
+  | 当前地图：SCHOLIUM2
+  | 当前地图管理口：15830
+  | 预览：0 项（M1 无预览能力；“还原全部预览”禁用）
+  | GM 管理口（127.0.0.1）：
+  |   [ERR unknown command] 15010
+  |   [ERR unknown command] 15000
+  |   [ERR unknown command] 15300
+  |   [ERR unknown command] 15830
+  | --------------------------------
+  | 审计目录：D:\DragonRajaGM\audit
+  | 提示：M1 仅只读自检；所有 GM 请求均由服务端审计（每图 JSONL）。
+---- end status ----
+move try=1 greenB=90,784.5,295.0 greenA=90,816.5,327.0 diff=7769 centroidMove=45.3
+WORLD_MOVABLE=True t_ms=30474
+in_world responding=True
+CloseMainWindow=True
+process_still_running=False

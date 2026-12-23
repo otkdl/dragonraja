@@ -7,6 +7,10 @@
 #include <string>
 #include <vector>
 
+// Same reason as GmDevConfig.h: pin layout across TUs (game headers may leave a
+// non-default #pragma pack active before including this header).
+#pragma pack(push, 8)
+
 struct GmPortProbe
 {
     int port;
@@ -28,5 +32,7 @@ struct GmPortProbe
 
 bool GmDevProbePort(int port, bool wantWho, GmPortProbe &out);
 void GmDevProbeAll(bool wantWho, std::vector<GmPortProbe> &out);
+
+#pragma pack(pop)
 
 #endif // GM_DEV_BUILD

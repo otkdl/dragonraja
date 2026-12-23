@@ -1,0 +1,9 @@
+﻿确定
+GM 开发客户端（M1 壳）
+构建：GM_DEV_BUILD
+程序：D:\DragonRajaGM\gm-client\dragonraja-gm.exe
+配置：D:\DragonRajaGM\gm-client\gm-dev.txt（已加载）
+enable_menu=1  gm_enabled=1  gamemakemode=0
+令牌：gm-token.txt 有效（已隐藏，不显示内容）
+GM 管理口：4 个（127.0.0.1）
+M1 仅提供只读状态/自检；刷怪/NPC/地图/角色物品等项为禁用占位。

@@ -83,7 +83,10 @@ void ShowAbout()
     t += "GM 开发客户端（M1 壳）\n";
     t += "构建：GM_DEV_BUILD\r\n";
     t += "程序：" + ExePath() + "\r\n";
-    t += "配置：" + cfg.configPath + (cfg.loaded ? "（已加载）" : "（未找到）") + "\r\n";
+    t += "配置：";
+    t += cfg.configPath;
+    t += cfg.loaded ? "（已加载）" : "（未找到）";
+    t += "\r\n";
     sprintf(buf, "enable_menu=%d  gm_enabled=%d  gamemakemode=%d\r\n", cfg.enableMenu ? 1 : 0, cfg.gmEnabled ? 1 : 0, cfg.gamemakemode ? 1 : 0);
     t += buf;
     t += "令牌：" + std::string(cfg.hasToken ? "gm-token.txt 有效（已隐藏，不显示内容）" : "无效/缺失") + "\r\n";
