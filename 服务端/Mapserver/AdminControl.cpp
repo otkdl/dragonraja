@@ -8,9 +8,21 @@
 // The listener thread only queues complete lines. Commands run on the MapServer
 // main loop thread via AdminControlProcess(), so existing connection/chat code
 // is called from the same thread that normally handles console commands.
+//
+// M1 GM_DEV shell (loopback only, token gated, audited):
+//   [GmDev] Enabled=1
+//   [GmDev] TokenFile=D:\DragonRajaGM\gm-client\gm-token.txt
+//   [GmDev] AuditDir=D:\DragonRajaGM\audit
+//   [GmDev] Operator=local-gm
+//   [GmDev] AllowLegacyDebugCmd=0
+//   GM\t<64hex token>\t<PING|STATUS|WHO>\n   -> OK\t... / ERR\t<CODE>
+// Every GM request is appended to <AuditDir>\gm-server-audit-<map>.jsonl.
+// Old unauthenticated debug CMDs are blocked in HandleUserCommand() unless
+// AllowLegacyDebugCmd=1 (see GmDevShouldBlockLegacyCmd).
 #include "stdafx.h"
 #include <ws2tcpip.h>
 #include <string>
+#include <vector>
 #include <wchar.h>
 #include <deque>
 #include <mutex>
@@ -22,6 +34,7 @@ extern void BroadCastBBS_Sub(char *msg, int len);
 extern int ExistHe(char *name);
 extern CHARLIST *CheckServerId(WORD id);
 extern t_connection connections[DRAGON_MAX_CONNECTIONS_ + 1];
+extern char MapName[MAX_PATH];
 
 namespace {
 
@@ -131,9 +144,304 @@ std::string GbkToUtf8(const char *src, int length)
     return out;
 }
 
+// ---------------------------------------------------------------------------
+// M1 GM dev namespace: loopback only, token gated, per-map JSONL audit.
+// The token is read from TokenFile on every request (hot rotation) and is
+// never written to logs or audit lines.
+// ---------------------------------------------------------------------------
+bool g_gmEnabled = false;
+bool g_gmAllowLegacyDebug = false;
+std::string g_gmTokenFile;
+std::string g_gmAuditDir = "D:\\DragonRajaGM\\audit";
+std::string g_gmAuditPath;
+std::string g_gmOperator = "local-gm";
+std::string g_gmMapKey = "map";
+int g_gmUserPort = 0;
+unsigned int g_gmAuditSeq = 0;
+
+std::string TrimField(const std::string &s)
+{
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) a++;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) b--;
+    return s.substr(a, b - a);
+}
+
+bool IsHex64(const std::string &s)
+{
+    if (s.size() != 64) return false;
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        char c = s[i];
+        bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if (!ok) return false;
+    }
+    return true;
+}
+
+char LowerHexChar(char c)
+{
+    if (c >= 'A' && c <= 'F') return (char)(c - 'A' + 'a');
+    return c;
+}
+
+bool ConstantTimeEqualsHex(const std::string &a, const std::string &b)
+{
+    if (a.size() != b.size()) return false;
+    unsigned char diff = 0;
+    for (size_t i = 0; i < a.size(); ++i)
+        diff |= (unsigned char)(LowerHexChar(a[i]) ^ LowerHexChar(b[i]));
+    return diff == 0;
+}
+
+bool IsValidOpName(const std::string &op)
+{
+    if (op.empty() || op.size() > 40) return false;
+    for (size_t i = 0; i < op.size(); ++i)
+    {
+        char c = op[i];
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+std::string NormalizeMapKey(const char *mapName)
+{
+    std::string out;
+    if (!mapName) return std::string("map");
+    for (const char *p = mapName; *p && out.size() < 40; ++p)
+    {
+        char c = *p;
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out += (c == '-' ? '_' : c);
+        else if (c == '-' || c == ' ') out += '_';
+    }
+    if (out.empty()) out = "map";
+    return out;
+}
+
+std::string JsonEscape(const std::string &in, size_t maxLen)
+{
+    std::string out;
+    for (size_t i = 0; i < in.size() && out.size() < maxLen; ++i)
+    {
+        unsigned char c = (unsigned char)in[i];
+        if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
+        else if (c < 0x20 || c == 0x7F) { out += '?'; }
+        else out += (char)c;
+    }
+    return out;
+}
+
+std::string FormatLocalTimestamp()
+{
+    SYSTEMTIME lt;
+    GetLocalTime(&lt);
+    TIME_ZONE_INFORMATION tzi;
+    memset(&tzi, 0, sizeof(tzi));
+    DWORD tz = GetTimeZoneInformation(&tzi);
+    int bias = (int)tzi.Bias;
+    if (tz == TIME_ZONE_ID_DAYLIGHT) bias += (int)tzi.DaylightBias;
+    int offMin = -bias;
+    char sign = '+';
+    if (offMin < 0) { sign = '-'; offMin = -offMin; }
+    char ts[64];
+    sprintf(ts, "%04d-%02d-%02dT%02d:%02d:%02d.%03d%c%02d:%02d",
+        lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute, lt.wSecond, lt.wMilliseconds,
+        sign, offMin / 60, offMin % 60);
+    return std::string(ts);
+}
+
+std::vector<std::string> SplitByTab(const std::string &s)
+{
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (true)
+    {
+        size_t tab = s.find('\t', start);
+        if (tab == std::string::npos) { out.push_back(s.substr(start)); break; }
+        out.push_back(s.substr(start, tab - start));
+        start = tab + 1;
+    }
+    return out;
+}
+
+void BuildGmAuditPath()
+{
+    g_gmMapKey = NormalizeMapKey(MapName);
+    g_gmAuditPath = g_gmAuditDir + "\\gm-server-audit-" + g_gmMapKey + ".jsonl";
+}
+
+bool AppendGmAudit(const std::string &op, const std::string &target, const std::string &args,
+                   bool ok, const std::string &detail)
+{
+    if (g_gmAuditPath.empty()) BuildGmAuditPath();
+    if (g_gmAuditPath.empty()) return false;
+    g_gmAuditSeq++;
+    char seqPart[32];
+    sprintf(seqPart, "%u", g_gmAuditSeq);
+    std::string line = "{\"ts\":\"" + FormatLocalTimestamp() + "\"";
+    line += ",\"audit_seq\":" + std::string(seqPart);
+    line += ",\"operator\":\"" + JsonEscape(g_gmOperator, 64) + "\"";
+    line += ",\"remote\":\"127.0.0.1\"";
+    line += ",\"map\":\"" + JsonEscape(std::string(MapName), 64) + "\"";
+    line += ",\"mapfile\":\"" + JsonEscape(g_gmMapKey, 64) + "\"";
+    char portPart[32];
+    sprintf(portPart, "%d", g_adminPort);
+    line += ",\"port\":" + std::string(portPart);
+    line += ",\"op\":\"" + JsonEscape(op, 48) + "\"";
+    line += ",\"target\":\"" + JsonEscape(target, 128) + "\"";
+    line += ",\"args\":\"" + JsonEscape(args, 256) + "\"";
+    line += ",\"result\":\"";
+    line += ok ? "OK" : "ERR";
+    line += "\",\"detail\":\"" + JsonEscape(detail, 512) + "\"}\n";
+
+    FILE *fp = fopen(g_gmAuditPath.c_str(), "ab");
+    if (!fp) return false;
+    size_t n = fwrite(line.data(), 1, line.size(), fp);
+    bool written = (n == line.size());
+    if (written) fflush(fp);
+    fclose(fp);
+    return written;
+}
+
+std::string GmAuditReply(const std::string &op, const std::string &target, const std::string &args,
+                         bool ok, const std::string &detail, const std::string &reply)
+{
+    if (!AppendGmAudit(op, target, args, ok, detail))
+    {
+        MyLog(LOG_IMPORTANT, "AdminControl: GM audit write failed (%s) op=%s", g_gmAuditPath.c_str(), op.c_str());
+        return "ERR\tAUDIT_FAILED";
+    }
+    return reply;
+}
+
+int CountGmPlayers()
+{
+    int count = 0;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch) continue;
+        if (ch->Name[0] != '\0') count++;
+    }
+    return count;
+}
+
+bool ReadGmToken(std::string &out, std::string &why)
+{
+    out.clear();
+    why.clear();
+    if (g_gmTokenFile.empty()) { why = "token file not configured"; return false; }
+    FILE *fp = fopen(g_gmTokenFile.c_str(), "rb");
+    if (!fp) { why = "token file unreadable"; return false; }
+    char buf[256];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, fp);
+    fclose(fp);
+    buf[n] = '\0';
+    std::string s = TrimField(std::string(buf, n));
+    if (!IsHex64(s)) { why = "token file invalid"; return false; }
+    for (size_t i = 0; i < s.size(); ++i) s[i] = LowerHexChar(s[i]);
+    out = s;
+    return true;
+}
+
+std::string ExecGmLine(const std::string &line)
+{
+    std::vector<std::string> fields = SplitByTab(line);
+    std::string opRaw = (fields.size() >= 3) ? fields[2] : std::string();
+    std::string opAudit = (opRaw.empty() || !IsValidOpName(opRaw)) ? std::string("-") : opRaw;
+    std::string arg64 = (fields.size() >= 4) ? fields[3] : std::string();
+    const std::string target = "-";
+
+    if (!g_gmEnabled)
+    {
+        MyLog(LOG_IMPORTANT, "AdminControl: GM request refused (GM_DISABLED)");
+        return "ERR\tGM_DISABLED";
+    }
+    if (fields.size() < 3 || fields.size() > 4 || !IsValidOpName(opRaw))
+        return GmAuditReply(opAudit, target, arg64, false, "BAD_REQUEST", "ERR\tBAD_REQUEST");
+    if (fields[1].empty() || !IsHex64(fields[1]))
+        return GmAuditReply(opAudit, target, arg64, false, "AUTH_REQUIRED", "ERR\tAUTH_REQUIRED");
+
+    std::string expected, why;
+    if (!ReadGmToken(expected, why))
+    {
+        MyLog(LOG_IMPORTANT, "AdminControl: GM request '%s' refused: GM_NOT_CONFIGURED (%s)", opAudit.c_str(), why.c_str());
+        return GmAuditReply(opAudit, target, arg64, false, std::string("GM_NOT_CONFIGURED ") + why, "ERR\tGM_NOT_CONFIGURED");
+    }
+    if (!ConstantTimeEqualsHex(expected, fields[1]))
+    {
+        MyLog(LOG_IMPORTANT, "AdminControl: GM request '%s' refused: AUTH_FAILED", opAudit.c_str());
+        return GmAuditReply(opAudit, target, arg64, false, "AUTH_FAILED", "ERR\tAUTH_FAILED");
+    }
+
+    if (!arg64.empty())
+    {
+        std::string arg;
+        if (!Base64Decode(arg64, arg) || arg.size() > 1024)
+            return GmAuditReply(opAudit, target, arg64, false, "BAD_REQUEST args", "ERR\tBAD_REQUEST");
+    }
+
+    if (opRaw == "PING")
+    {
+        char detail[192];
+        sprintf(detail, "PONG map=%s own_port=%d", MapName, g_gmUserPort);
+        std::string reply = std::string("OK\tPONG\t") + MapName + "\t" + std::to_string(g_gmUserPort) + "\t" + std::to_string((long long)time(NULL));
+        MyLog(LOG_NORMAL, "AdminControl: GM PING ok (map=%s)", MapName);
+        return GmAuditReply(opAudit, target, arg64, true, detail, reply);
+    }
+    if (opRaw == "STATUS")
+    {
+        int players = CountGmPlayers();
+        std::string status;
+        status += "map=" + std::string(MapName) + "\n";
+        status += "mapfile=" + g_gmMapKey + "\n";
+        status += "port=" + std::to_string(g_adminPort) + "\n";
+        status += "own_port=" + std::to_string(g_gmUserPort) + "\n";
+        status += "players=" + std::to_string(players) + "\n";
+        status += "preview=0\n";
+        status += "gm_enabled=1\n";
+        status += "audit_seq=" + std::to_string(g_gmAuditSeq + 1) + "\n";
+        char detail[192];
+        sprintf(detail, "STATUS players=%d preview=0", players);
+        return GmAuditReply(opAudit, target, arg64, true, detail, "OK\t" + Base64Encode(status));
+    }
+    if (opRaw == "WHO")
+    {
+        std::string names;
+        int count = 0;
+        for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+        {
+            CHARLIST *ch = CheckServerId((WORD)i);
+            if (!ch) continue;
+            int len = 0;
+            while (len < 20 && ch->Name[len] != '\0') len++;
+            if (len <= 0) continue;
+            if (!names.empty()) names += "\n";
+            names += GbkToUtf8(ch->Name, len);
+            count++;
+        }
+        char detail[192];
+        sprintf(detail, "WHO players=%d", count);
+        return GmAuditReply(opAudit, target, arg64, true, detail, "OK\t" + Base64Encode(names));
+    }
+    if (opRaw.compare(0, 6, "SPAWN_") == 0 || opRaw.compare(0, 4, "NPC_") == 0 ||
+        opRaw.compare(0, 4, "MAP_") == 0 || opRaw.compare(0, 5, "CHAR_") == 0 ||
+        opRaw.compare(0, 7, "REVERT_") == 0)
+        return GmAuditReply(opAudit, target, arg64, false, "NOT_IMPLEMENTED", "ERR\tNOT_IMPLEMENTED");
+
+    return GmAuditReply(opAudit, target, arg64, false, "UNKNOWN_OP", "ERR\tUNKNOWN_OP");
+}
+
 std::string ExecAdminLine(std::string line)
 {
     while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ')) line.pop_back();
+    // M1 GM namespace: only reachable with GM enabled + token + audit.  Legacy
+    // PING/WHO/KICK/BROADCAST below stay unchanged for RajaGM compatibility.
+    if (line == "GM" || line.compare(0, 3, "GM\t") == 0)
+        return ExecGmLine(line);
     if (line == "PING") return "OK\tPONG";
     if (line == "WHO")
     {
@@ -244,6 +552,52 @@ void AdminListenerThread()
 
 } // namespace
 
+// M1 legacy debug CMD gate.  Called for every packet that arrives through
+// HandleUserCommand() (real player connections only; server-to-server packets
+// call HandleCommand directly and are not affected).  Default: blocked.
+// AllowLegacyDebugCmd=1 in [GmDev] restores the old behaviour for local dev.
+bool GmDevShouldBlockLegacyCmd(int type)
+{
+    if (g_gmAllowLegacyDebug) return false;
+    switch (type)
+    {
+    case CMD_DEBUG_CHANGE_SKILL_EXP:
+    case CMD_CHAR_INFO_BASIC:
+    case CMD_TOOL_PASSWORD:
+    case CMD_USE_GM_TOOL:
+    case CMD_BLOCK_ATTACK_START:
+    case CMD_BLOCK_ATTACK_END:
+    case CMD_BLOCK_MOVE_START:
+    case CMD_BLOCK_MOVE_END:
+    case CMD_BLOCK_MAGIC_START:
+    case CMD_BLOCK_MAGIC_END:
+    case CMD_BLOCK_SKILL_START:
+    case CMD_BLOCK_SKILL_END:
+    case CMD_ABSOLUTE_LOGOUT:
+    case CMD_MAKE_GHOST:
+    case CMD_GIVE_LIFE:
+    case CMD_DIRECT_MAP_MOVE:
+    case CMD_ABSOLUTE_MOVE_DUNGEON_KEEPER:
+    case CMD_SEND_LOGOUT_CHAR:
+    case CMD_OX_ANSER:
+    case CMD_OX_SET_TIME:
+    case CMD_RESET_VOTE_VALUE:
+    case CMD_CHANGE_SCENARIO_TIME:
+    case CMD_SERVER_ITEMTABLE_RELOAD:
+    case CMD_SERVER_NPC_ACCESS_TABLE_RELOAD:
+    case CMD_WAR_LOOP_TIME:
+    case CMD_SEARCH_OTHER_CHAR:
+    case CMD_SEARCH_OTHER_CHAR_MAP:
+    case CMD_FIGHT_MAP_START:
+    case CMD_FIGHT_MAP_END:
+    case CMD_CREATE_ITEM:
+    case CMD_BBS:
+        return true;
+    default:
+        return false;
+    }
+}
+
 void AdminControlStart(int port)
 {
     if (g_adminRunning.load() || port < 1024 || port > 65535) return;
@@ -279,8 +633,36 @@ void AdminControlStartFromIni()
     char iniPath[MAX_PATH] = {0};
     if (GetFullPathNameA("MapServer.ini", MAX_PATH, iniPath, NULL) == 0) return;
     int userPort = GetPrivateProfileIntA("server_info", "own_server_port_for_user", 0, iniPath);
+    g_gmUserPort = userPort;
     int port = GetPrivateProfileIntA("admin", "ControlPort", 0, iniPath);
     if (port == 0 && userPort > 0 && userPort <= 55535) port = userPort + 10000;
+
+    // M1 GM namespace configuration.  Missing [GmDev] section = GM disabled;
+    // legacy PING/WHO/KICK/BROADCAST remain available to RajaGM unchanged.
+    g_gmEnabled = (GetPrivateProfileIntA("GmDev", "Enabled", 0, iniPath) != 0);
+    g_gmAllowLegacyDebug = (GetPrivateProfileIntA("GmDev", "AllowLegacyDebugCmd", 0, iniPath) != 0);
+    char cfgBuf[MAX_PATH] = {0};
+    GetPrivateProfileStringA("GmDev", "TokenFile", "", cfgBuf, MAX_PATH, iniPath);
+    g_gmTokenFile = cfgBuf;
+    cfgBuf[0] = '\0';
+    GetPrivateProfileStringA("GmDev", "AuditDir", "D:\\DragonRajaGM\\audit", cfgBuf, MAX_PATH, iniPath);
+    g_gmAuditDir = cfgBuf[0] ? cfgBuf : "D:\\DragonRajaGM\\audit";
+    cfgBuf[0] = '\0';
+    GetPrivateProfileStringA("GmDev", "Operator", "local-gm", cfgBuf, MAX_PATH, iniPath);
+    g_gmOperator = cfgBuf[0] ? cfgBuf : "local-gm";
+    g_gmAuditPath.clear();
+    g_gmAuditSeq = 0;
+    if (g_gmEnabled)
+    {
+        CreateDirectoryA(g_gmAuditDir.c_str(), NULL);
+        BuildGmAuditPath();
+        MyLog(LOG_IMPORTANT, "GmDev: GM namespace enabled (map=%s audit=%s legacyDebug=%d)", MapName, g_gmAuditPath.c_str(), g_gmAllowLegacyDebug ? 1 : 0);
+    }
+    else
+    {
+        MyLog(LOG_NORMAL, "GmDev: GM namespace disabled; legacy debug CMDs blocked by default");
+    }
+
     if (port > 0) AdminControlStart(port);
 }
 

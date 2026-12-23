@@ -1,0 +1,20 @@
+确定
+GM 客户端状态
+--------------------------------
+构建：GM_DEV_BUILD（M1 壳）
+配置：gm-dev.txt 已加载（enable_menu=1, gm_enabled=1, gamemakemode=0）
+令牌：gm-token.txt 有效（已隐藏，不显示内容）
+operator：local-gm    admin_host：127.0.0.1
+当前角色：未登录
+当前地图：-
+当前地图管理口：未在 gm_admin_map_ports 中匹配
+预览：0 项（M1 无预览能力；“还原全部预览”禁用）
+GM 管理口（127.0.0.1）：
+  [ERR unknown command] 15010
+  [ERR unknown command] 15000
+  [ERR unknown command] 15300
+  [ERR unknown command] 15830
+--------------------------------
+审计目录：D:\DragonRajaGM\audit
+提示：M1 仅只读自检；所有 GM 请求均由服务端审计（每图 JSONL）。
+

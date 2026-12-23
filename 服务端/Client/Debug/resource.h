@@ -744,6 +744,42 @@
 #define ID_CHANGE_FONT                  32889
 #define IDC_STATIC                      -1
 
+// GM_DEV_BUILD shell: new top-level Chinese menu + command IDs (33000-33099 unused).
+#define IDR_GM_DEV                      245
+#define ID_GM_STATUS                    33000
+#define ID_GM_SELFTEST                  33001
+#define ID_GM_OPEN_CLIENT_DIR           33002
+#define ID_GM_OPEN_AUDIT_DIR            33003
+#define ID_GM_OPEN_LAUNCHER_LOG         33004
+#define ID_GM_ABOUT                     33005
+#define ID_GM_REVERT_ALL                33010
+#define ID_GM_ANNOUNCE                  33011
+#define ID_GM_SPAWN_PANEL               33020
+#define ID_GM_SPAWN_REMOVE_LAST         33021
+#define ID_GM_SPAWN_REVERT              33022
+#define ID_GM_NPC_EDIT                  33030
+#define ID_GM_NPC_MOVE                  33031
+#define ID_GM_NPC_REVERT                33032
+#define ID_GM_MAP_ATTR                  33040
+#define ID_GM_MAP_OBJECT                33041
+#define ID_GM_MAP_WARP                  33042
+#define ID_GM_MAP_REVERT                33043
+#define ID_GM_CHAR_ITEM                 33050
+#define ID_GM_CHAR_REVERT               33051
+#define ID_GM_DEBUG_DEV_MODE            33060
+#define ID_GM_DEBUG_LEGACY_01           33061
+#define ID_GM_DEBUG_LEGACY_02           33062
+#define ID_GM_DEBUG_LEGACY_03           33063
+#define ID_GM_DEBUG_LEGACY_04           33064
+#define ID_GM_DEBUG_LEGACY_05           33065
+#define ID_GM_DEBUG_LEGACY_06           33066
+#define ID_GM_DEBUG_LEGACY_07           33067
+#define ID_GM_DEBUG_LEGACY_08           33068
+#define ID_GM_DEBUG_LEGACY_09           33069
+#define ID_GM_DEBUG_LEGACY_10           33070
+#define ID_GM_DEBUG_LEGACY_11           33071
+#define ID_GM_DEBUG_LEGACY_12           33072
+
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED

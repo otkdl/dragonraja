@@ -3,6 +3,8 @@
 !/服务端/tests/TestCombatShotServer.ps1
 !/服务端/tests/TestClientBattleIngress.ps1
 !/服务端/tests/TestFeaturePortSafety.ps1
+# GM client build/launcher scripts are versioned project tooling.
+!tools/gm-client/*.ps1
 *.cs
 *.csproj
 **/runtime/

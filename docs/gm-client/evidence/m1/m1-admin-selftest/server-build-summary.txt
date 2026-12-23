@@ -1,0 +1,10 @@
+﻿GM MapServer M1 build record
+===========================
+Tree      : D:\Dragonraja-worktrees\gm-dev-client (feature/gm-dev-client)
+Base HEAD : 736e6d4 (Merge branch 'main' into feature/gm-dev-client)
+Command   : & 'D:\DragonRajaBuild\client-gm-x86\build-gm-server.ps1'
+Result    : compile OK (115 objects); link OK -> D:\DragonRajaBuild\server-gm\MapServer.exe (1,580,544 bytes)
+SHA256    : A2A223130F4A722B12C4F2584E10DAA2318B444DF83BE5D55A2E7654507F63B2
+Built at  : 2026-12-24 05:25:58 +08:00
+Logs      : D:\DragonRajaBuild\logs-gm\MapServer-cl.log (36,846 B); MapServer-link.rsp
+Note      : NOT deployed to any running MapServer. Shared 4 map servers still run the old AdminControl.

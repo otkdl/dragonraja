@@ -25,6 +25,13 @@
 #include "Effect.h"
 #include "LineCommand.h"
 #include "Tool.h"
+#include "GmDevMenu.h"
+#ifdef GM_DEV_BUILD
+extern bool GmDevFocusLoginEditOnMainFocus();
+extern void GmDevRestoreGameFocus();
+extern void GmDevOnFocusRestoreTimer();
+extern void GmDevScheduleFocusRestore();
+#endif
 #include "ItemTable.h"
 #include "Midi.h"
 #include "MouseCursor.h"
@@ -761,6 +768,18 @@ MyRegisterClass( HINSTANCE hInstance )
 	wcex.hbrBackground	= ( HBRUSH )( COLOR_WINDOW + 1 );
 	
 	//acer7
+#ifdef GM_DEV_BUILD
+	// M1 GM shell: only the new Chinese top menu (IDR_GM_DEV); the legacy
+	// IDC_DRAGON / IDR_GM menus are not loaded by the GM build.
+	if (SysInfo.enable_menu)
+	{
+		wcex.lpszMenuName = (LPCSTR)IDR_GM_DEV;
+	}
+	else
+	{
+		wcex.lpszMenuName = NULL;
+	}
+#else
 	if( SysInfo.enable_menu ) 
 	{
 		if( SysInfo.notdead )
@@ -776,6 +795,7 @@ MyRegisterClass( HINSTANCE hInstance )
 	{
 		wcex.lpszMenuName	= NULL; 
 	}
+#endif
 
 	wcex.lpszClassName	= g_szWindowClass;
 	wcex.hIconSm		= LoadIcon( wcex.hInstance, ( LPCTSTR )IDI_SMALL );
@@ -815,7 +835,12 @@ InitInstance( HINSTANCE hInstance, int nCmdShow )
 	if (SysInfo.dx == 0 && !g_WideFullscreenRequested)
 	{
 		RECT rc = { 0, 0, g_WindowOuterW, g_WindowOuterH };
-		AdjustWindowRectEx(&rc, nStyle, FALSE, 0);
+		BOOL hasMenu = FALSE;
+#ifdef GM_DEV_BUILD
+		// Keep the native 1280x720 client area below the new GM menu bar.
+		if (SysInfo.enable_menu) hasMenu = TRUE;
+#endif
+		AdjustWindowRectEx(&rc, nStyle, hasMenu, 0);
 		cx = rc.right - rc.left;
 		cy = rc.bottom - rc.top;
 	}
@@ -1234,14 +1259,23 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		}
 	case WM_COMMAND:
 		{
+#ifdef GM_DEV_BUILD
+			// New GM shell handles only its own ID_GM_* commands; the legacy
+			// SystemMenuProcess stays compiled as the Release no-op.
+			if (GmDevMenuProcess(wParam)) break;
+#endif
 			SystemMenuProcess ( wParam );	
 			break;
 		}
 	case WM_INITMENU:
 		{	//soto 030307
+#ifdef GM_DEV_BUILD
+			GmDevMenuOnInitMenu((HMENU)wParam);
+#else
 		#ifdef _DEBUG
 			MainMenuSelected(wParam,lParam);
 		#endif
+#endif
 			break;
 		}	//soto End.
 	case WM_CREATE:
@@ -1258,8 +1292,23 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				g_packet_recv_send_checktime++;
 			}
 
+#ifdef GM_DEV_BUILD
+			if (wParam == 0x474D) { GmDevOnFocusRestoreTimer(); break; }
+#endif
 			break;
 		}
+	#ifdef GM_DEV_BUILD
+	case WM_EXITMENULOOP:
+		{
+			GmDevScheduleFocusRestore();
+			break;
+		}
+	case WM_SETFOCUS:
+		{
+			if (GmDevFocusLoginEditOnMainFocus()) return 0;
+			break;
+		}
+#endif
 	case WM_ACTIVATE:		
 	case WM_ACTIVATEAPP:			
 		{								
@@ -1316,14 +1365,24 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			
 			SetAcquire(g_bIsActive);
 			CheckingAccelator_Sub1();
+#ifdef GM_DEV_BUILD
+			if (g_bIsActive) GmDevFocusLoginEditOnMainFocus();
+#endif
 			break;	
 		}								
 	case WM_GETMINMAXINFO:
 		{								
 			pMinMax = (MINMAXINFO*)lParam;
+			BOOL minHasMenu = FALSE;
+#ifdef GM_DEV_BUILD
+			// The menu bar is part of the non-client area and must be counted
+			// here too; otherwise ptMaxTrackSize clamps the window and the
+			// client area becomes 1280x700 instead of 1280x720.
+			if (SysInfo.enable_menu) minHasMenu = TRUE;
+#endif
 			RECT bounds = {0, 0, g_WindowOuterW, g_WindowOuterH};
 			AdjustWindowRectEx(&bounds,
-				WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE, 0);
+				WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, minHasMenu, 0);
 			pMinMax->ptMinTrackSize.x = bounds.right - bounds.left;
 			pMinMax->ptMinTrackSize.y = bounds.bottom - bounds.top;
 			pMinMax->ptMaxTrackSize.x = pMinMax->ptMinTrackSize.x;

@@ -1,0 +1,34 @@
+﻿{
+    "builtAtUtc":  "2026-12-23T22:58:10Z",
+    "mode":  "gm",
+    "devMode":  true,
+    "defines":  [
+                    "/DWIN32",
+                    "/DNDEBUG",
+                    "/D_WINDOWS",
+                    "/D_MBCS",
+                    "/D_CRT_SECURE_NO_WARNINGS",
+                    "/DGM_DEV_BUILD"
+                ],
+    "resources":  true,
+    "rcExit":  0,
+    "clientDir":  "D:\\Dragonraja-worktrees\\gm-dev-client\\服务端\\Client\\Debug",
+    "sourceSnapshot":  "D:\\DragonRajaBuild\\client-gm-x86\\source\\Client\\Debug",
+    "repoRoot":  "D:\\Dragonraja-worktrees\\gm-dev-client",
+    "gitHead":  "2fb11f31e8e900685bbfe53040b4286613872a4c",
+    "gitDirty":  true,
+    "gitStatus":  [
+                      " M tools/gm-client/verify-gm-client-m1.ps1",
+                      " M \"\\346\\234\\215\\345\\212\\241\\347\\253\\257/Client/Debug/EditWndMgr.cpp\"",
+                      " M \"\\346\\234\\215\\345\\212\\241\\347\\253\\257/Client/Debug/GmDevMenu.cpp\"",
+                      " M \"\\346\\234\\215\\345\\212\\241\\347\\253\\257/Client/Debug/dragon.cpp\""
+                  ],
+    "outRoot":  "D:\\DragonRajaBuild\\client-gm-x86",
+    "exe":  "D:\\DragonRajaBuild\\client-gm-x86\\out\\dragonraja-gm.exe",
+    "outputName":  "dragonraja-gm.exe",
+    "bytes":  4396032,
+    "sha256":  "2AF51C3BCFC917F53E07101D60D02AB4CAF5C50A86A0FF502267AD2355CE0631",
+    "toolchain":  "D:\\BuildTools\\msvc-x86\\VC\\Tools\\MSVC\\14.44.35207",
+    "jobs":  8,
+    "elapsedSeconds":  14
+}

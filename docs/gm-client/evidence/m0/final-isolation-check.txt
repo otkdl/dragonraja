@@ -1,0 +1,25 @@
+﻿=== final isolation check (2026-12-24 05:13:43) ===
+dragonraja processes: 
+main HEAD: be3d608
+main status:
+ M "\346\234\215\345\212\241\347\253\257/DBDemon/MySql.cpp"
+ M "\346\234\215\345\212\241\347\253\257/DBDemon/MySql.h"
+ M "\346\234\215\345\212\241\347\253\257/Library/Shared/MySqlOdbcConnection.h"
+ M "\346\234\215\345\212\241\347\253\257/Mapserver/MapServer.vcxproj"
+ M "\346\234\215\345\212\241\347\253\257/Mapserver/main.cpp"
+?? "\346\234\215\345\212\241\347\253\257/Mapserver/AdminControl.cpp"
+gm worktree: feature/gm-dev-client @ be3d608
+gm worktree status:
+ M .gitignore
+?? docs/gm-client/
+?? tools/
+16x9 status: 
+16x9 HEAD: 98dda3f
+original build output sha256: F3D0EB5BD161C0E60EAA993E70F71EBA0E52BD75A1BC727A5952E1D3087807EA
+original build output mtime: 12/24/2026 02:18:25
+shared client dragonraja.exe sha256: 632269203DBEC42F2F1F2F21E9F7ABEC7A28939E3057662D0400A8C7E2828C12
+shared client dragonraja.exe mtime: 10/19/2026 10:14:52
+shared client dragon.ini sha256: 014141993DCCBD31357601418EBF3F75064F90B5AE3C1412AB08A6825D3DC66D
+shared client dragon.ini mtime: 12/23/2026 21:05:42
+gm-client exes: dragonraja-baseline.exe
+gm-client baseline sha256: 4F76145F98F6A4DB84950D1B3616F7375CF37FD9AEDF912446F97A75C3C0EA3D
