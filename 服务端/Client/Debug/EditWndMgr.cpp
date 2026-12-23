@@ -786,40 +786,37 @@ LRESULT CALLBACK MailWndProc3( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 }
 
 #ifdef GM_DEV_BUILD
-// M1-fix: GM status/about MessageBoxes deactivate the game window and leave
-// keyboard focus on the main window (or let a script/OS SetFocus do so).  The
-// login fields are hidden EDIT children (HWND_1/HWND_2); without focus there,
-// typing/Ctrl+V goes to the IME/main window and sId/sPassword stay empty.
-// Re-attach focus to the active login edit on WM_SETFOCUS of the main window.
+// M1-fix2: GM status/about MessageBoxes deactivate the game and leave keyboard
+// focus on the main window.  The login fields are hidden EDIT children
+// (HWND_1/HWND_2); while focus is on the main window, typing/Ctrl+V goes to
+// the IME/main window and sId/sPassword stay empty.  Redirect main-window
+// focus to the active login/name EDIT immediately and repeatedly after a GM
+// MessageBox closes (the owner may still be re-enabling or a caller may
+// SetForegroundWindow/SetFocus the main window a little later).
 bool GmDevFocusLoginEditOnMainFocus()
 {
-    if (!g_hwndMain || GetForegroundWindow() != g_hwndMain) return false;
-    if (!IsWindowEnabled(g_hwndMain)) return false;
-    if (SMenu[MN_LOGIN].bActive)
-    {
-        EWndMgr.SetWndFocus(id_password ? HWND_1 : HWND_2);
-        return true;
-    }
-    if (SMenu[MN_MAKECHARACTER_NAME].bActive)
-    {
-        EWndMgr.SetWndFocus(HWND_3);
-        return true;
-    }
-    return false;
+    if (!g_hwndMain || !IsWindow(g_hwndMain)) return false;
+    const bool loginActive = SMenu[MN_LOGIN].bActive != 0;
+    const bool nameActive = SMenu[MN_MAKECHARACTER_NAME].bActive != 0;
+    if (!loginActive && !nameActive) return false;
+    // No foreground/enabled gate here: WM_SETFOCUS on the main window is itself
+    // the moment to bounce focus back to the hidden EDIT child.
+    const int target = loginActive ? (id_password ? HWND_1 : HWND_2) : HWND_3;
+    EWndMgr.SetWndFocus(target);
+    return GetFocus() == EWndMgr.GetHWnd(target);
 }
 
-// Called after a GM MessageBox returns and after WM_EXITMENULOOP: make sure the
-// game is active again (restoring DDraw/g_bIsActive if a dialog left it false)
-// and put keyboard focus back into the login/name EDIT child when applicable.
+// Restore activation/DDraw state and the login/name EDIT focus after a GM
+// MessageBox or menu exit.  Do not bail out when the window is momentarily
+// disabled while MessageBoxA unwinds; the timer below retries.
 void GmDevRestoreGameFocus()
 {
     if (!g_hwndMain || !IsWindow(g_hwndMain)) return;
-    if (!IsWindowEnabled(g_hwndMain)) return;
     const bool loginActive = SMenu[MN_LOGIN].bActive != 0;
     const bool nameActive = SMenu[MN_MAKECHARACTER_NAME].bActive != 0;
     if (loginActive || nameActive)
     {
-        if (GetForegroundWindow() != g_hwndMain)
+        if (IsWindowEnabled(g_hwndMain) && GetForegroundWindow() != g_hwndMain)
         {
             DWORD fgThread = GetWindowThreadProcessId(GetForegroundWindow(), NULL);
             DWORD myThread = GetCurrentThreadId();
@@ -829,13 +826,35 @@ void GmDevRestoreGameFocus()
             SetForegroundWindow(g_hwndMain);
             if (fgThread) AttachThreadInput(myThread, fgThread, FALSE);
         }
-        SetActiveWindow(g_hwndMain);
-        if (!g_bIsActive) SendMessage(g_hwndMain, WM_ACTIVATE, WA_ACTIVE, 0);
-        EWndMgr.SetWndFocus(loginActive ? (id_password ? HWND_1 : HWND_2) : HWND_3);
+        if (IsWindowEnabled(g_hwndMain))
+        {
+            SetActiveWindow(g_hwndMain);
+            if (!g_bIsActive) SendMessage(g_hwndMain, WM_ACTIVATE, WA_ACTIVE, 0);
+        }
+        const int target = loginActive ? (id_password ? HWND_1 : HWND_2) : HWND_3;
+        EWndMgr.SetWndFocus(target);
     }
-    else if (GetForegroundWindow() == g_hwndMain && !g_bIsActive)
+    else if (IsWindowEnabled(g_hwndMain) && GetForegroundWindow() == g_hwndMain && !g_bIsActive)
     {
         SendMessage(g_hwndMain, WM_ACTIVATE, WA_ACTIVE, 0);
     }
+}
+
+// ShowInfo can return while the owner window is still being re-enabled, and a
+// test harness (or the OS) may SetFocus/SetForegroundWindow the main window just
+// after it closes.  Restore immediately, then poll once per 60 ms for ~1.4 s.
+static DWORD g_gmdevFocusRestoreUntil = 0;
+void GmDevScheduleFocusRestore()
+{
+    if (!g_hwndMain || !IsWindow(g_hwndMain)) return;
+    g_gmdevFocusRestoreUntil = GetTickCount() + 1400;
+    GmDevRestoreGameFocus();
+    SetTimer(g_hwndMain, 0x474D, 60, NULL);
+}
+void GmDevOnFocusRestoreTimer()
+{
+    if (!g_hwndMain || !IsWindow(g_hwndMain)) return;
+    GmDevRestoreGameFocus();
+    if ((LONG)(GetTickCount() - g_gmdevFocusRestoreUntil) >= 0) KillTimer(g_hwndMain, 0x474D);
 }
 #endif

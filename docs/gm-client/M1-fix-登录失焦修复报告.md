@@ -94,3 +94,40 @@ SWD_LOGON_Clicked idlen=6 pwlen=11 active=1 focus=00370202                (字�
 - `WM_SETFOCUS` 重定向只在 `MN_LOGIN` / `MN_MAKECHARACTER_NAME` 激活时生效；其他界面仍保持原行为。
 - 若其他进程在前台反复抢焦点，`g_bIsActive` 会随 `WM_ACTIVATE` 切换并被重初始化 DDraw（本机观察到的自动化干扰，非本次登录 bug 根因）；真实单机用户通常不会遇到。若仍有异常，需先检查 `GetForegroundWindow`/前台占用。
 - 状态/关于仍是模态 MessageBox（未改非模态）；关闭路径已可靠恢复焦点，但若用户用不可靠的 `PostMessage WM_CLOSE` 从外部关框，可能偶发关不掉——脚本已改真实点击，文档建议真实点击/Enter。
+
+## 7. M1-fix2：1f0d568 复验（1/3 通过）后的加强（2026-12-24）
+
+### 7.1 QA 对 1f0d568 的复验
+- **R1** `-SkipMenu` 直接登录：通过（exit0；char-select/city-select/WORLD/move 均成功；04 已填）。
+- **R2** 先开 GM 菜单+状态框，真实鼠标点“确定”：失败；状态框确实关闭、无 WARN；04 账号/密码仍为空；char-select 45s+ 超时。
+- **R3** 仅状态框（`-SkipMenu` + `QA_STATUS_ONLY`，真实点确定，未开菜单）：失败；04 仍空；现场 `GetGUIThreadInfo` 显示 **focus=主窗 DRAGONRAJA_CLASS（不是隐藏 Edit）**，手动点账号框+键入 abc 也不进框。
+- 结论：1f0d568 仍不足（主窗 WM_SETFOCUS 重定向/关闭后恢复未最终生效）。证据：`evidence/m1-fix/qa-fix1-r*.log`、`qa-fix1-r2-04-empty.png`、`qa-fix1-r3-04-empty.png`。
+
+### 7.2 1f0d568 为什么不够（诊断验证）
+- `GmDevRestoreGameFocus` 开头 `if (!IsWindowEnabled(g_hwndMain)) return;`：`ShowInfo` 在 `MessageBoxA` 返回的当下 owner 可能仍处于 disabled/恢复中 → 直接 return；随后 `WM_SETFOCUS` 路径又被 `GetForegroundWindow()!=g_hwndMain` / `IsWindowEnabled` 门控挡住（或 WM_SETFOCUS 发生在窗口仍 disabled 时），最终 focus=main 且无人再重定向。
+- 临时诊断构建（`GmDiag`，未入库）加上：无门控的 WM_SETFOCUS 重定向 + ShowInfo 后 `SetTimer(0x474D)` 每 60ms 重试约 1.4s + WM_ACTIVATE WA_ACTIVE 重定向。diag8 日志（`evidence/m1-fix/diag8-fix2-focus-clicks.log`）：
+  - `WM_SETFOCUS enter ... focus=00420AEE` → `SetWndFocus idx=3 ... now=00380AB0`（HWND_1 账号）；`WM_TIMER focus restore` 持续把 focus 保持在 00380AB0；
+  - 点击账号：`Mouse msg=513 x=650 y=390` / `514`；点击密码：`SetWndFocus idx=4 hwnd=00360A9C ... now=00360A9C`（HWND_2），后续 `StartMenuProc enter ... focus=00360A9C loginActive=1 id_password=0`；
+  - 点击进入：`Mouse msg=513 x=640 y=473` → **`SWD_LOGON_Clicked idlen=8 pwlen=11 active=1 focus=00360A9C fgIsMain=1`**；`StartMenuProc RENDER active=1` 正常。
+  → 焦点/点击/登录提交链路已打通。
+- 该次账号字段变成 `33`（密码 11 正确）是**诊断脚本的剪贴板问题**：本机 `Set-Clipboard 'test01'; Get-Clipboard` 实测读到旧值 `Dragon@2026`（剪贴板被其他程序占用/未生效）；不是客户端问题，诊断日志只记长度。QA 脚本用 04 非空校验可避免。
+- QA 还反馈：**正常客户端 B3F 第三候选直接登录也偶发 04 为空**（`b3f-run4`），非 robust Focus 的自动化自身会失焦。因此复验必须：robust foreground attach + **04 非空校验/重试**，不能只凭一次点击或 diff。
+
+### 7.3 fix2 改动（在 1f0d568 之上；仍仅 GM_DEV_BUILD）
+- `EditWndMgr.cpp`
+  - `GmDevFocusLoginEditOnMainFocus()`：**去掉 foreground/enabled 门控**；主窗任何 `WM_SETFOCUS`，只要 `MN_LOGIN`/`MN_MAKECHARACTER_NAME` active 就 `EWndMgr.SetWndFocus(HWND_1/HWND_2/HWND_3)`，返回是否已到位。
+  - `GmDevRestoreGameFocus()`：**去掉 `!IsWindowEnabled` 提前 return**；仅 enabled 时做 fg/active/DDraw 恢复，但始终尝试 `SetWndFocus`（直到 owner 恢复后再由 timer 重试）。
+  - 新增 `GmDevScheduleFocusRestore()` + `GmDevOnFocusRestoreTimer()`：ShowInfo 返回立即恢复，并 `SetTimer(g_hwndMain, 0x474D, 60, NULL)` 每 60ms 重试约 1.4s 后 `KillTimer`。
+- `dragon.cpp` WndProc：`WM_TIMER` 处理 `0x474D`；`WM_ACTIVATE` 的 `WA_ACTIVE/WA_CLICKACTIVE` 分支末尾若 `g_bIsActive` 也调 `GmDevFocusLoginEditOnMainFocus()`；保留 `WM_SETFOCUS` 重定向、`WM_EXITMENULOOP` 恢复。
+- `GmDevMenu.cpp` `ShowInfo()`：MessageBox 返回后调用 `GmDevScheduleFocusRestore()`（替代 fix1 的单次 Restore）。
+- `verify-gm-client-m1.ps1` 仍为真实点击“确定”（fix1 已改）。
+- 修复均在 `#ifdef GM_DEV_BUILD`；baseline 重新构建通过。
+
+### 7.4 M1-fix2 构建
+- GM `dragonraja-gm.exe`：**4,396,032 B，SHA256 `B29DFF408BCE686B48659EE9A6C940AF5E568DB521CC5E82CCC8D7DE353AA1C4`**（`D:\DragonRajaGM\gm-client\` 已更新；`build-info-gm-m1fix2.json`）。
+- 非 GM baseline `dragonraja-baseline-m1fix2check.exe`：4,350,464 B，SHA256 `1DDBAF686FB555848EE10FAD9C92878BD08AFFBFCD3030779F04F3607B189626`。
+
+### 7.5 待 QA 复验
+- 用干净隔离副本 + 增强脚本（robust foreground attach；每轮检查 04 账号/密码非空，空则重试输入）跑三轮：直接登录 / 先菜单再登录 / 仅状态框真实点确定再登录。
+- 预期：04 字段走 `SetWndFocus idx=3/4` → `SWD_LOGON_Clicked idlen>0 pwlen>0` → char-select/city/world。
+- 若某轮 04 仍空，请同时记录：`Set-Clipboard` 后 `Get-Clipboard` 是否等于期望值、`GetGUIThreadInfo` focus 句柄/类、`GetForegroundWindow`、是否调用了 `SetFocus(main)`；以及 `SMenu[MN_LOGIN].bActive`。本轮诊断表明 fix2 后焦点可留在 HWND_1/HWND_2 且 SWD_LOGON 能被调用。

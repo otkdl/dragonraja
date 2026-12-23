@@ -29,6 +29,7 @@
 #ifdef GM_DEV_BUILD
 extern bool GmDevFocusLoginEditOnMainFocus();
 extern void GmDevRestoreGameFocus();
+extern void GmDevOnFocusRestoreTimer();
 #endif
 #include "ItemTable.h"
 #include "Midi.h"
@@ -1290,6 +1291,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				g_packet_recv_send_checktime++;
 			}
 
+#ifdef GM_DEV_BUILD
+			if (wParam == 0x474D) { GmDevOnFocusRestoreTimer(); break; }
+#endif
 			break;
 		}
 	#ifdef GM_DEV_BUILD
@@ -1360,6 +1364,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			
 			SetAcquire(g_bIsActive);
 			CheckingAccelator_Sub1();
+#ifdef GM_DEV_BUILD
+			if (g_bIsActive) GmDevFocusLoginEditOnMainFocus();
+#endif
 			break;	
 		}								
 	case WM_GETMINMAXINFO:
