@@ -639,7 +639,13 @@ START_GAME_:
 					
 	WideTrace("START_GAME", "START_GAME_ before MenuSetting");
 	MenuSetting();	
-	WideTrace("START_GAME", "MenuSetting done; SendAllReady");
+	WideTrace("START_GAME", "MenuSetting done; snap camera");
+	// Entering the world via recent/character selection leaves g_Map.x/y at 0.
+	// SetView only advances one tile per rendered frame, so actors were culled
+	// for ~120 slow frames while the camera crawled to the hero. Snap it once
+	// to the hero before the first game frame.
+	if( Hero != NULL ) StartSetView( Hero );
+	WideTrace("START_GAME", "camera snapped; SendAllReady");
 	SendAllReady();	
 	// 팁보기 저랩은 기본으로 보이게 한다.  0818 khs
 	// 010205 KHS
