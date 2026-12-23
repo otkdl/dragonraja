@@ -3781,12 +3781,6 @@ void MenuSet2()// 필드를 추가할때 죽었을 경우 체크 되지 않아�
 					OffsetRect( &SMenu[MN_MAININTERFACE].nField[hudField].rCheakBox, extraWidth, 0 );
 				}
 			}
-			// The floating combat-skill quick icon is a separate menu (orig x=483,y=361;
-			// its first field icon lands at 758,450). It sits immediately above the
-			// old HUD right cap, so move the whole menu (fields and relative hit rects)
-			// by the same extras as the right/bottom HUD controls.
-			SMenu[MN_COMBAT_SKILL_DOING].x += extraWidth;
-			SMenu[MN_COMBAT_SKILL_DOING].y += (ClientHeight() - 600);
 		}
 	}
 
@@ -4033,6 +4027,15 @@ void MenuSet2()// 필드를 추가할때 죽었을 경우 체크 되지 않아�
 		// scroll right -- 아이콘  
 		::SMenuFTReg(iMnIndex,iFtNum++,FT_QUICK_SKILL_SCROLL_LR, 0, 
 			22,34, 24,32, iImg, 0, 9,1);
+	}
+
+	// DR-WIDE-B3F: MN_COMBAT_SKILL_DOING is (re)registered here, after MenuSet2.
+	// Move the whole menu after that reset so its 42px quick icon follows the
+	// right end of the B3 HUD (orig menu x=483,y=361; field 275,89).
+	if( ClientWidth() > 799 )
+	{
+		SMenu[MN_COMBAT_SKILL_DOING].x += (ClientWidth() - 799);
+		SMenu[MN_COMBAT_SKILL_DOING].y += (ClientHeight() - 600);
 	}
 }
 
