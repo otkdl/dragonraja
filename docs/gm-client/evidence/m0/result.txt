@@ -1,0 +1,35 @@
+launch via start-gm-client.cmd (GM_NO_PAUSE=1, -NoServerCheck)
+launcher> [05:06:09] ---- GM client launcher ----
+launcher> [05:06:09] 可执行文件: dragonraja-baseline.exe [M0 基线；未启用 GM 菜单/通道，仅用于基线验证]
+launcher> [05:06:10] SHA256: 4F76145F98F6A4DB84950D1B3616F7375CF37FD9AEDF912446F97A75C3C0EA3D
+launcher> [05:06:10] dragon.ini: 仅 127.0.0.1（agent_port=7100, proxy_port=3000）
+launcher> [05:06:10] gm-token.txt: 复用现有本机令牌
+launcher> [05:06:10] AdminControl: 127.0.0.1 可达 4 个地图管理口: k_sung2:15010, ma_in:15000, scholium:15300, scholium2:15830
+launcher> [05:06:10] gm-dev.txt: 已更新（enable_menu=1, gamemakemode=0, admin_ports=4）
+launcher> [05:06:10] 跳过本机服务端口检查（-NoServerCheck）
+launcher> [05:06:10] 已启动 PID=5356 参数=-w
+launcher exit=0 ms=1310
+pid=5356 path=D:\DragonRajaGM\gm-client\dragonraja-baseline.exe
+window hwnd=5377874 title='DragonRaja Online' class=DRAGONRAJA_CLASS visible=True rect=156,156,1452,915 client=1280x720
+GETMENU=0 MENU_ITEM_COUNT=0
+gm-dev.txt present=True; dragonrajaonline_hongdoit.txt present=True
+exe sha256=4F76145F98F6A4DB84950D1B3616F7375CF37FD9AEDF912446F97A75C3C0EA3D
+login wait ms=65 corner=24,32,41 centerSum=454
+login_page_ready=True ms=131
+clicked login Enter
+char-select wait ms=118 diff=474
+char-select wait ms=2013 diff=474
+character-select visible
+clicked character confirm
+city-select wait ms=134 diff=1820
+city/recent select visible
+clicked recent-offline at wall=05:06:46.076
+world wait ms=183 green=0,0,0 diff=1669
+world wait ms=2429 green=0,0,0 diff=94242
+WORLD_VISIBLE=True t_ms=3022 green=90,784.5,295.0
+move try=1 greenB=90,784.5,295.0 greenA=90,784.5,359.0 diff=15534 centroidMove=64.0
+WORLD_MOVABLE=True t_ms=6385
+IN_WORLD_GETMENU=0 MENU_ITEM_COUNT=0
+in_world title='' responding=True cpuSec=9.6
+CloseMainWindow=True
+process_still_running=False

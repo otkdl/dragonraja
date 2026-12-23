@@ -1,0 +1,19 @@
+﻿{
+    "verifiedAt":  "2026-12-24 05:05:05",
+    "clientDir":  "D:\\DragonRajaClient",
+    "manifestDate":  "2026-10-08",
+    "manifestFiles":  15911,
+    "checked":  15911,
+    "mismatched":  2,
+    "mismatchedPaths":  [
+                            "dragon.ini",
+                            "dragonraja.exe"
+                        ],
+    "missing":  0,
+    "missingPaths":  [
+
+                     ],
+    "extraFilesNotInManifest":  8,
+    "elapsedSeconds":  141.5,
+    "unchanged":  false
+}
