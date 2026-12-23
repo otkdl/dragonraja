@@ -40,6 +40,7 @@
 //1206 zhh
 #include "CReadArgument.h"
 #include "ClientLayout.h"
+#include "WideStartUi.h"
 #include "FrameMgr.h"
 #include "LottoMgr.h"//soto-030501
 //< CSD-CN-031215
@@ -564,7 +565,8 @@ MAIN_MENU_:
 
 	LoadMenuData( 0 );
 	LoadMenuData( 4 );
-	StartMenuSetting();      //게임을 시작하기 전에 메뉴 구조체들을 초기화  GamePorc() 전에 호출MenuSetting();      //게임을 시작하기 전에 메뉴 구조체들을 초기화  GamePorc() 전에 호출
+	StartMenuSetting();
+	WideStartUi_Enter();      //게임을 시작하기 전에 메뉴 구조체들을 초기화  GamePorc() 전에 호출MenuSetting();      //게임을 시작하기 전에 메뉴 구조체들을 초기화  GamePorc() 전에 호출
 	
 	PlayBackMusic( g_hwndMain, 0 );
 	
@@ -925,6 +927,13 @@ void ApplyWindowOuterSize(int outerMode)
 void MapClientToLogic(int* px, int* py)
 {
 	if (!px || !py) return;
+	if( WideStartUi_IsActive() )
+	{
+		int ox = 0, oy = 0;
+		WideStartUi_GetOffset( &ox, &oy );
+		*px -= ox; *py -= oy;
+		return;
+	}
 	if (g_DirectDrawInfo.bFullscreen) return;
 	RECT bounds;
 	if (!GetClientRect(g_hwndMain, &bounds)) return;

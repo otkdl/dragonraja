@@ -5,6 +5,7 @@
 #include "dragon.h"
 #include "Menu.h"
 #include "Hong_Sprite.h"
+#include "WideStartUi.h"
 #include "SmallMenuSet.h"
 #include "stdio.h"
 #include "directsound.h"
@@ -1292,6 +1293,7 @@ void MenuChecking()
 
 void MenuSetting()
 {
+	WideStartUi_Leave();
 	g_StartMenuOn = false;
 	for(int x=0;x<MAX_MAIN;x++)  //老窜 葛电 皋春 备炼眉甸阑 厚劝己栏肺 汲沥
 	{

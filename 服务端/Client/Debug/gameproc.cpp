@@ -13,6 +13,7 @@
 #include "object.h"
 
 #include "Hong_Sprite.h"
+#include "WideStartUi.h"
 #include "Hong_Light.h"
 #include "Hong_Sub.h"
 #include "menu.h"
@@ -418,12 +419,14 @@ BOOL StartMenuProc(LPDIRECTDRAWINFO lpDirectDrawInfo)
 	}
 	
 	g_DestBackBuf = GetSurfacePointer( g_DirectDrawInfo.lpDirectDrawSurfaceBack );											
+	WideStartUi_BeginFrame();
 	StartMenuChecking();
 	StartMenuDisplay();
 	g_nLButtonState = 0;g_nRButtonState = 0;
 	g_nLDButtonState = 0; g_nRDButtonState = 0;
 	ViewTips(); // 001030 KHS	
 	CursorDisplayBack();
+	WideStartUi_ComposeFrame();
 	FlipScreen(lpDirectDrawInfo);
 
 //<soto-HK	

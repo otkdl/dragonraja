@@ -576,7 +576,7 @@ FlipScreen( LPDIRECTDRAWINFO lpDirectDrawInfo )
 	{
 		RECT rectSrc;
 		DDBLTFX clear_fx;
-		SetRect(&rectSrc, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+		SetRect(&rectSrc, 0, 0, g_CPUCanvas.width, g_CPUCanvas.height);
 		ZeroMemory(&clear_fx, sizeof(clear_fx));
 		clear_fx.dwSize = sizeof(clear_fx);
 		clear_fx.dwFillColor = 0;
