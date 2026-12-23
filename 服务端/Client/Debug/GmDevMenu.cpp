@@ -19,6 +19,7 @@
 #include "GmDevConfig.h"
 #include "GmDevClient.h"
 #include "GmDevMenu.h"
+extern void GmDevRestoreGameFocus();
 
 namespace {
 
@@ -46,7 +47,11 @@ bool DirExists(const std::string &path)
 
 void ShowInfo(const std::string &title, const std::string &text)
 {
-    MessageBoxA(g_hwndMain ? g_hwndMain : NULL, text.c_str(), title.c_str(), MB_OK | MB_ICONINFORMATION);
+    int gmdev_mb = MessageBoxA(g_hwndMain ? g_hwndMain : NULL, text.c_str(), title.c_str(), MB_OK | MB_ICONINFORMATION);
+    (void)gmdev_mb;
+    // M1-fix: the modal box leaves the game window inactive and keyboard focus
+    // on the main window; restore activation and the login/name EDIT focus.
+    GmDevRestoreGameFocus();
 }
 
 std::string CurrentMapDisplay()

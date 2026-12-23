@@ -97,6 +97,7 @@ public class M1Win {
    }
    return sb.ToString();
  }
+ public static IntPtr FindButton(IntPtr dlg,string text){ IntPtr found=IntPtr.Zero; EnumChildWindows(dlg,(h,l)=>{ var c=new StringBuilder(64); var t=new StringBuilder(128); GetClassNameW(h,c,64); GetWindowTextW(h,t,128); if(c.ToString()=="Button" && t.ToString()==text){ found=h; return false; } return true; },IntPtr.Zero); return found; }
  public static string ChildText(IntPtr dlg){
    var all=new StringBuilder();
    EnumChildWindows(dlg,(h,l)=>{ var sb=new StringBuilder(16384); GetWindowTextW(h,sb,16384); if(sb.Length>0) all.AppendLine(sb.ToString()); return true; },IntPtr.Zero);
@@ -139,8 +140,19 @@ function OpenStatusAndRead([IntPtr]$h,[string]$tag){
     [IO.File]::WriteAllText((Join-Path $ev ("status-dialog-$tag.txt")),$txt,[Text.UTF8Encoding]::new($false))
     Say ("STATUS_DIALOG[$tag] title='"+[M1Win]::WindowTitle($dlg)+"' chars="+$txt.Length)
     Say ("---- status dialog $tag ----"); $txt -split "`r?`n" | ForEach-Object { if($_.Trim()){ Say ("  | "+$_) } }; Say '---- end status ----'
-    [M1Win]::PostMessage($dlg,0x0010,[IntPtr]::Zero,[IntPtr]::Zero) | Out-Null
-    Start-Sleep -Milliseconds 500
+    # M1-fix: close the MessageBox like a real user (click "确定"); PostMessage WM_CLOSE
+    # was unreliable and could leave the modal box open, blocking login input.
+    $okBtn=[M1Win]::FindButton($dlg,"确定")
+    if($okBtn -ne [IntPtr]::Zero){
+        $br=New-Object M1Win+RECT
+        [M1Win]::GetWindowRect($okBtn,[ref]$br) | Out-Null
+        [M1Win]::Click([int](($br.L+$br.R)/2),[int](($br.T+$br.B)/2))
+        Start-Sleep -Milliseconds 700
+        if([M1Win]::FindWindowW("#32770","GM 客户端状态") -ne [IntPtr]::Zero){ Say "WARN: status dialog still open after OK click" }
+    } else {
+        [M1Win]::PostMessage($dlg,0x0111,[IntPtr]1,[IntPtr]::Zero) | Out-Null
+        Start-Sleep -Milliseconds 700
+    }
 }
 
 try {

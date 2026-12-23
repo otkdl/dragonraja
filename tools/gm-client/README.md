@@ -1,4 +1,4 @@
-# GM 开发客户端工具（M0 → M1）
+﻿# GM 开发客户端工具（M0 → M1）
 
 位于 `feature/gm-dev-client` 分支，与普通客户端/普通构建完全隔离。M0 做基线构建、独立客户端目录、启动器与盘点；**M1 已完成**：`GM_DEV_BUILD` 中文壳菜单、只读状态/自检、本机 token GM 通道、逐请求审计、旧无鉴权 debug CMD 门控。
 
@@ -13,7 +13,7 @@
 |---|---|
 | `build-gm.ps1` | 独立 Win32 构建：源码快照到 `D:\DragonRajaBuild\client-gm-x86\source`；`-DevMode` 才加 `/DGM_DEV_BUILD`、rc `/c 936`、输出 `dragonraja-gm.exe`；不加 `-DevMode` 产出无 GM 的 baseline |
 | `build-gm-server.ps1` | 从 `D:\Dragonraja-worktrees\gm-dev-client` 构建 GM MapServer 测试产物到 `D:\DragonRajaBuild\server-gm\MapServer.exe`（**仅构建，不部署**；本机路径按需修改） |
-| `verify-gm-client-m1.ps1` | M1 客户端冒烟/证据：`-Launch -CloseAtEnd` 经启动器启动 GM exe，校验菜单/状态框/登录进图/移动/关闭并写 `evidence/m1-client` |
+| `verify-gm-client-m1.ps1` | M1 客户端冒烟/证据：`-Launch -CloseAtEnd` 经启动器启动 GM exe，校验菜单/状态框/登录进图/移动/关闭并写 `evidence/m1-client`；M1-fix 起状态框用**真实点击“确定”**关闭（不用 WM_CLOSE） |
 | `setup-gm-client.ps1` | 创建 `D:\DragonRajaGM\gm-client`：6 个大型只读 junction + 9 个本地可写小目录 + 根文件 + 启动器 |
 | `gm-launcher.ps1` / `start-gm-client.cmd` | 启动器：本机校验、token、`gm-dev.txt`（含 `gm_audit_dir`）、管理口发现、服务检查、启动 |
 | `../../服务端/tests/GmDevAdminSelfTest.cpp` | x64 隔离 AdminControl 自检 harness（真实 `AdminControl.cpp` + stubs；5 阶段、审计/门控断言） |
@@ -75,6 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\DragonRajaBuild\client-gm
 
 ## 已知边界 / M2 方向
 
+- **M1-fix（2026-12-24）**：修复 GM 状态/关于 MessageBox 关闭后登录输入失焦（账号/密码为空）：`GM_DEV_BUILD` 下 `WM_SETFOCUS` 重定向到登录隐藏 EDIT、`ShowInfo`/`WM_EXITMENULOOP` 恢复激活与 EDIT 焦点；详见 `docs/gm-client/M1-fix-登录失焦修复报告.md`。验收脚本已改为真实点击“确定”关状态框。
 - 本 M1 未实施下一批用户需求；`M2-后续功能设计与拆单.md` 已给出：GM 模式 **默认开启**（`gm_mode_default=1`，`-NoGmMode` 覆盖）、游戏内 GM 浮层面板、可见性/灵魂/移速/属性、Santa 新资源，以及旧功能候选与拆单。
 - 本机 ACP=936；中文菜单 rc 必须 GBK 且 `dragon.rc` 在 include 前 `#pragma code_page(936)`（否则乱码，细节见 M1 报告 §3）。
 - 自动化冒烟受本机 `Wacom_TouchUser` 抢焦点影响，角色选择/选城截图可能短暂抓到旧画面（`evidence/m1-client/archive/`）；world/moved/status/result 已证明进图与移动成功，QA 需人工复核中间画面。

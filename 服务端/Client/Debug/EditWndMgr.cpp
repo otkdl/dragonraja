@@ -784,3 +784,58 @@ LRESULT CALLBACK MailWndProc3( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 	}
 	return	CallWindowProc( g_ParentProcAddress, hWnd, uiMessage, wParam, lParam );
 }
+
+#ifdef GM_DEV_BUILD
+// M1-fix: GM status/about MessageBoxes deactivate the game window and leave
+// keyboard focus on the main window (or let a script/OS SetFocus do so).  The
+// login fields are hidden EDIT children (HWND_1/HWND_2); without focus there,
+// typing/Ctrl+V goes to the IME/main window and sId/sPassword stay empty.
+// Re-attach focus to the active login edit on WM_SETFOCUS of the main window.
+bool GmDevFocusLoginEditOnMainFocus()
+{
+    if (!g_hwndMain || GetForegroundWindow() != g_hwndMain) return false;
+    if (!IsWindowEnabled(g_hwndMain)) return false;
+    if (SMenu[MN_LOGIN].bActive)
+    {
+        EWndMgr.SetWndFocus(id_password ? HWND_1 : HWND_2);
+        return true;
+    }
+    if (SMenu[MN_MAKECHARACTER_NAME].bActive)
+    {
+        EWndMgr.SetWndFocus(HWND_3);
+        return true;
+    }
+    return false;
+}
+
+// Called after a GM MessageBox returns and after WM_EXITMENULOOP: make sure the
+// game is active again (restoring DDraw/g_bIsActive if a dialog left it false)
+// and put keyboard focus back into the login/name EDIT child when applicable.
+void GmDevRestoreGameFocus()
+{
+    if (!g_hwndMain || !IsWindow(g_hwndMain)) return;
+    if (!IsWindowEnabled(g_hwndMain)) return;
+    const bool loginActive = SMenu[MN_LOGIN].bActive != 0;
+    const bool nameActive = SMenu[MN_MAKECHARACTER_NAME].bActive != 0;
+    if (loginActive || nameActive)
+    {
+        if (GetForegroundWindow() != g_hwndMain)
+        {
+            DWORD fgThread = GetWindowThreadProcessId(GetForegroundWindow(), NULL);
+            DWORD myThread = GetCurrentThreadId();
+            if (fgThread) AttachThreadInput(myThread, fgThread, TRUE);
+            ShowWindow(g_hwndMain, SW_SHOW);
+            BringWindowToTop(g_hwndMain);
+            SetForegroundWindow(g_hwndMain);
+            if (fgThread) AttachThreadInput(myThread, fgThread, FALSE);
+        }
+        SetActiveWindow(g_hwndMain);
+        if (!g_bIsActive) SendMessage(g_hwndMain, WM_ACTIVATE, WA_ACTIVE, 0);
+        EWndMgr.SetWndFocus(loginActive ? (id_password ? HWND_1 : HWND_2) : HWND_3);
+    }
+    else if (GetForegroundWindow() == g_hwndMain && !g_bIsActive)
+    {
+        SendMessage(g_hwndMain, WM_ACTIVATE, WA_ACTIVE, 0);
+    }
+}
+#endif

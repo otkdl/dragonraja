@@ -26,6 +26,10 @@
 #include "LineCommand.h"
 #include "Tool.h"
 #include "GmDevMenu.h"
+#ifdef GM_DEV_BUILD
+extern bool GmDevFocusLoginEditOnMainFocus();
+extern void GmDevRestoreGameFocus();
+#endif
 #include "ItemTable.h"
 #include "Midi.h"
 #include "MouseCursor.h"
@@ -1288,6 +1292,18 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 			break;
 		}
+	#ifdef GM_DEV_BUILD
+	case WM_EXITMENULOOP:
+		{
+			GmDevRestoreGameFocus();
+			break;
+		}
+	case WM_SETFOCUS:
+		{
+			if (GmDevFocusLoginEditOnMainFocus()) return 0;
+			break;
+		}
+#endif
 	case WM_ACTIVATE:		
 	case WM_ACTIVATEAPP:			
 		{								
