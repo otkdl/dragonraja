@@ -816,7 +816,14 @@ InitInstance( HINSTANCE hInstance, int nCmdShow )
 	{
 		MONITORINFO wmi; wmi.cbSize = sizeof(wmi);
 		if( GetMonitorInfoA(MonitorFromPoint(POINT{0,0}, MONITOR_DEFAULTTOPRIMARY), &wmi) )
-		{ winX = wmi.rcMonitor.left; winY = wmi.rcMonitor.top; }
+		{
+			winX = wmi.rcMonitor.left; winY = wmi.rcMonitor.top;
+			cx = wmi.rcMonitor.right - wmi.rcMonitor.left;
+			cy = wmi.rcMonitor.bottom - wmi.rcMonitor.top;
+		}
+		// Keep g_ClientLayout at 1280x720. The larger window is a stretched view.
+		g_ClientLayout.width = CLIENT_BASE_WIDTH; g_ClientLayout.height = CLIENT_BASE_HEIGHT;
+		g_ClientLayout.worldWidth = CLIENT_BASE_WIDTH; g_ClientLayout.worldHeight = CLIENT_BASE_HEIGHT;
 	}
 	hWnd = CreateWindow( g_szWindowClass,
 						 g_szTitle,
@@ -974,15 +981,6 @@ void ParseCommandLine( LPSTR lpCmdLine )
 			SysInfo.dx = 0;
 			g_DirectDrawInfo.bFullscreen = FALSE;
 			g_WideFullscreenRequested = true; g_WideFullscreenActive = true;
-			{
-				MONITORINFO wmi; wmi.cbSize = sizeof(wmi);
-				if( GetMonitorInfoA(MonitorFromPoint(POINT{0,0}, MONITOR_DEFAULTTOPRIMARY), &wmi) )
-				{
-					g_ClientLayout.width = wmi.rcMonitor.right - wmi.rcMonitor.left;
-					g_ClientLayout.height = wmi.rcMonitor.bottom - wmi.rcMonitor.top;
-					g_ClientLayout.worldWidth = g_ClientLayout.width; g_ClientLayout.worldHeight = g_ClientLayout.height;
-				}
-			}
 			break;
 		case	'w':
 		case	'W':

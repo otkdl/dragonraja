@@ -35,33 +35,10 @@ void WideStartUi_GetTargetSize(int* w, int* h)
 	if( h ) *h = g_WideStartActive ? g_WideStartSavedH : g_ClientLayout.height;
 }
 
-void WideDisplay_ApplyMonitorLayout(HWND hwnd, bool fullscreen)
-{
-	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
-	MONITORINFO mi; mi.cbSize = sizeof(mi);
-	if( !GetMonitorInfoA(mon, &mi) ) return;
-	if( fullscreen )
-	{
-		g_ClientLayout.width = mi.rcMonitor.right - mi.rcMonitor.left;
-		g_ClientLayout.height = mi.rcMonitor.bottom - mi.rcMonitor.top;
-	}
-	else
-	{
-		g_ClientLayout.width = CLIENT_BASE_WIDTH;
-		g_ClientLayout.height = CLIENT_BASE_HEIGHT;
-	}
-	g_ClientLayout.worldWidth = g_ClientLayout.width;
-	g_ClientLayout.worldHeight = g_ClientLayout.height;
-}
-
 void WideDisplay_ToggleFullscreen(HWND hwnd)
 {
 	if( hwnd == NULL || !IsWindow(hwnd) ) return;
 	const bool wantFull = !g_WideFullscreenActive;
-	const bool wasStart = WideStartUi_IsActive();
-	int oldW = 0, oldH = 0;
-	WideStartUi_GetTargetSize(&oldW, &oldH);
-	if( wasStart ) WideStartUi_Leave();
 	HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
 	MONITORINFO mi; mi.cbSize = sizeof(mi);
 	if( !GetMonitorInfoA(mon, &mi) ) return;
@@ -73,14 +50,6 @@ void WideDisplay_ToggleFullscreen(HWND hwnd)
 			GetWindowRect(hwnd, &g_WideWindowRect);
 			g_WideHaveWindowPlacement = true;
 		}
-	}
-	CleanupDirectDraw(&g_DirectDrawInfo);
-	WideDisplay_ApplyMonitorLayout(hwnd, wantFull);
-	WideHud_Retarget(oldW, oldH, g_ClientLayout.width, g_ClientLayout.height);
-	if( !DRT_ResizeCPUCanvas() )
-	{
-		if( wasStart ) WideStartUi_Enter();
-		return;
 	}
 	if( wantFull )
 	{
@@ -111,15 +80,20 @@ void WideDisplay_ToggleFullscreen(HWND hwnd)
 			SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 	}
 	g_WideFullscreenActive = wantFull;
-	if( !InitDirectDraw(hwnd, &g_DirectDrawInfo) )
+	// Logical canvas stays 1280x720. Only the window presentation rect changes;
+	// FlipScreen stretches CPU pixels through the existing DDraw back buffer.
+	RECT client;
+	POINT a, b;
+	if( GetClientRect(hwnd, &client) )
 	{
-		if( wasStart ) WideStartUi_Enter();
-		return;
+		a.x = client.left; a.y = client.top;
+		b.x = client.right; b.y = client.bottom;
+		ClientToScreen(hwnd, &a);
+		ClientToScreen(hwnd, &b);
+		SetRect(&g_DirectDrawInfo.rectPrimarySurface, a.x, a.y, b.x, b.y);
 	}
-	g_DestBackBuf = GetSurfacePointer(g_DirectDrawInfo.lpDirectDrawSurfaceBack);
-	g_pointMouseX = (g_ClientLayout.width) / 2;
-	g_pointMouseY = (g_ClientLayout.height) / 2;
-	if( wasStart ) WideStartUi_Enter();
+	g_pointMouseX = g_ClientLayout.width / 2;
+	g_pointMouseY = g_ClientLayout.height / 2;
 }
 
 void WideStartUi_SetBackdropAssetKey(const char* key)

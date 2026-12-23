@@ -1076,14 +1076,16 @@ void tool_MyHouseLBU( WPARAM wParam, LPARAM lParam )
 
 void tool_MyHouseLBD( WPARAM wParam, LPARAM lParam )
 {
-	g_DragMouse.sx=LOWORD(lParam)+Mapx;
-	g_DragMouse.ex=LOWORD(lParam)+Mapx;
-	g_DragMouse.sy=HIWORD(lParam)+Mapy;
-	g_DragMouse.ey=HIWORD(lParam)+Mapy;
+	int mx = LOWORD(lParam), my = HIWORD(lParam);
+	MapClientToLogic(&mx, &my); // stretched fullscreen window -> 1280x720 world pixels
+	g_DragMouse.sx=mx+Mapx;
+	g_DragMouse.ex=mx+Mapx;
+	g_DragMouse.sy=my+Mapy;
+	g_DragMouse.ey=my+Mapy;
 
 	SetCapture( g_hwndMain);
 	if(tool_ID_OUTPUT_MYHOUSE)
-		PutMyhouse((LOWORD(lParam)+Mapx)/TILE_SIZE, (HIWORD(lParam)+Mapy)/TILE_SIZE);
+		PutMyhouse((mx+Mapx)/TILE_SIZE, (my+Mapy)/TILE_SIZE);
 }
 
 
