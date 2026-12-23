@@ -8851,7 +8851,7 @@ void CommonMenuSet()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //SYSTEM메뉴에서 LOGOUT 메뉴
 
-	SMenu[MN_SYSTEM_LOGOUT].x=193+GABX_SCREEN;
+	SMenu[MN_SYSTEM_LOGOUT].x=CENTER_X; // logout confirmation uses its own menu; runtime W centering
 	SMenu[MN_SYSTEM_LOGOUT].y=75;//+GABY_SCREEN;
 	SMenu[MN_SYSTEM_LOGOUT].nImageNumber=645;
 	SMenu[MN_SYSTEM_LOGOUT].nFieldCount=4;
