@@ -25,9 +25,6 @@
 
 ![GM 工具演示](docs/images/gm/gm-showcase.gif)
 
-**圣诞老人演示**：8 方向待机与步态 / 固定拐杖糖战斗
-
-![圣诞老人演示](docs/images/gm/santa-showcase.gif)
 
 - **GM 工具 / 登录器**：`gm-launcher.ps1` + `start-gm-client.cmd`（隔离客户端、token、审计口、服务检查、日志）；F9 面板：GM ON/OFF、可见性、Who/Where 只读审计；GM ON 自动接原生 counselor（Santa + `[龙族官方]` + 不招怪/免伤）；GM OFF 恢复原身份。
 - **自绘 Santa**：Seedance 8 方向（idle / walkA / walkB / battle / attack1 / attack2）；固定脚底锚点与高度、步态循环、落地影；金色 `[GM]` 与原生 `[龙族官方]` 并存；F9 `外观显示` 即时切换自绘 / 原生（仅外观）。
