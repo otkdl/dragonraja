@@ -7,7 +7,7 @@
 - **RajaGM 缩略图**（`CspIconDecoder/ItemIconCache/...`）：P0 槽位/编辑区/选择器 32×32；Image_Number 直读；缺图 31 中性占位；自测 57；只读 DB/资源。
 - **Help 编辑器**：`small_tips.txt` 专用（81页/33索引/≤12行/GBK/CRLF/颜色/工作副本/备份回滚审计），自测 174；共享未改。
 - **NPC L0 原型**：`D:\DragonRajaGM\map-npc-proto` 底图+NPC 标记+全量 catalog；只读；未定位 4,360/10 口径返修中（数据层确认 4,360/10）。
-- **佣兵第一切片**（分支未合 main，`3951824`→`4ca84b5`）：持久化/雇佣/跟随/怪可选/归属/独立经验/升级/复活/审计/SQL；隔离实机 QA 见报告；UI/技能/盗取未完成。
+- **佣兵第一切片**（分支未合 main，`3951824`→`4ca84b5`）：持久化/雇佣/跟随/怪可选/归属/独立经验/升级/复活/审计/SQL；隔离实机 QA 核心纵切**通过**（`REPORT-task81-merc.md`）；环境已还原；UI/技能/盗取未完成；分支未合 main。
 - **合并/部署**：main `c444863`（含 hover+rates）；合并版 MapServer `3FC201361CD725E48B9331746DE033AB234EF7374AB6864D72E208D9DE058D39` 已部署共享 98 图（4 运行图重启）；共享客户端 `A5B1E156…`；RajaGM app DLL `F1325D4C…`；QA `REPORT-task80.md`；主控排期 `D:\DragonRajaGM\docs\BATCH-2026-12-25-主控排期与决策.md`。
 
 ## 2026-12-25（M4b-fix：方向键移镜头时地面/前景同步移动）
