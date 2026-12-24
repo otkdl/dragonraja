@@ -1,0 +1,161 @@
+# 龙族 GM 圣诞增强版 · 功能图文说明（2026-12-24）
+
+![GM 圣诞增强版首图](images/gm-hero.png)
+
+本说明对应 `main` 分支 **2026-12-24** 的「GM 圣诞增强版」。在保留原版登录、选角、地图、战斗、网络协议与数据库结构的前提下，本版新增了 GM 工具链、自绘 8 方向圣诞老人外观、原生 `[龙族官方]` / 自绘 `[GM]` 并存、F9 外观切换、固定拐杖糖战斗动作，并修复了输入法切换卡死、关窗存档污染、启动慢等问题。
+
+> 快速入口：`F9` 呼出 GM 面板 → `外观显示` 切换自绘/原生 → 点 HUD 右下 `和平` 切 `战斗` → 靠近并点击怪物，即出现持杖战斗与挥杖动作。
+
+---
+
+## 1. GM 面板（F9）与原生 counselor 机制
+
+GM 模式沿用游戏原生 **counselor** 身份，而不是另造一套角色系统：
+
+- `chr_info.nation` 是一个位域，bits 16–17 为 `counselor`（1 = 官方运营者，2 = 游戏内运营者）。
+- GM ON 时服务端把 `name_status.counselor` 置 1，原版逻辑随即将 `equip[AT_ARMOR]` 设为 114，对应 `item_armor.Item_id = 147`（Santa Shirts / 聖誕老人裝，shape 114）；名字提示使用原版 `menustring.txt` 的 `[龙族官方]`。
+- 原生 `IsCounselor()` 分支保留：怪物不主动选该角色为目标；GM 不结算怪物伤害；GM 攻击仍保留原版行为。
+- `F9` 面板：GM 模式 ON/OFF、其他玩家可见性隐藏/显示、Who 在线（只读）、Where 自身（只读，带审计）；GM 默认进入自动 ON，可随时切换 OFF。
+- GM OFF / Reset：恢复会话开始前保存的 `name_status` 与 `accessory[0..3]`，并做 `USER_ADD` / 装备刷新，前端立刻回到普通红披风。
+- 断线 / 关窗保存同样走 save mask：`updateCharacterStatusToLoginServer`（DBDemon `CMD_UPDATE_CHAR_DB`）写入原始 identity；**ON 状态直接关窗也不会把 `65539/114/1` 写进 DB**。
+
+相关提交：`659ca91`、`8ee2107`、`05d9510`、`e48bd89`；合并记录 `1e8d71a`、`70af92f`、`c18e41d`。
+
+---
+
+## 2. 自绘 8 方向圣诞老人（Seedance 素材）
+
+### 2.1 素材
+
+8 个方向按行优先排列（4 列 × 2 行，每格 192 × 384，768×768 真 RGBA 透明底）：
+
+`0 下（正）/ 1 左下 / 2 左 / 3 左上 / 4 上（背）/ 5 右上 / 6 右 / 7 右下`
+
+![8 方向待机素材](images/gm/gm-santa-8dir-idle.png)
+
+![8 方向行走素材](images/gm/gm-santa-8dir-walk.png)
+
+- `gm_santa_v2_idle.rgba`：8 方向战斗外待机；
+- `gm_santa_v2_walk.rgba`：8 方向行走 A（长步）；
+- `gm_santa_v2_walkB.rgba`：8 方向反向步行走 B（相反腿/手臂）；
+- `gm_santa_v2_battle.rgba`：8 方向战斗待机（固定拐杖糖）；
+- `gm_santa_v2_attack1.rgba`：8 方向举杖蓄力（windup）；
+- `gm_santa_v2_attack2.rgba`：8 方向挥杖击打（strike）；
+- 另保留旧 4 方向 `gm_santa_v1.rgba` 作为 fallback。
+
+### 2.2 脚底锚点、步态与落地影
+
+- **固定锚点**：不再使用每帧 native `ch->sp->oy/xl/yl` 作为缩放基准（旧版行走时 `oy/yl/xl` 逐帧变化，导致 55↔61px 缩放与脚底 7px 上下跳，看起来“飘”）。改为按 sprno/direction 取 idle 参考帧 + 固定 Santa 高度（idle 65px；battle 67、attack1 86、attack2 66 的含杖校准），脚底保持稳定。
+- **步态**：按 `nCurrentFrame / AnimationTable[action].nCount` 驱动 `[walkA, idle, walkB, idle]` 四相位；走/跑不再单张图滑行。
+- **落地影**：脚底单层软椭圆 `DrawGroundShadow`；custom 模式跳过 native base 剪影，避免双影；原生模式仍走原生影。
+- 实测见 [GM-VISUAL2-fix-动作与落地报告.md](GM-VISUAL2-fix-动作与落地报告.md)、[GM-VISUAL2-实施与自测报告.md](GM-VISUAL2-实施与自测报告.md)。
+
+---
+
+## 3. `[GM]` 与原生 `[龙族官方]` 并存 + F9 外观显示切换
+
+按用户确认，**自绘 `[GM]` 与原生 `[龙族官方]` 并存**，不抑制原生国家 / 公会 / 称号 / 名字行：
+
+- 自绘模式：Seedance Santa + 名字行前金色 `[GM]`（`HprintBold`，RGB `255,206,84`）+ 原版 `[龙族官方]` 提示 + 原生国家 / 公会 / 称号行。
+- 原生模式：原版 Santa + 原版官方提示，**不画 `[GM]`**。
+- F9 面板的 `外观显示` 一行点击即可切换 `自绘 Santa + [GM] + 原生标签` ↔ `原生 Santa + 官方标签`，只影响外观显示，不改 GM 模式、免伤、仇恨、名字数据与 DB。
+- GM ON / OFF 自动跟随外观：OFF 回到普通红披风，不显示 `[GM]` / 官方标签。
+
+![自绘模式：金色 [GM] 与原生 [龙族官方] 并存](images/gm/gm-custom-coexist.png)
+
+![原生模式：原生 Santa 与官方标签，无 [GM]](images/gm/gm-native-mode.png)
+
+![F9 GM 面板—外观显示切换](images/gm/gm-f9-toggle.png)
+
+> 边界：普通 Release 版观察者只会看到原生 Santa / `[龙族官方]`（无 `[GM]`）；`GM_DEV_BUILD` 且 `gm_visual=1` 的观察者才应用自绘覆盖。
+
+---
+
+## 4. 战斗模式与固定拐杖糖
+
+进入战斗时自动切换，不需要额外开关：
+
+- **战斗待机**：`ACTION_BATTLE_NONE(3)` / `ACTION_BATTLE_NONE_TWOHAND(21)` → 8 方向持杖战斗姿态。
+- **攻击序列**：`ACTION_ATTACK_*`（4–11、22）、`ACTION_THROW(18)`、`ACTION_MAGIC_BEFORE(15)` / `CASTING(16)` / `CASTING2(23)` → 统一 8 方向挥杖序列。
+- **固定武器**：同一把红白螺旋纹弯钩拐杖糖；整身替换后不绘制原武器 / 投掷物。`idle` / `walk` 仍不持杖。
+- **真实攻击（当前投掷类武器）实测为 `ACTION_THROW=18`、`nCount=8`，但客户端只渲染 `cf0..3` 约 280ms**：
+
+  | `nCurrentFrame` | 画面 |
+  |---|---|
+  | `cf0` | `attack1` 举杖蓄力（仅 1 帧，~70–80ms） |
+  | `cf1..3` | `attack2` 挥杖击打（约 150ms） |
+  | 动作结束 | 回 `battle stance` |
+
+  旧映射 `cf*3/cnt` 会把 `cf0..2` 全落在 `attack1`，视觉上“主要都在举杖”；本版已改为 `cf0 → attack1`、`cf>=1 → attack2`（若存在 `attack3` 仅末帧使用），**不改原游戏攻速**。
+
+![战斗待机：持杖、脚步站定、血条/名称正常](images/gm/gm-battle-stance.png)
+
+![真实 THROW18 攻击连续帧：windup → strike → 回战斗待机](images/gm/gm-attack-sequence.png)
+
+复现方式（隔离服）：进世界 → 点 HUD 右下 `和平` 切换为 `战斗`（聊天提示“转换为战斗模式，采取战斗姿势”）→ 靠近 / 选中野鼠 → 点近身怪物触发真实攻击。太远或点自己只会走近，不会攻击。
+
+详细报告：[GM-VISUAL2-battle-战斗与拐杖糖报告.md](GM-VISUAL2-battle-战斗与拐杖糖报告.md)。
+
+---
+
+## 5. 稳定性与性能修复
+
+### 5.1 切换输入法导致 UI 卡死
+
+旧 `CheckChineseInput()`（`dragon.cpp`，处理 `WM_INPUTLANGCHANGE`）在切到非中文输入法时直接 `lpClipper->Release(); lpClipper=NULL;`，但窗口模式 primary surface 仍持有该 clipper，下一次 `Blt` 使用悬空 clipper → 画面卡死 / 登录框无响应。
+
+修复（`e48bd89`）：windowed 模式不再释放 / 重建 clipper，只更新 `chinese_input`；fullscreen 释放前先 `SetPrimaryClipper(NULL)`，重建成功后重新绑定。QA 验证真实 Win+Space 中↔英、Shift、登录 EDIT 真实键盘输入、F9/ESC/点击全部正常。详见 [GM-IME切换卡死-修复报告.md](GM-IME切换卡死-修复报告.md)。
+
+### 5.2 GM ON 直接关窗导致 DB 被写入 GM 身份
+
+旧 `save mask` 只覆盖 `updateCharacterStatus`（SAVE_MAP 路径）；正常关窗走 DBDemon 的 `CMD_UPDATE_CHAR_DB`，原样写入了 `65539/114/1`。修复（`05d9510`）：`updateCharacterStatusToLoginServer` 也使用保存的 `saveNation` / `saveAccessory[0..3]`，并记录 `save mask applied in CMD_UPDATE_CHAR_DB` 日志。QA A/B/C：ON 直接关窗、ON→OFF→关窗、关窗后重登，DB 均为 `3/11/0`。
+
+### 5.3 启动 / 加载慢
+
+- 原因：`InitFixedSounds` 顺序加载 166 个静态 WAV 的音效缓冲约 24.7s；`StartMenuSetting` 内 3 个 Sleep 2.3s；`WinMain` 1s。
+- 修复（`cecf657`，合并 `44ae4ee`）：异步音效预载（低优先级线程，退出时停止并 join；`DR_SOUND_SYNC=1` 可回滚）；缩短 legacy 启动延迟（`DR_LEGACY_BOOT_DELAYS=1` 回滚）。
+- 隔离 QA：冷启动 login ready **2137ms**（两者回滚 25984ms）；世界加载 ~1.96s；红剑 / 最少 / 还原 / Alt+Tab 均正常。
+
+---
+
+## 6. 隔离验证摘要
+
+以下均在独立 `quick8-test-env`（MySQL 13306、MockProxy 3300、RajaDB 4200、Agent 7200/7201、Map 5400）完成，**未使用共享服务或真实玩家 DB**：
+
+| QA 任务 | 范围 | 结果 |
+|---|---|---|
+| task-50 | 原生 counselor ON/OFF、Santa、`[龙族官方]`、攻击对象 / 仇恨 / 免伤 | 通过 |
+| task-51 | 异步音效预载 + 启动延迟、回滚开关、Alt+Tab、退出 | 通过 |
+| task-53 | IME 中↔英 / Shift / 真实键盘登录、F9、ESC、点击 | 通过 |
+| task-54 | ON 直接关窗 / ON→OFF→关窗 / 重登 DB 3/11/0 | 通过 |
+| task-56 | 自绘 `[GM]` 并存、8 方向、F9 外观切换、ON/OFF、DB | 通过 |
+| task-58 | Santa 固定锚点 / 步态、落地影、多帧、并存回归 | 通过 |
+| task-60 | 真实 THROW18 攻击（down + 4 个方向）、windup→strike 相位、回归 | 通过 |
+
+补充覆盖（task-60）：真实 `THROW18` 触发 8 次，覆盖 `0 down / 1 leftdown / 2 left / 5 rightup / 6 right`；down 实测 `cf0 attack1` → +78ms `cf1 attack2` → +155ms `cf3` → +231ms 回 `battle`。
+
+---
+
+## 7. 代码索引
+
+| 位置 | 内容 |
+|---|---|
+| `服务端/Client/Debug/GmDevVisual.cpp/.h` | 自绘 8 方向素材加载、固定锚点、落地影、步态 / 战斗序列、`[GM]` 前缀 |
+| `服务端/Client/Debug/GmDevPanel.cpp/.h`、`GmDevPanelLayout.h` | F9 面板：GM ON/OFF、可见性、Who/Where、外观显示切换 |
+| `服务端/Client/Debug/GmDevSelf.cpp` | GM 会话、ACK、Hero counselor 同步、reset 恢复 |
+| `服务端/Client/Debug/gameproc.cpp` | `[GM]` + 原生名字行绘制、原生 counselor 标签保留 |
+| `服务端/Client/Debug/dragon.cpp` | `CheckChineseInput` / `WM_INPUTLANGCHANGE` 修复、启动延迟 |
+| `服务端/Mapserver/HigherLayers/MySql.cpp` | `updateCharacterStatus` / `updateCharacterStatusToLoginServer` save mask |
+| `服务端/Mapserver/HigherLayers/BattleManager.cpp`、`AIManager.cpp`、`PhysicalAttack.cpp`、`AttackMagic.cpp` | GM ON 怪物仇恨例外与伤害守卫 |
+| `服务端/Client/Debug/gm_santa_v2_*.rgba` | 8 方向 Seedance 精灵表（idle / walk / walkB / battle / attack1 / attack2） |
+
+---
+
+## 8. 验证边界（未阻断）
+
+- 普通 Release observer 只显示原生外观；GM_DEV observer 未单独跑过（构建边界，已知）。
+- 8 方向 idle 与 `walkA/walkB` 已逐向验证；真实攻击已覆盖 5 个方向，`3 leftup / 4 up / 7 rightdown` 及其他 `ATTACK_*` / `MAGIC*` 枚举未逐一触发（共用同一相位逻辑）。
+- 中文输入法候选窗 / 真实断线未单独测试；IME 中↔英 / Shift 真实键盘、ESC、点击已验。
+- 本说明中的截图来自隔离 QA 实机截图；素材为 Seedance（`zhenzhen-image-nb-3-lowprice`）生成的 8 方向图集。
+
+历史详报：[GM-IME切换卡死-修复报告.md](GM-IME切换卡死-修复报告.md)、[GM-VISUAL2-实施与自测报告.md](GM-VISUAL2-实施与自测报告.md)、[GM-VISUAL2-fix-动作与落地报告.md](GM-VISUAL2-fix-动作与落地报告.md)、[GM-VISUAL2-battle-战斗与拐杖糖报告.md](GM-VISUAL2-battle-战斗与拐杖糖报告.md)。
