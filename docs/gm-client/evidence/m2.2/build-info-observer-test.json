@@ -1,0 +1,30 @@
+﻿{
+    "builtAtUtc":  "2026-12-24T03:01:57Z",
+    "mode":  "baseline",
+    "devMode":  false,
+    "defines":  [
+                    "/DWIN32",
+                    "/DNDEBUG",
+                    "/D_WINDOWS",
+                    "/D_MBCS",
+                    "/D_CRT_SECURE_NO_WARNINGS"
+                ],
+    "resources":  true,
+    "rcExit":  0,
+    "clientDir":  "D:\\Dragonraja-worktrees\\gm-dev-m22-observer\\服务端\\Client\\Debug",
+    "sourceSnapshot":  "D:\\DragonRajaBuild\\client-observer-m22\\source\\Client\\Debug",
+    "repoRoot":  "D:\\Dragonraja-worktrees\\gm-dev-m22-observer",
+    "gitHead":  "5c6389b45aeafe3e2d506338c86d3415a1fdf950",
+    "gitDirty":  true,
+    "gitStatus":  [
+                      " M \"\\346\\234\\215\\345\\212\\241\\347\\253\\257/Client/Debug/dragon.cpp\""
+                  ],
+    "outRoot":  "D:\\DragonRajaBuild\\client-observer-m22",
+    "exe":  "D:\\DragonRajaBuild\\client-observer-m22\\out\\dragonraja-observer.exe",
+    "outputName":  "dragonraja-observer.exe",
+    "bytes":  4354560,
+    "sha256":  "238C561A1115423EB9D0CD40AEC51938BF3A4B43EF9C7719B5BED40CE4DBEBA3",
+    "toolchain":  "D:\\BuildTools\\msvc-x86\\VC\\Tools\\MSVC\\14.44.35207",
+    "jobs":  8,
+    "elapsedSeconds":  21.3
+}
