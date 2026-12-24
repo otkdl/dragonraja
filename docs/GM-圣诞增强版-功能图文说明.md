@@ -116,6 +116,14 @@ GM 模式沿用游戏原生 **counselor** 身份，而不是另造一套角色�
 - 修复（`cecf657`，合并 `44ae4ee`）：异步音效预载（低优先级线程，退出时停止并 join；`DR_SOUND_SYNC=1` 可回滚）；缩短 legacy 启动延迟（`DR_LEGACY_BOOT_DELAYS=1` 回滚）。
 - 隔离 QA：冷启动 login ready **2137ms**（两者回滚 25984ms）；世界加载 ~1.96s；红剑 / 最少 / 还原 / Alt+Tab 均正常。
 
+### 5.4 窗口失焦后返回：登录页冻结 / 无鼠标 / Windows 白光标
+
+- 旧逻辑：windowed `WA_INACTIVE` 时 `CleanupDirectDraw()` 释放全部 surfaces；再次激活时 `WideStartUi` 处于 **800×600** 菜单布局，重建的 back surface 为 800×600（pitch=1600），而 CPU 画布始终为 1280×720（需 pitch=2560）→ `UploadCanvasToBack` 每帧失败，`FlipScreen` 直接 return → **前端整帧冻结**。OS 光标被隐藏、游戏自绘光标也不更新，看起来“鼠标没了”；后台窗口消息仍可处理，所以会“后台有反应、前端卡住”。
+- 白鼠标：点回窗口走 `WA_CLICKACTIVE` 分支重建后没有 `SetCursor(NULL)`，也没有 `WM_SETCURSOR` 处理，EDIT 的 I-beam / 系统箭头会顶替游戏自绘手型光标。
+- 次因：`WA_ACTIVE` 未重置 `FrameMgr` 时间基，长时间失焦后 `skipCount=dwTimeGab/60` 巨大；已所有激活路径 `InitTime()` 并 cap。
+- 修复（`0f6e477`）：windowed 失焦不再 Cleanup DD（fullscreen 保持原逻辑）；windowed back 按 CPU canvas 1280×720 创建；WA_ACTIVE / ACTIVATEAPP / CLICKACTIVE 统一 `InitTime` + `SetCursor(NULL)`；主 WndProc 与 6 个 EDIT 子类拦截 `WM_SETCURSOR → SetCursor(NULL)`。
+- 验证：旧版 trace `pitch=1600 need=2560 upload_FAIL`；新版 trace `upload ok=54 fail=0 / FLIP hr0=332 fail=0`，L1 快速切窗 ≥10 次后登录页正常、输入有效；最终 exe `2A6E39DB` 在 3s / 30s 失焦返回后点击登录 514–544ms 进入选角，3s 返回 OS cursor flags=0（由游戏自绘手型）。**残余**：QA 自动化未能稳定完成世界内／2min 全循环（回程被其他窗口抢前台）；fullscreen 未验证。
+
 ---
 
 ## 6. 隔离验证摘要
@@ -131,6 +139,7 @@ GM 模式沿用游戏原生 **counselor** 身份，而不是另造一套角色�
 | task-56 | 自绘 `[GM]` 并存、8 方向、F9 外观切换、ON/OFF、DB | 通过 |
 | task-58 | Santa 固定锚点 / 步态、落地影、多帧、并存回归 | 通过 |
 | task-60 | 真实 THROW18 攻击（down + 4 个方向）、windup→strike 相位、回归 | 通过 |
+| task-62 | 切窗返回冻结 hotfix：trace 对照、L1 ≥10 次快速激活、最终 exe 3s/30s 回窗 | 核心通过；世界/2min 循环未闭合（QA 自动化回程失败，非产品失败） |
 
 补充覆盖（task-60）：真实 `THROW18` 触发 8 次，覆盖 `0 down / 1 leftdown / 2 left / 5 rightup / 6 right`；down 实测 `cf0 attack1` → +78ms `cf1 attack2` → +155ms `cf3` → +231ms 回 `battle`。
 

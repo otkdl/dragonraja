@@ -7,6 +7,7 @@
 - 新增自绘 8 方向 Seedance 圣诞老人（idle / walkA / walkB / battle / attack1 / attack2）：固定脚底锚点与高度、`[walkA, idle, walkB, idle]` 步态、脚底软影与落地影修复。
 - 金色自绘 `[GM]` 与原生 `[龙族官方]` 并存；F9 `外观显示` 可即时切换自绘 / 原生外观。
 - 新增战斗模式：`BATTLE_NONE` 持固定拐杖糖的 8 方向战斗待机；`ATTACK_*` / `THROW` / `MAGIC_*` 走举杖→挥杖序列；按真实 `ACTION_THROW=18`（nCount=8、实际 cf0..3）把 `cf0` 作为唯一蓄力帧、`cf>=1` 为挥杖击打，修正“战斗时主要都在举杖”。
+- 修复窗口失焦后返回登录页的前端冻结 / 无鼠标 / Windows 白光标：windowed 失焦不再销毁 DirectDraw，back surface 按 1280×720 canvas 创建；所有激活路径重置 FrameMgr 时间基 + skip cap，并统一 `WM_SETCURSOR` / `SetCursor(NULL)`（`0f6e477`）。
 - 修复窗口模式切换输入法释放悬空 DirectDraw clipper 导致的 UI 卡死（`e48bd89`）。
 - 修复 GM ON 直接关窗时 DBDemon `CMD_UPDATE_CHAR_DB` 未走 save mask 而把 `65539/114/1` 写入 DB（`05d9510`）。
 - 启动优化：异步音效预载与缩短启动延迟（`cecf657`），隔离 QA 冷启动登录页 2137ms（关闭优化 25984ms）。
