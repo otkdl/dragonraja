@@ -1,0 +1,28 @@
+﻿=== launch GM client ===
+gm pid=89976 hwnd=23268058 exe_sha=148ED4C79A9CD3AAC273431D22CB36BFEB8399FD3791245B8966191EE750EDCB
+gm initial_focus ok=True fgIsGame=True active=0() focus=0() enabled=True
+gm login_ready=True ms=75 fgIsGame=True active=0() focus=0() enabled=True
+gm fill_fields=ok edits=9
+gm after_fill fgIsGame=True active=0() focus=0() enabled=True
+gm clicked login 12:00:22.641
+gm login_change=True ms=2699
+gm after_login green=0,0,0
+gm clicked character confirm
+gm clicked recent-offline
+gm WORLD_VISIBLE=True t_ms=2500 green=90,656.5,295.0
+=== launch observer client ===
+obs pid=94596 hwnd=8389240 exe_sha=423ED4FC4F0FCD4E764FCD8C1EB71DDF3F459B8D7DC9CC2F8370AD1257AE925A
+obs initial_focus ok=True fgIsGame=True active=0() focus=0() enabled=True
+obs login_ready=True ms=20 fgIsGame=True active=0() focus=0() enabled=True
+obs fill_fields=ok edits=9
+obs after_fill fgIsGame=True active=0() focus=0() enabled=True
+obs clicked login 12:01:00.696
+obs login_change=True ms=2739
+obs after_login green=0,0,0
+obs clicked character confirm
+obs clicked recent-offline
+obs WORLD_VISIBLE=True t_ms=2551 green=90,656.5,295.0
+NEAR_FIELD: no movement; observer seeded near GM
+F9 panelShot=True fgIsGame=True active=0() focus=0() enabled=True
+final gm state: fgIsGame=False active=0() focus=0() enabled=True obs state: fgIsGame=True active=0() focus=0() enabled=True
+M22_DUAL_DONE
