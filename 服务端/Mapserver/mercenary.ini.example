@@ -5,6 +5,10 @@
 [mercenary]
 Enabled=1
 AutoMigrate=0
+; Optional separate database on the SAME isolated MySQL (13306), e.g. merc_tmp_20261225.
+; Empty = current MapServer DB (dragonraja).  When set, the table is referenced as
+; <DbName>.mercenary; the DB user needs privileges on that DB (see runbook).
+DbName=
 ExpPercent=25
 MaxLevel=100
 FollowGapTiles=4

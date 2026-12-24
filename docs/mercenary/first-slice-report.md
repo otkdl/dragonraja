@@ -49,6 +49,7 @@
 `owner_name` PK（CHARLIST 角色名）、`owner_char_id`（`chrlst.total_id`）、`merc_class`（1..4）、`name`、`level`、`exp`、`state`（0=未雇/已解雇档案，1=active，2=dead）、`mode`（0=follow，1=hold，2=stop）、`hp`、`eq1..eq8`（保留只读装备槽，首切 0）、`created_at/updated_at/dismissed_at`。
 
 - **默认不自动建表**：`AutoMigrate=0`；必须显式在隔离测试 DB 执行 `sql/mercenary-schema.sql`。只有测试可临时设 `AutoMigrate=1`。
+- **独立临时库支持（`DbName`）**：`mercenary.ini` `[mercenary] DbName=merc_tmp_20261225` 时，SQL 用 `<DbName>.mercenary`，同一隔离 MySQL(13306) 上可完全不碰 `dragonraja` 旧库；需用 root 给 `drgame@127.0.0.1/localhost` 授予该临时库权限（runbook 有命令）。空值=当前 DB。
 - 读写：MapServer 直接 ODBC（`hDBC`）`SELECT`/`INSERT ... ON DUPLICATE KEY UPDATE`；失败安全（记录日志、不崩；hire 返回失败）。
 - 回滚：`mercenary-rollback.sql`（可先 `RENAME TABLE mercenary TO mercenary_backup_...` 或 `CREATE TABLE ... AS SELECT`）；**旧表未改**。
 - 审计：`<GmDev AuditDir>\merc-audit-<map>.jsonl`（JSONL append+flush；`MERC_HIRE/SPAWN/DISMISS/REVIVE/DEATH/LEVEL_UP/SKILL_UNLOCK/MODE/CLASS_RESET`）。不含 token。
@@ -105,12 +106,12 @@ GM\t<token>\tMERC\t<base64("SAVE Rei")>
 隔离构建根：`D:\BuildTools\merc-build`（脚本 `build-gm-server.ps1`，root 改为 batch-mercenary；未动其他构建目录）。
 - 源：118 个 MapServer cpp（含新 MercenaryManager.cpp）
 - 结果：**compile OK (118 objects)**，link OK
-- 输出：`D:\BuildTools\merc-build\out\MapServer.exe`，1,841,152 B
-- SHA256：**617393313E99444C13D67FDD32C3C9767A520346132A5340B5F687EA5A4F3346**（最终构建 build4；build3 D0496C35 之后补了 `CheckAndModifyTarget`/`NPC_NearBackCh` 的 NPC 目标安全修复）
+- 输出：`D:\BuildTools\merc-build\out\MapServer.exe`，1,843,712 B
+- SHA256：**F9B1585FF4F5A1461FB44220BA231FA6A9BDF56E94740312272626B17425D48F**（最终构建 build5；build4 61739331 之后补 `DbName` 独立临时库支持、DB 失败不残留、MaxPerMap 硬上限、主人死亡停手、玩家不可攻击佣兵守卫）
 
 ## 4. 已做的验证
 
-1. **编译/链接**：`D:\BuildTools\merc-build\build4.log`（最终；build2/build3 为前一版），exit=0，118 objects；本报告 SHA256 即 build4 输出。
+1. **编译/链接**：`D:\BuildTools\merc-build\build5.log`（最终；build2–4 为前一版），exit=0，118 objects；本报告 SHA256 即 build5 输出。
 2. **SQL 迁移/回滚（独立 scratch 库 `merc_selftest_20261225`，13306）**：执行 `mercenary-schema.sql` → 插入 `Rei/Merc-Warrior` → SELECT 成功、owner_name 主键存在；执行回滚 → 表删除成功；最后 DROP scratch 库。**未触碰任何运行库/共享库**。
 3. 静态检查：改动文件 diff 审阅（见 git commit）；TargetMove NPC 分支、GM 过滤保留、addEXP 早退（a 为 NPC 非佣兵时仍 return 0）确认。
 
@@ -121,6 +122,7 @@ GM\t<token>\tMERC\t<base64("SAVE Rei")>
   - 回归：普通玩家/怪物 AI、GM 模式、Monster AOE/其他玩家、旧客户端显示、断线/换图/重登。
 - **M1 未做**：客户端 UI（F9/佣兵面板/酒吧/医院对话/装备查看/更换）；职业技能效果（嘲讽/治疗/法师/盗贼远程与偷取）；中文名与独立外观；装备穿脱/属性；AOE/仇恨优先；随从战斗寻路精度。
 - **M2 未做**：盗贼偷取白名单/冷却/防刷、平衡数值、副本/队伍限制。
+- **build5 硬化**：`FilterAttack` 拒绝玩家攻击佣兵实体；DB 保存失败时回滚内存 active 状态（不留未持久化佣兵）；`MaxPerMap` 硬上限（满则拒绝生成并日志）；主人死亡/幽灵时佣兵停止攻击/跟随；`DbName` 临时库支持。
 - 已知第一切片限制：`MaxPerMap` 未硬截断；`PersistOwner` 每 5s 节流保存（非每事件即时，但 hire/dismiss/revive/death/level 即时保存）；`Admin owner` 用 ASCII 角色名（中文 owner 的 GM 命令编码未做 UTF8→GBK 映射，`/merc` 自操作正常）；死亡实体用 `DeleteNpc` 清理（约下一 tick），审计为独立 JSONL。
 - 回滚：先停隔离 MapServer → 还原旧 MapServer.exe → 执行 `sql/mercenary-rollback.sql`（或保留备份表后 DROP）；`chr_info` 等旧表未改。
 

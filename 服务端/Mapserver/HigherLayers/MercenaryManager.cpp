@@ -45,6 +45,7 @@ struct MercConfig
 {
     int enabled = 1;
     int autoMigrate = 0;
+    std::string dbName;        // optional separate DB on same isolated MySQL (e.g. merc_tmp)
     int expPercent = 25;       // % of owner base exp, independent; never 100x player rate
     int maxLevel = 100;
     int followGapTiles = 4;
@@ -159,6 +160,12 @@ std::string SqlEscape(const std::string &in)
     return out;
 }
 
+std::string MercTableName()
+{
+    // dbName is validated to [A-Za-z0-9_] only in LoadConfig; empty = current DB.
+    return g_cfg.dbName.empty() ? std::string("mercenary") : (g_cfg.dbName + ".mercenary");
+}
+
 std::string TimestampNow()
 {
     SYSTEMTIME st;
@@ -227,8 +234,8 @@ bool DbLoadRow(const std::string &owner, MercRow &row)
     char q[1024];
     snprintf(q, sizeof(q),
              "SELECT owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8 "
-             "FROM mercenary WHERE owner_name='%s' LIMIT 1",
-             SqlEscape(owner).c_str());
+             "FROM %s WHERE owner_name='%s' LIMIT 1",
+             MercTableName().c_str(), SqlEscape(owner).c_str());
     SqlStmt s;
     if (!s.ok) return false;
     SQLRETURN r = SQLExecDirect(s.h, (SQLCHAR *)q, SQL_NTS);
@@ -270,9 +277,9 @@ bool DbLoadRow(const std::string &owner, MercRow &row)
 bool DbSaveRow(const std::string &owner, const MercRow &row)
 {
     std::string sql;
-    char head[256];
-    snprintf(head, sizeof(head), "INSERT INTO mercenary (owner_name, owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8, updated_at) VALUES ('%s', %d, %d, '%s', %d, %lld, %d, %d, %d, ",
-             SqlEscape(owner).c_str(), row.ownerCharId, row.mercClass, SqlEscape(row.name).c_str(), row.level, row.exp, row.state, row.mode, row.hp);
+    char head[384];
+    snprintf(head, sizeof(head), "INSERT INTO %s (owner_name, owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8, updated_at) VALUES ('%s', %d, %d, '%s', %d, %lld, %d, %d, %d, ",
+             MercTableName().c_str(), SqlEscape(owner).c_str(), row.ownerCharId, row.mercClass, SqlEscape(row.name).c_str(), row.level, row.exp, row.state, row.mode, row.hp);
     sql = head;
     for (int i = 0; i < 8; ++i)
     {
@@ -291,6 +298,17 @@ void LoadConfig()
     snprintf(ini, sizeof(ini), "%s\\mercenary.ini", GameServerDataPath);
     g_cfg.enabled = GetPrivateProfileIntA("mercenary", "Enabled", 1, ini);
     g_cfg.autoMigrate = GetPrivateProfileIntA("mercenary", "AutoMigrate", 0, ini);
+    char dbBuf[64] = {0};
+    GetPrivateProfileStringA("mercenary", "DbName", "", dbBuf, sizeof(dbBuf), ini);
+    g_cfg.dbName.clear();
+    bool dbNameOk = true;
+    for (size_t i = 0; dbBuf[i]; ++i)
+    {
+        char c = dbBuf[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) { dbNameOk = false; break; }
+        g_cfg.dbName.push_back(c);
+    }
+    if (!dbNameOk || g_cfg.dbName.size() > 48) g_cfg.dbName.clear();
     g_cfg.expPercent = GetPrivateProfileIntA("mercenary", "ExpPercent", 25, ini);
     g_cfg.maxLevel = GetPrivateProfileIntA("mercenary", "MaxLevel", 100, ini);
     g_cfg.followGapTiles = GetPrivateProfileIntA("mercenary", "FollowGapTiles", 4, ini);
@@ -320,8 +338,7 @@ void EnsureInitialized()
         g_auditPath = std::string(GameServerDataPath) + "\\mercenary-audit.jsonl";
     if (g_cfg.autoMigrate)
     {
-        const char *sql =
-            "CREATE TABLE IF NOT EXISTS mercenary ("
+        std::string sql = std::string("CREATE TABLE IF NOT EXISTS ") + MercTableName() + " ("
             "owner_name VARCHAR(32) NOT NULL PRIMARY KEY,"
             "owner_char_id INT NOT NULL DEFAULT 0,"
             "merc_class TINYINT UNSIGNED NOT NULL DEFAULT 1,"
@@ -338,8 +355,8 @@ void EnsureInitialized()
         DbExec(sql, false);
         Log("AutoMigrate=1: mercenary table ensure attempted (explicit sql/mercenary-schema.sql is preferred)");
     }
-    Log("enabled=%d auto_migrate=%d exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d aggro_range=%d",
-        g_cfg.enabled, g_cfg.autoMigrate, g_cfg.expPercent, g_cfg.maxLevel,
+    Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d aggro_range=%d",
+        g_cfg.enabled, g_cfg.autoMigrate, g_cfg.dbName.empty() ? "(current)" : g_cfg.dbName.c_str(), g_cfg.expPercent, g_cfg.maxLevel,
         g_cfg.barNpcNo, g_cfg.hospitalNpcNo, g_cfg.followGapTiles, g_cfg.aggroRangeTiles);
 }
 

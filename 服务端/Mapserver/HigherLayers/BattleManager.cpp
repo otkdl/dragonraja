@@ -4,6 +4,7 @@
 
 #include "..\stdafx.h"
 #include "BattleManager.h"
+#include "MercenaryManager.h"
 #include "GmMapEditor.h"
 #include "AutoPlayServer.h"
 #include "CombatShotServer.h"
@@ -1627,6 +1628,8 @@ bool CBattleManager::FilterNpcAttack(CHARLIST* pCaster, CHARLIST* pTarget)
 
 bool CBattleManager::FilterAttack(CHARLIST* pCaster, CHARLIST* pTarget)
 { 
+	// task-79: mercenaries are owner-owned NPC entities; players must not attack them.
+	if (pTarget->IsNpc() && MercenaryIsEntity(pTarget)) return false;
 	// 버그몹에 대한 임시 방편
 	if (!IsBugMon(pCaster, pTarget))  return false;
 	// 공격이 불가한 경우라면
