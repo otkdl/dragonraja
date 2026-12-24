@@ -194,3 +194,24 @@ GM 工具链在 `tools/gm-client/`，**登录器**是 `start-gm-client.cmd` + `g
 - 本说明中的截图来自隔离 QA 实机截图；素材为 Seedance（`zhenzhen-image-nb-3-lowprice`）生成的 8 方向图集。
 
 历史详报：[GM-IME切换卡死-修复报告.md](GM-IME切换卡死-修复报告.md)、[GM-VISUAL2-实施与自测报告.md](GM-VISUAL2-实施与自测报告.md)、[GM-VISUAL2-fix-动作与落地报告.md](GM-VISUAL2-fix-动作与落地报告.md)、[GM-VISUAL2-battle-战斗与拐杖糖报告.md](GM-VISUAL2-battle-战斗与拐杖糖报告.md)。
+
+---
+
+## 9. 相关项目：WeaveForge3D · 3D 资产生产工作台
+
+![WeaveForge3D · 3D 资产生产工作台](images/weaveforge3d-banner.png)
+
+把参考图变成可审核、可返修、可导出的 3D 资产。
+
+`capture v0.1.0` · `stage Internal Beta` · `interface Web` · `repo access Private`
+
+---
+
+## 10. 开发中 / 尚在验证（尚未计入已完成）
+
+- **1920×1080 实机适配**：16:9 逻辑画布（1280×720）、HUD/弹窗/商店/大地图/队伍背包/快捷栏锚定、F11 无边框 720p 拉伸与鼠标映射已完成，实机仅验 1280×720；1920×1080 与 GM 面板全屏未单独实机验收。
+- **GM_DEV observer 的自绘外观**：普通 Release observer 只显示原生 Santa / `[龙族官方]`（无 `[GM]`）；GM_DEV observer 尚未单独跑。
+- **战斗动作其余方向 / 技能枚举**：真实 `THROW18` 已覆盖 0 down / 1 leftdown / 2 left / 5 rightup / 6 right；3 leftup / 4 up / 7 rightdown 及其他 `ATTACK_*` / `MAGIC_*` 共用相位逻辑，未逐项实机；当前真实攻击为投掷类武器（`THROW=18`），其他武器类型未逐一验证。
+- **中文输入法候选窗 / 真实断线**：IME 中↔英、Shift、登录真实键盘已验；中文候选窗与真实断线未单独测。
+- **切窗返回长时 / 世界内闭环**：3s / 30s、≥10 次快速激活与 trace（upload/flip 0 fail）通过；世界内、2min 长循环 QA 自动化未闭合（非产品失败，回程被其他窗口抢前台）。
+- **GM 工具 / 登录器**：`gm-launcher.ps1` 负责隔离启动、token、AdminControl 端口发现与服务检查；登录器 GUI 外壳不在当前范围。

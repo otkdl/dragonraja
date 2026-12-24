@@ -25,6 +25,22 @@
 - **稳定性**：IME 切换卡死、切窗返回冻结 / 无鼠标 / 白光标、GM ON 关窗写库、启动慢（2137ms vs 25984ms）。
 - 更多：[GM 工具与登录器](tools/gm-client/README.md) · [完整图文说明](docs/GM-圣诞增强版-功能图文说明.md) · [CHANGELOG](CHANGELOG.md)。
 
+**开发中 / 尚在验证（尚未计入已完成）**
+
+- **1920×1080 实机适配与 GM 面板全屏实机**：16:9 逻辑画布（1280×720）、HUD/弹窗/商店/大地图/队伍背包/快捷栏锚定、F11 无边框 720p 拉伸与鼠标映射已完成；实机仅验 1280×720，1920×1080 未单独验收。
+- **GM_DEV observer 的自绘外观**：普通 Release observer 目前只显示原生 Santa / `[龙族官方]`（无 `[GM]`）；GM_DEV observer 尚未单独跑。
+- **战斗动作其余方向 / 技能枚举**：真实 `THROW18` 已覆盖 down / leftdown / left / rightup / right；`3 leftup / 4 up / 7 rightdown` 及其他 `ATTACK_*` / `MAGIC_*` 共用相位逻辑，未逐项实机；当前真实攻击为投掷类武器（`THROW=18`），其他武器类型未逐一验证。
+- **中文输入法候选窗 / 真实断线**：IME 中↔英 / Shift / 登录键盘已验；中文候选窗、真实断线未单独测。
+- **切窗返回长时 / 世界内闭环**：3s / 30s、≥10 次快速激活与 trace（upload/flip 0 fail）通过；世界内、2min 长循环 QA 自动化未闭合（非产品失败，回程被其他窗口抢前台）。
+
+## 相关项目：WeaveForge3D · 3D 资产生产工作台
+
+![WeaveForge3D · 3D 资产生产工作台](docs/images/weaveforge3d-banner.png)
+
+把参考图变成可审核、可返修、可导出的 3D 资产。
+
+`capture v0.1.0` · `stage Internal Beta` · `interface Web` · `repo access Private`
+
 ## 配套客户端下载
 
 [下载配套客户端（123云盘）](https://1855115188.share.123pan.cn/123pan/UmzWvd-ejB13?pwd=kohh)
