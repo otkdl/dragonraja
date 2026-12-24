@@ -1,4 +1,4 @@
-# 龙族 GM 圣诞增强版 · 功能图文说明（2026-12-24）
+﻿# 龙族 GM 圣诞增强版 · 功能图文说明（2026-12-24）
 
 ![GM 圣诞增强版首图](images/gm-hero.png)
 
@@ -205,13 +205,14 @@ GM 工具链在 `tools/gm-client/`，**登录器**是 `start-gm-client.cmd` + `g
 - **中文输入法候选窗 / 真实断线**：IME 中↔英、Shift、登录真实键盘已验；中文候选窗与真实断线未单独测。
 - **切窗返回长时 / 世界内闭环**：3s / 30s、≥10 次快速激活与 trace（upload/flip 0 fail）通过；世界内、2min 长循环 QA 自动化未闭合（非产品失败，回程被其他窗口抢前台）。
 - **GM 工具 / 登录器**：`gm-launcher.ps1` 负责隔离启动、token、AdminControl 端口发现与服务检查；登录器 GUI 外壳不在当前范围。
+- **地图编辑（M4a）后续**：F10 属性叠加/笔刷、地块 stamp、视觉 MapObject、GM 传送点、`Z`/`Shift+Z` 与 overlay/备份/审计已实现（仅 `GM_DEV_BUILD` 客户端 + `[GmDev]` MapServer，候选构建已产出，核心实机已验（F9+GM ON、F10 属性/地块/传送点新增、Z/Shift+Z；其余待补测））；剩余：普通客户端 `map`/`object` 发布、M4a-2 服务端门/箱物件、跨图传送实测、与 RajaGM / AppearanceTool / 离线地图编辑器整合。详见 [M4a 游戏内地图编辑说明](GM-M4a-游戏内地图编辑-说明.md)。
 
 ---
 
 ## 10. 其他工具 / 编辑器现状
 
 - **游戏内 GM 客户端（gm-client）已实现**：登录器（隔离启动、token、`gm-dev.txt`、AdminControl 端口发现、服务检查、日志、`-Fullscreen/-NoGmMode/-GmModeDefault/-DryRun`）；F9 面板：GM ON/OFF、可见性、外观显示、Who/Where、刷新/隐藏；顶栏 GM：打开面板、连接与状态、GM 通道自检、审计目录、客户端目录、启动器日志、关于。
-- **未迁移 / 占位**：`还原全部预览`（M2，灰置）、`移动速度`（M2.4 占位）；旧版调试工具（强制移动、强制下线、幽灵、复活、本图/全服公告、角色基础信息、战术数据、技能经验、生成物品、地图属性、SKB 工具）、刷怪（M2）、NPC 列表/属性/移动（M3）、地图属性/MapObject/传送点/还原（M4a）、角色/物品（M5）、公告（M6）均未实现；当前顶栏只保留 GM 组，不再列出灰置占位。
+- **未迁移 / 占位**：`还原全部预览`（M2，灰置）、`移动速度`（M2.4 占位）；旧版调试工具（强制移动、强制下线、幽灵、复活、本图/全服公告、角色基础信息、战术数据、技能经验、生成物品、旧地图属性、SKB 工具）、刷怪（M2）、NPC 列表/属性/移动（M3）、角色/物品（M5）、公告（M6）均未实现；地图属性/MapObject/传送点/还原已由 M4a F10 游戏内地图编辑提供（见 [M4a 说明](GM-M4a-游戏内地图编辑-说明.md)，顶栏菜单仍未接入）；当前顶栏只保留 GM 组，不再列出灰置占位。
 - **RajaGM 管理台**（本地独立 .NET WinForms 工具，v0.3.0，`D:\DragonRajaGM\app\RajaGM.exe`，未入库）：概览、账号管理、角色管理（lev/exp/money/bankmoney）、背包与装备、邮件、公告/踢人、地图倍率（7 项 [Operations] × 98 图）、连接设置；仅本机测试服。
 - **AppearanceTool**（`D:\DragonRajaGM\appearance-tool`，未入库）：独立 .NET 7 外观/资源工具，P0/P1 A 档 MVP + B0 完成（外观映射工作副本、`.csp`↔PNG、`.spr` 帧替换、备份/回滚/审计）；真实客户端/MySQL 发布未授权，C 档动画时间轴未做。
-- **地图编辑器**（`D:\DragonRajaMapEditor\Dragonraja-Mapeditor-main`）：外部 SDL2 + ImGui 旧工程，支持 `.map`/`.toi2` 打开/保存、首次保存 `.bak`、物件拖拽、撤销/重做；**仅有源码、未编译、未接入 gm-client**；M4a 游戏内地图编辑未实现，M4b（完整地形/贴图/高度/碰撞）未评估完成。
+- **地图编辑器**（`D:\DragonRajaMapEditor\Dragonraja-Mapeditor-main`）：外部 SDL2 + ImGui 旧工程，支持 `.map`/`.toi2` 打开/保存、首次保存 `.bak`、物件拖拽、撤销/重做；**仅有源码、未编译、未接入 gm-client**。M4a 游戏内地图编辑已实现（F10，仅 `GM_DEV_BUILD` 客户端 + `[GmDev]` MapServer；服务端 overlay + undo 备份 + 审计，不改原 `.map`/`.toi2`），详见 [M4a 游戏内地图编辑说明](GM-M4a-游戏内地图编辑-说明.md)；剩余：普通客户端 `map`/`object` 发布、M4a-2 服务端门/箱物件、跨图传送实测、与 RajaGM / AppearanceTool / 旧编辑器整合。M4b（完整地形/贴图/高度/碰撞）未评估完成。

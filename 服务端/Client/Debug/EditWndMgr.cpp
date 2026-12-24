@@ -24,6 +24,7 @@
 #include "EditWndMgr.h"
 #ifdef GM_DEV_BUILD
 #include "GmDevPanel.h"
+#include "GmDevMap.h"
 #endif
 
 bool g_ControlKeyOn;
@@ -34,7 +35,11 @@ bool g_ControlKeyOn;
 // them through the GM panel hotkey handler first (Esc hides a visible panel).
 static bool GmDevPanelHandleEditKey(UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) return GmDevPanelOnKeyDown(wParam, lParam);
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
+    {
+        if (GmDevMapOnKeyDown(wParam, lParam)) return true;
+        return GmDevPanelOnKeyDown(wParam, lParam);
+    }
     return false;
 }
 #endif

@@ -33,6 +33,8 @@
 #include "LowerLayers\mylog.h"
 #include "Npclist.h"
 #include "../Library/Shared/GmDevSelfProtocol.h"
+#include "../Library/Shared/GmDevMapProtocol.h"
+#include "HigherLayers\GmMapEditor.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
 extern int ExistHe(char *name);
@@ -1072,6 +1074,178 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
     GmDevSelfSendAck(cn, ack);
 }
 
+// ---------------------------------------------------------------------------
+// M4a GM map editor channel (own game connection, same token/HMAC as self ops,
+// GM mode required for every map op).  The handler only touches state on the
+// main thread.  Large sync text is pulled in <=2048-byte chunks by seq offset.
+// ---------------------------------------------------------------------------
+static const char *GmDevMapOpName(unsigned short op)
+{
+    switch (op)
+    {
+    case GMDEV_MAP_OP_SYNC: return "MAP_SYNC";
+    case GMDEV_MAP_OP_ATTR: return "MAP_ATTR_PAINT";
+    case GMDEV_MAP_OP_TILE: return "MAP_TILE_PAINT";
+    case GMDEV_MAP_OP_OBJ: return "MAP_OBJ_EDIT";
+    case GMDEV_MAP_OP_WARP: return "MAP_WARP_EDIT";
+    case GMDEV_MAP_OP_REVERT: return "MAP_REVERT";
+    case GMDEV_MAP_OP_PING: return "MAP_PING";
+    default: return "MAP_EDIT";
+    }
+}
+
+static void GmDevMapSendAck(int cn, const GmDevMapAckHeader &ack, const std::string &body)
+{
+    if (body.size() > GMDEV_MAP_MAX_DATA) return;
+    t_packet packet;
+    memset(&packet, 0, sizeof(packet));
+    packet.h.header.type = CMD_GM_DEV_MAP_ACK;
+    packet.h.header.size = (unsigned short)(sizeof(ack) + body.size());
+    memcpy(packet.u.data, &ack, sizeof(ack));
+    if (!body.empty()) memcpy(packet.u.data + sizeof(ack), body.data(), body.size());
+    QueuePacket_(connections, cn, &packet, 1, (char *)__FILE__, __LINE__);
+}
+
+void GmDevMapHandlePacket(int cn, const unsigned char *data, int size)
+{
+    GmDevMapAckHeader ack;
+    gmdevmap::InitAck(ack, 0, GMDEV_MAP_BAD_REQUEST, 0, 0, 0, 0);
+    if (!data || size < (int)(sizeof(GmDevMapReqHeader) + GMDEV_MAP_HMAC_SIZE))
+    {
+        GmDevMapSendAck(cn, ack, "bad request");
+        return;
+    }
+    GmDevMapReqHeader req;
+    memcpy(&req, data, sizeof(req));
+    ack.op = req.op;
+    ack.nonce = req.nonce;
+    ack.seq = req.seq;
+    if (req.magic != GMDEV_MAP_REQ_MAGIC || req.version != GMDEV_MAP_VERSION || req.dataLen > GMDEV_MAP_MAX_DATA)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_BAD_REQUEST, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "bad magic/version/size");
+        return;
+    }
+    if ((size_t)size != sizeof(req) + (size_t)req.dataLen + GMDEV_MAP_HMAC_SIZE)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_BAD_REQUEST, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "size mismatch");
+        return;
+    }
+    const char *opName = GmDevMapOpName(req.op);
+    if (!g_gmEnabled)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_DISABLED, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "gm disabled");
+        return;
+    }
+    std::string token, why;
+    if (!ReadGmToken(token, why))
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_TOKEN_MISSING, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "gm not configured");
+        return;
+    }
+    if (!gmdevmap::VerifyPacket(data, (size_t)size, token.c_str()))
+    {
+        AppendGmAudit(opName, "-", "auth", false, "AUTH_FAILED");
+        MyLog(LOG_IMPORTANT, "GmDev: map request %s refused: AUTH_FAILED", opName);
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_AUTH_FAILED, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "auth failed");
+        return;
+    }
+    const long now = (long)time(NULL);
+    const long skew = now - (long)req.ts;
+    if (skew < -120 || skew > 120)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_STALE, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "stale timestamp");
+        return;
+    }
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    std::string charName = GmDevSelfCharNameUtf8(ch);
+    if (!ch || charName.empty())
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_NO_CHAR, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "no character on connection");
+        return;
+    }
+    GmDevSelfSession &st = g_gmSelfSessions[cn];
+    std::string rawName(ch->Name);
+    if (st.charName.empty()) st.charName = rawName;
+    else if (st.charName != rawName) { st.gmMode = false; st.hidden = false; st.charName = rawName; st.nonces.clear(); }
+    if (st.nonces.find(req.nonce) != st.nonces.end())
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_REPLAY, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "replay");
+        return;
+    }
+    if (st.nonces.size() > 1024) st.nonces.clear();
+    st.nonces.insert(req.nonce);
+    if (!st.gmMode)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_NOT_GM_MODE, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "gm mode is off");
+        return;
+    }
+    if (!gmmap::IsReady())
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_FAILED, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "map editor not ready");
+        return;
+    }
+    std::string payload;
+    if (req.dataLen) payload.assign((const char *)(data + sizeof(req)), (size_t)req.dataLen);
+    if (payload.find('\0') != std::string::npos)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_BAD_REQUEST, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "nul in payload");
+        return;
+    }
+
+    if (req.op == GMDEV_MAP_OP_SYNC)
+    {
+        std::string full = gmmap::BuildSyncText();
+        const size_t off = (size_t)req.seq;
+        if (off > full.size()) { gmdevmap::InitAck(ack, req.op, GMDEV_MAP_BAD_REQUEST, req.nonce, req.seq, (unsigned)full.size(), 0); GmDevMapSendAck(cn, ack, "bad seq"); return; }
+        size_t n = full.size() - off;
+        if (n > GMDEV_MAP_MAX_DATA) n = GMDEV_MAP_MAX_DATA;
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_OK, req.nonce, req.seq, (unsigned)full.size(), (unsigned)n);
+        GmDevMapSendAck(cn, ack, full.substr(off, n));
+        return;
+    }
+    if (req.op == GMDEV_MAP_OP_PING)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_OK, req.nonce, req.seq, 5, 5);
+        GmDevMapSendAck(cn, ack, "MAPOK");
+        return;
+    }
+    if (req.op != GMDEV_MAP_OP_ATTR && req.op != GMDEV_MAP_OP_TILE && req.op != GMDEV_MAP_OP_OBJ &&
+        req.op != GMDEV_MAP_OP_WARP && req.op != GMDEV_MAP_OP_REVERT)
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_UNSUPPORTED, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "unsupported op");
+        return;
+    }
+    std::string msg, args, detail;
+    bool ok = false;
+    if (req.op == GMDEV_MAP_OP_ATTR) ok = gmmap::ApplyAttr(payload, msg, args, detail);
+    else if (req.op == GMDEV_MAP_OP_TILE) ok = gmmap::ApplyTile(payload, msg, args, detail);
+    else if (req.op == GMDEV_MAP_OP_OBJ) ok = gmmap::ApplyObject(payload, msg, args, detail);
+    else if (req.op == GMDEV_MAP_OP_WARP) ok = gmmap::ApplyWarp(payload, msg, args, detail);
+    else ok = gmmap::ApplyRevert(payload, msg, args, detail);
+    const bool auditOk = AppendGmAudit(opName, charName, args.empty() ? "-" : args, ok, detail.empty() ? msg : detail);
+    if (ok && auditOk)
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_OK, req.nonce, req.seq, (unsigned)msg.size(), (unsigned)msg.size());
+    else if (ok && !auditOk)
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_AUDIT_FAILED, req.nonce, req.seq, 0, 0);
+    else
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_FAILED, req.nonce, req.seq, 0, 0);
+    if (!ok || !auditOk) msg = msg.empty() ? (auditOk ? "map edit failed" : "audit failed") : msg;
+    GmDevMapSendAck(cn, ack, msg);
+    MyLog(LOG_IMPORTANT, "GmDev: map op %s ok=%d audit=%d char=%s detail=%s", opName, ok ? 1 : 0, auditOk ? 1 : 0, charName.c_str(), detail.c_str());
+}
+
 // M1 legacy debug CMD gate.  Called for every packet that arrives through
 // HandleUserCommand() (real player connections only; server-to-server packets
 // call HandleCommand directly and are not affected).  Default: blocked.
@@ -1176,6 +1350,7 @@ void AdminControlStartFromIni()
     {
         CreateDirectoryA(g_gmAuditDir.c_str(), NULL);
         BuildGmAuditPath();
+        gmmap::LoadAtStartup(g_gmAuditDir);
         MyLog(LOG_IMPORTANT, "GmDev: GM namespace enabled (map=%s audit=%s legacyDebug=%d)", MapName, g_gmAuditPath.c_str(), g_gmAllowLegacyDebug ? 1 : 0);
     }
     else

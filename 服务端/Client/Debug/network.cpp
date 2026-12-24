@@ -45,6 +45,7 @@
 #include "SkillTool.h"
 #ifdef GM_DEV_BUILD
 #include "GmDevSelf.h"
+#include "GmDevMap.h"
 #endif
 #include "SealStone.h"
 #include "Music.h"
@@ -2598,6 +2599,11 @@ int HandleCommand( t_connection *c )
 		case CMD_GM_DEV_SELF_ACK:
 			{
 				GmDevSelfOnAck((const unsigned char*)packet.u.data, (int)packet.h.header.size);
+				break;
+			}
+		case CMD_GM_DEV_MAP_ACK:
+			{
+				GmDevMapOnAck((const unsigned char*)packet.u.data, (int)packet.h.header.size);
 				break;
 			}
 #endif

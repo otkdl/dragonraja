@@ -8,6 +8,7 @@
 #include "WeatherControl.h"
 #include "Map.h"
 #include "Path.h"
+#include "GmMapEditor.h"
 #include "OP_Magic.h"
 #include "SealStoneGameServer.h"
 #include "SealStone.h"
@@ -1325,6 +1326,13 @@ bool CanBattleArea( LPCHARLIST a, LPCHARLIST  d)
 	
 	if( d->IsCounselor() ) return false;
 	if( d->accessory[ WT_WEAPON] == 114 ) return false; // ?? ?? ???. 
+	// M4a: GM-painted no-attack zone (independent of the original attr_no_battle).
+	if (a->Race != GUARD &&
+	    (gmmap::IsNoAttack((int)a->MoveSx, (int)a->MoveSy) ||
+	     gmmap::IsNoAttack((int)d->MoveSx, (int)d->MoveSy)))
+	{
+		return false;
+	}
 	// 030106 kyo ????
 	if (a->Race != GUARD) 
 	{	//< CSD-030226 : ???? ???? ??

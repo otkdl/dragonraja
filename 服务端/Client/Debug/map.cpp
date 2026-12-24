@@ -178,8 +178,11 @@ char *GetMapNameByMapfile( char *map_file )
 }
 
 // 010724 KHS
+int g_MapBuildEpoch = 0;
+
 BOOL MapBuild( LPMAP lpMap, char *mapname )
 {	
+	g_MapBuildEpoch++;
 	lpMap->wScreenWidth = 20;
 	lpMap->wScreenHeight = 11;
 	char szFileName[ FILENAME_MAX];

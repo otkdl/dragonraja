@@ -2,6 +2,7 @@
 #include "GmDevVisual.h"
 #ifdef GM_DEV_BUILD
 #include "GmDevSelf.h"
+#include "GmDevMap.h"
 #include "GmDevPanel.h"
 #endif
 #include "CombatShotClient.h"
@@ -491,6 +492,7 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 
 #ifdef GM_DEV_BUILD
 	GmDevSelfTick();
+	GmDevMapTick();
 	GmDevPanelTick();
 #endif
 
@@ -698,6 +700,7 @@ JUMP_SKIP:
 	DrawParticleEffect();	// LTS DRAGON
 
 	MapBright();
+	GmDevMapRenderWorld();
 
 	ViewCheckRoutine( 180 );
 	
@@ -729,6 +732,7 @@ JUMP_SKIP:
 	_DisplayDebugCharInfo();
 
 #ifdef GM_DEV_BUILD
+	GmDevMapRenderHud();
 	GmDevPanelRender();
 #endif
 
@@ -869,6 +873,7 @@ BOOL GameTestProc( LPDIRECTDRAWINFO lpDirectDrawInfo )
 	
 //	MapCurtain();
 	MapBright();
+	GmDevMapRenderWorld();
 	
 	MenuDisplay();     //메뉴 구성요소의 충돌체크MenuChecking();     //메뉴 구성요소의 충돌체크MenuDisplay();      //메뉴의 활성여부를 판단해 출력하는 함수	
 	
@@ -926,6 +931,9 @@ static int	effect_Test=1;
 void KeyboardProc( void )
 {	
 	if( SysInfo.viewcharacterframe ) return;
+#ifdef GM_DEV_BUILD
+	if (GmDevMapActive()) return;
+#endif
 
 	if ( g_aCurrentKeys[ DIK_LEFT ] & 0x80 )
 	{

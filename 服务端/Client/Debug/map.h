@@ -142,6 +142,7 @@ typedef struct	tagEVENTLISTHEADER
 } EVENTLISTHEADER, *LPEVENTLISTHEADER;
 
 extern MAP					g_Map;
+extern int g_MapBuildEpoch;
 extern TILE					TileMap[ VILLAGE_SIZE ][ VILLAGE_SIZE ];
 //////////////// 0501 lkh Ãß°¡ //////////////////
 extern TILE					HouseTileMap[ VILLAGE_SIZE ][ VILLAGE_SIZE ];

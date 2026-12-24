@@ -22,6 +22,7 @@
 #include "HigherLayers\UserManager.h"
 #include "HigherLayers\SymbolItemMgr.h"//soto-030512
 #include "HigherLayers\EventTreasureBoxMgr.h"//soto-030711
+#include "HigherLayers\GmMapEditor.h"
 
 extern CSymbolItemMgr g_CSymbolMgr;//soto-030512
 extern void InitLimitedTimeAndAge(); // 030929 kyo
@@ -865,6 +866,7 @@ int main()
 	while ( g_pServerTable->IsServerRunning() )
 	{
 		AdminControlProcess();
+		gmmap::Tick();
 		// Use WaitForSingleObject with timeout to avoid blocking forever
 		DWORD waitResult = WaitForSingleObject(hIn, 100); // 100ms timeout
 		

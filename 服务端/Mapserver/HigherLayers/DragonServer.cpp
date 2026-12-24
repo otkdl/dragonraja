@@ -443,6 +443,8 @@ extern bool GmDevShouldBlockLegacyCmd(int type);
 // M2 GM self-operation channel (own game connection, token HMAC, audited).
 extern void GmDevSelfHandlePacket(int cn, const unsigned char* data, int size);
 extern void GmDevSelfResetSession(int cn);
+// M4a GM map editor channel (token HMAC, GM mode required, main-thread).
+extern void GmDevMapHandlePacket(int cn, const unsigned char* data, int size);
 // Agent-forwarded user traffic enters here; AI and map messages use HandleCommand.
 int HandleUserCommand(int cn, t_packet* packet)
 {
@@ -454,6 +456,11 @@ int HandleUserCommand(int cn, t_packet* packet)
     if (command == CMD_GM_DEV_SELF)
     {
         GmDevSelfHandlePacket(cn, (const unsigned char*)packet->u.data, (int)packet->h.header.size);
+        return 1;
+    }
+    if (command == CMD_GM_DEV_MAP)
+    {
+        GmDevMapHandlePacket(cn, (const unsigned char*)packet->u.data, (int)packet->h.header.size);
         return 1;
     }
     if (command == CMD_ALL_READY || command == CMD_USER_REMOVE || command == CMD_CHANGE_MAP_DETECTED)

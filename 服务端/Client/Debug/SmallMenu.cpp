@@ -1,4 +1,7 @@
 ﻿#include "stdafx.h"
+#ifdef GM_DEV_BUILD
+#include "GmDevMap.h"
+#endif
 #include "QuestTrace.h"
 #include "AutoPlay.h"
 #include <ddraw.h>
@@ -944,6 +947,11 @@ void kein_KeyProc()
 {
 	HWND temp = GetFocus();
 	if( temp != g_hwndMain ) return ;
+#ifdef GM_DEV_BUILD
+	// F10 is the equipment quick-switch hotkey.  While the M4a GM map editor
+	// is active it owns F10 and the other editor keys (WndProc also routes them).
+	if (GmDevMapActive()) return;
+#endif
 	
 	// ########################## 위험한 기능들... ################################
 #ifdef	_DEBUG
@@ -11713,4 +11721,3 @@ bool PutTestAnimation2(const int iGender, const int iClass, const DWORD dwBodyRG
 	}
 	return 1;
 }
-

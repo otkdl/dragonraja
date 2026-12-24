@@ -4,6 +4,7 @@
 
 #include "..\stdafx.h"
 #include "BattleManager.h"
+#include "GmMapEditor.h"
 #include "AutoPlayServer.h"
 #include "CombatShotServer.h"
 #include "../../Library/Shared/CombatShotProtocol.h"
@@ -1760,6 +1761,11 @@ bool CBattleManager::FilterStart(CHARLIST* pCaster)
 	const BYTE nMagic = pCaster->GetMagic();
 	if (IsValid(nMagic, pCaster) == false)                   return false;
 	if (nMagic == RELIEF_AUTHORITY && CheckEventWarDoing())  return false;
+	if (gmmap::IsNoMagic((int)pCaster->MoveSx, (int)pCaster->MoveSy))
+	{
+		pCaster->Message(MK_WARNING, 1, 4);
+		return false;
+	}
 	
 	const int nX = pCaster->MoveSx;
 	const int nY = pCaster->MoveSy;
@@ -1800,6 +1806,11 @@ bool CBattleManager::FilterStart(CHARLIST* pCaster)
 bool CBattleManager::FilterMagic(CHARLIST* pCaster, CHARLIST* pTarget, int nX, int nY)
 {	// 마법 사용이 가능한지 검사 
 	const BYTE nMagic = pCaster->GetMagic(); // 마법의 번호
+	if (gmmap::IsNoMagic((int)pCaster->MoveSx, (int)pCaster->MoveSy))
+	{
+		pCaster->Message(MK_WARNING, 1, 4);
+		return false;
+	}
 	if (!IsValid(nMagic, pCaster))    return false;
 	if (!IsAbility(nMagic, pCaster))  return false;
 	// NPC인 경우라면 이로운 마법을 사용한 경우 마법 적용 불가

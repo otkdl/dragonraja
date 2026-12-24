@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="docs/images/dragonraja-logo.png" width="420" alt="DragonRaja 龙族 logo"/>
 </p>
 
@@ -33,8 +33,22 @@
 - **稳定性**：IME 切换卡死、切窗返回冻结 / 无鼠标 / 白光标、GM ON 关窗写库、启动慢（2137ms vs 25984ms）。
 - 更多：[GM 工具与登录器](tools/gm-client/README.md) · [完整图文说明](docs/GM-圣诞增强版-功能图文说明.md) · [CHANGELOG](CHANGELOG.md)。
 
+### M4a · 游戏内地图编辑（F10，GM 开发客户端）
+
+在 GM 模式 ON 时按 `F10` 进入当前地图的 GM overlay 编辑（仅 `GM_DEV_BUILD` 客户端，需启用 `[GmDev]` 的 MapServer）。**改动只写服务端 overlay、undo 快照和审计，不修改原 `.map`/`.toi2` 与共享客户端资源；普通客户端看不到，需后续发布。**
+
+- **属性叠加/笔刷**：禁行、禁攻（GM 新增）、禁魔（GM 新增）、原禁战/有害魔法、决斗区 5 层斜线/网格叠加；`1–5` 选层、`[` `]` 调笔刷（1/3/5/7），左键拖涂、右键拖擦；只读角标显示 `inside / river / light / event / skill / magic / room`。
+- **地块 stamp**：`Tab` 切到地块，右键吸取当前图已有源格，左键拖动复制 `back/front/roof` 等可视字段；不改属性、不新增 `.sou2` 资源，不写 `.map`。
+- **视觉 MapObject**：仅 `objectoritem=0` 的视觉物件；左键选中、右键移动、`C` 复制、`Delete` 删除；只写 overlay `O` 行，不改 `.toi2`、服务端碰撞/门/箱，也不影响其他客户端。
+- **GM 传送点**：`N` 在光标新增 1×1 触发格、右键移动、`T` 切目标预设（MA-IN / RENES_C / BARANTAN）、`G` 设当前图/角色格、`Delete` 删除；踩入触发格后由 MapServer 主循环 `Tick → MapMove` 传送。跨图需目标 MapServer 已启动（隔离环境仅 SCHOLIUM2，跨图实测见后续 QA）。
+- **还原/持久化/门控**：`Z` 还原上一次、`Shift+Z` 恢复原始、`R` 重新同步；overlay 位于 `<资源根>\gm-map-overlay\<map>.gm-map.txt`，改动前快照 `<AuditDir>\gm-map-backups\<map>\undo-*.txt`，逐次写 `gm-server-audit-<map>.jsonl`；新通道 `CMD_GM_DEV_MAP=14995` / `14996`，复用 `gm-token.txt` 的 HMAC-SHA256，并要求会话 GM ON。
+- **服务端强制点**：禁攻在 `CanBattleArea`，禁魔在 `FilterStart`/`FilterMagic`（仅施法者当前格），禁行沿用 `attr_dont` 的客户端寻路 + 服务端 `FreeTile` 路径；`attr_no_battle`、`canmatch` 仅覆盖原 TILE 位（`canmatch` 未发现服务端新消费点）。
+- **边界**：F10 前需 GM ON；F10 装备热键已加 `SmallMenu` 守卫；F9/Esc 兼容；仅视觉物件，服务端门/箱等留待 M4a-2；未与 RajaGM / AppearanceTool / 离线地图编辑器整合；核心实机已验（F9 自动 GM ON / 光标跟手 / F10 属性·地块·传送点新增 / Z·Shift+Z / 审计）；MapObject、踩点触发、禁攻禁魔战斗拒绝、重进持久化待补测。
+- 更多：[M4a 游戏内地图编辑说明](docs/GM-M4a-游戏内地图编辑-说明.md) · [CHANGELOG](CHANGELOG.md)。
+
 **开发中 / 尚在验证（尚未计入已完成）**
 
+- **地图编辑（M4a）后续**：F10 游戏内地图编辑的 5 层属性叠加/笔刷、地块 stamp、视觉 MapObject、GM 传送点、`Z`/`Shift+Z`、overlay/备份/审计已实现，已实机验证核心路径（F9+GM ON、F10 属性/地块/传送点新增、Z/Shift+Z、光标）；**剩余**：MapObject 与踩点传送、禁攻/禁魔战斗拒绝的实机验证；重进/重启持久化实机；普通客户端 `map`/`object` 发布、M4a-2 服务端门/箱物件、跨图传送实测、与 RajaGM / AppearanceTool / 离线地图编辑器整合。
 - **1920×1080 实机适配与 GM 面板全屏实机**：16:9 逻辑画布（1280×720）、HUD/弹窗/商店/大地图/队伍背包/快捷栏锚定、F11 无边框 720p 拉伸与鼠标映射已完成；实机仅验 1280×720，1920×1080 未单独验收。
 - **GM_DEV observer 的自绘外观**：普通 Release observer 目前只显示原生 Santa / `[龙族官方]`（无 `[GM]`）；GM_DEV observer 尚未单独跑。
 - **战斗动作其余方向 / 技能枚举**：真实 `THROW18` 已覆盖 down / leftdown / left / rightup / right；`3 leftup / 4 up / 7 rightdown` 及其他 `ATTACK_*` / `MAGIC_*` 共用相位逻辑，未逐项实机；当前真实攻击为投掷类武器（`THROW=18`），其他武器类型未逐一验证。
@@ -43,10 +57,10 @@
 
 **其他工具 / 编辑器现状**
 
-- **GM 客户端已实现**：登录器（隔离启动、token、`gm-dev.txt`、AdminControl 端口发现、服务检查、日志、`-Fullscreen/-NoGmMode/-GmModeDefault/-DryRun`）；F9 面板：GM ON/OFF、可见性、外观显示、Who/Where；顶栏 GM：连接与状态、通道自检、审计/客户端目录、启动器日志、关于。**未迁移 / 占位**：还原全部预览（M2）、移动速度（M2.4）；旧调试工具（强制移动/下线/幽灵/复活/公告/角色信息/战术/技能经验/生成物品/地图属性/SKB）、刷怪（M2）、NPC（M3）、地图属性/MapObject/传送点（M4a）、角色/物品（M5）、公告（M6）。
+- **GM 客户端已实现**：登录器（隔离启动、token、`gm-dev.txt`、AdminControl 端口发现、服务检查、日志、`-Fullscreen/-NoGmMode/-GmModeDefault/-DryRun`）；F9 面板：GM ON/OFF、可见性、外观显示、Who/Where；顶栏 GM：连接与状态、通道自检、审计/客户端目录、启动器日志、关于。**未迁移 / 占位**：还原全部预览（M2）、移动速度（M2.4）；旧调试工具（强制移动/下线/幽灵/复活/公告/角色信息/战术/技能经验/生成物品/旧地图属性/SKB）、刷怪（M2）、NPC（M3）、角色/物品（M5）、公告（M6）；地图属性/MapObject/传送点已由 M4a F10 游戏内地图编辑提供（见上，顶栏菜单仍未接入）。
 - **RajaGM 管理台**（本地独立工具，v0.3.0）：概览、账号管理、角色管理（lev/exp/money）、背包与装备、邮件、公告/踢人、7 项地图倍率 × 98 图、连接设置；仅本机测试服，未入库。
 - **AppearanceTool**：独立 .NET 7 外观/资源工具；P0/P1 A 档 + B0 完成（外观映射工作副本、`.csp`↔PNG、`.spr` 帧替换、回滚/审计）；真实客户端/MySQL 发布未授权，C 档动画时间轴未做。
-- **地图编辑器**：外部 SDL2 + ImGui 旧工程 `DragonRajaMapEditor`（`.map`/`.toi2` 打开/保存、`.bak`、物件拖拽、撤销/重做），**仅有源码、未编译、未接入 gm-client**；M4a 游戏内地图编辑未实现，M4b（完整地形/贴图/高度/碰撞）未评估完成。
+- **地图编辑器**：外部 SDL2 + ImGui 旧工程 `DragonRajaMapEditor`（`.map`/`.toi2` 打开/保存、`.bak`、物件拖拽、撤销/重做），**仅有源码、未编译、未接入 gm-client**。M4a 游戏内地图编辑已实现（F10；overlay + undo 备份 + 审计，仅 GM 开发客户端、不改原 `.map`/`.toi2`）；**剩余**：普通客户端 `map`/`object` 发布、M4a-2 服务端门/箱物件、跨图实测、与 RajaGM / AppearanceTool / 旧编辑器整合。M4b（完整地形/贴图/高度/碰撞）未评估完成。详见 [M4a 说明](docs/GM-M4a-游戏内地图编辑-说明.md)。
 
 ## 配套客户端下载
 

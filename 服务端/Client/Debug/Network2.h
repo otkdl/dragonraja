@@ -610,6 +610,9 @@ const int MAX_TEAM  = ATI_MAX_TEAM;
 // M2 GM self-operation channel (GM_DEV_BUILD token HMAC on own game connection)
 #define CMD_GM_DEV_SELF					14997
 #define CMD_GM_DEV_SELF_ACK				14998
+// M4a GM map editor channel (GM_DEV_BUILD; token HMAC, variable payload)
+#define CMD_GM_DEV_MAP					14995
+#define CMD_GM_DEV_MAP_ACK				14996
 
 #define CMD_TEST							14999		// 테스트용 패킷
 
