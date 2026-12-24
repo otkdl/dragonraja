@@ -4,6 +4,14 @@
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
 
+## 相关项目：WeaveForge3D · 3D 资产生产工作台
+
+![WeaveForge3D · 3D 资产生产工作台](docs/images/weaveforge3d-banner.png)
+
+把参考图变成可审核、可返修、可导出的 3D 资产。
+
+`capture v0.1.0` · `stage Internal Beta` · `interface Web` · `repo access Private`
+
 ## 游戏截图
 
 ![龙族 GM 圣诞增强版效果图](docs/images/gm-hero.png)
@@ -32,14 +40,6 @@
 - **战斗动作其余方向 / 技能枚举**：真实 `THROW18` 已覆盖 down / leftdown / left / rightup / right；`3 leftup / 4 up / 7 rightdown` 及其他 `ATTACK_*` / `MAGIC_*` 共用相位逻辑，未逐项实机；当前真实攻击为投掷类武器（`THROW=18`），其他武器类型未逐一验证。
 - **中文输入法候选窗 / 真实断线**：IME 中↔英 / Shift / 登录键盘已验；中文候选窗、真实断线未单独测。
 - **切窗返回长时 / 世界内闭环**：3s / 30s、≥10 次快速激活与 trace（upload/flip 0 fail）通过；世界内、2min 长循环 QA 自动化未闭合（非产品失败，回程被其他窗口抢前台）。
-
-## 相关项目：WeaveForge3D · 3D 资产生产工作台
-
-![WeaveForge3D · 3D 资产生产工作台](docs/images/weaveforge3d-banner.png)
-
-把参考图变成可审核、可返修、可导出的 3D 资产。
-
-`capture v0.1.0` · `stage Internal Beta` · `interface Web` · `repo access Private`
 
 ## 配套客户端下载
 
