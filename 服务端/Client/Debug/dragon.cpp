@@ -27,6 +27,9 @@
 #include "Tool.h"
 #include "GmDevMenu.h"
 #ifdef GM_DEV_BUILD
+#include "GmDevPanel.h"
+#endif
+#ifdef GM_DEV_BUILD
 extern bool GmDevFocusLoginEditOnMainFocus();
 extern void GmDevRestoreGameFocus();
 extern void GmDevOnFocusRestoreTimer();
@@ -1154,6 +1157,15 @@ void MouseProcess( UINT message, WPARAM wParam, LPARAM lParam)
 {	
 	int x, y;
 
+#ifdef GM_DEV_BUILD
+	{
+		int pmx = (int)LOWORD(lParam);
+		int pmy = (int)HIWORD(lParam);
+		MapClientToLogic(&pmx, &pmy);
+		if (GmDevPanelMouse(message, pmx, pmy)) return;
+	}
+#endif
+
 	switch( message )										
 	{														
 	case WM_LBUTTONUP     :	g_nLButtonState = STATE_BUTTON_RELEASED; LButtonDownIng= 0;	tool_MyHouseLBU( wParam, lParam ); ReleaseCapture();				break;
@@ -1419,6 +1431,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				WideDisplay_ToggleFullscreen( hWnd );
 				return 0;
 			}
+#ifdef GM_DEV_BUILD
+			if (GmDevPanelOnKeyDown(wParam, lParam)) return 0;
+#endif
 			DoSomeThingWithKey( wParam, lParam );		// tool.cpp
 			CheckCharacterFrameOrder( wParam, lParam );	// tool.cpp
 			

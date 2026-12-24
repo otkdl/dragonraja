@@ -1,0 +1,139 @@
+﻿launcher> [07:29:19] ---- GM client launcher ----
+launcher> [07:29:19] 可执行文件: dragonraja-gm.exe [GM 开发构建]
+launcher> [07:29:19] SHA256: C9F39E06EEEC49670109A6227E5466D8EEEC1FC0C573FA44D2D5F37375D1BC72
+launcher> [07:29:19] dragon.ini: 仅 127.0.0.1（agent_port=7100, proxy_port=3000）
+launcher> [07:29:19] gm-token.txt: 复用现有本机令牌
+launcher> [07:29:19] AdminControl: 127.0.0.1 可达 4 个地图管理口: k_sung2:15010, ma_in:15000, scholium:15300, scholium2:15830
+launcher> [07:29:19] gm-dev.txt: 已更新（enable_menu=1, gamemakemode=0, admin_ports=4）
+launcher> [07:29:19] 跳过本机服务端口检查（-NoServerCheck）
+launcher> [07:29:20] 已启动 PID=71440 参数=-w
+launcher exit=0 ms=2115
+pid=71440 exe=D:\DragonRajaGM\gm-client\dragonraja-gm.exe sha256=C9F39E06EEEC49670109A6227E5466D8EEEC1FC0C573FA44D2D5F37375D1BC72
+window title='DragonRaja Online' class=DRAGONRAJA_CLASS rect=156,156,1452,935 client=1280x720 GETMENU=99747291
+---- MENU DUMP ----
+TOP[0] GM
+    [0] ENABLED  连接与状态...
+    [1] ENABLED  GM 通道自检...
+    [2] GRAYED  (separator)
+    [3] GRAYED  还原全部预览（M2 起）
+    [4] GRAYED  (separator)
+    [5] GRAYED  本图/全服公告...（M6）
+    [6] GRAYED  (separator)
+    [7] ENABLED  打开审计目录...
+    [8] ENABLED  打开 GM 客户端目录...
+    [9] ENABLED  查看启动器日志...
+    [10] GRAYED  (separator)
+    [11] ENABLED  关于 GM 客户端...
+TOP[1] 刷怪
+    [0] GRAYED  刷怪面板...（M2）
+    [1] GRAYED  删除刚刚生成的怪物（M2）
+    [2] GRAYED  还原刷怪预览（M2）
+TOP[2] NPC
+    [0] GRAYED  NPC 列表 / 属性编辑...（M3）
+    [1] GRAYED  移动到坐标...（M3）
+    [2] GRAYED  还原 NPC 修改（M3）
+TOP[3] 地图
+    [0] GRAYED  地图属性（Map Attr）...（M4a）
+    [1] GRAYED  地图物件（MapObject）...（M4a）
+    [2] GRAYED  传送点 / 出入口...（M4a）
+    [3] GRAYED  还原地图修改（M4a）
+TOP[4] 角色/物品
+    [0] GRAYED  角色 / 物品面板...（M5）
+    [1] GRAYED  还原角色临时修改（M5）
+TOP[5] 调试
+    [0] ENABLED  GM 通道自检（只读）
+    [1] ENABLED  查看启动器日志...
+    [2] GRAYED  (separator)
+    [3] ENABLED  旧版调试工具（未迁移，禁用）
+        [0] GRAYED  强制移动
+        [1] GRAYED  强制下线
+        [2] GRAYED  幽灵
+        [3] GRAYED  复活
+        [4] GRAYED  本图公告
+        [5] GRAYED  全服公告
+        [6] GRAYED  角色基础信息
+        [7] GRAYED  战术数据
+        [8] GRAYED  技能经验
+        [9] GRAYED  生成物品
+        [10] GRAYED  地图属性
+        [11] GRAYED  .SKB 工具
+    [4] GRAYED  (separator)
+    [5] GRAYED  开发数据模式（gamemakemode）
+---- END MENU ----
+login wait ms=57 corner=24,32,41 centerSum=454
+login_page_ready=True ms=64
+GM menu rect ok=True rect=108,131,143,150
+STATUS_DIALOG[login] title='GM 客户端状态' chars=539
+---- status dialog login ----
+  | 确定
+  | GM 客户端状态
+  | --------------------------------
+  | 构建：GM_DEV_BUILD（M1 壳）
+  | 配置：gm-dev.txt 已加载（enable_menu=1, gm_enabled=1, gamemakemode=0）
+  | 令牌：gm-token.txt 有效（已隐藏，不显示内容）
+  | operator：local-gm    admin_host：127.0.0.1
+  | 当前角色：未登录
+  | 当前地图：-
+  | 当前地图管理口：未在 gm_admin_map_ports 中匹配
+  | 预览：0 项（M1 无预览能力；“还原全部预览”禁用）
+  | GM 管理口（127.0.0.1）：
+  |   [ERR unknown command] 15010
+  |   [ERR unknown command] 15000
+  |   [ERR unknown command] 15300
+  |   [ERR unknown command] 15830
+  | --------------------------------
+  | 审计目录：D:\DragonRajaGM\audit
+  | 提示：M1 仅只读自检；所有 GM 请求均由服务端审计（每图 JSONL）。
+---- end status ----
+clicked login Enter
+char-select wait ms=1192 diff=0
+char-select wait ms=2475 diff=0
+char-select wait ms=4430 diff=0
+char-select wait ms=6632 diff=0
+char-select wait ms=8530 diff=0
+char-select wait ms=10033 diff=0
+char-select wait ms=12779 diff=0
+char-select wait ms=14067 diff=0
+char-select wait ms=16241 diff=0
+char-select wait ms=18364 diff=0
+char-select wait ms=20295 diff=0
+char-select wait ms=22413 diff=0
+char-select wait ms=24512 diff=0
+char-select wait ms=26436 diff=0
+char-select wait ms=28369 diff=152043
+character-select visible
+clicked character confirm
+city-select wait ms=315 diff=14842
+city-select visible
+clicked recent-offline wall=07:30:33.169
+world wait ms=194 green=90,455.5,488.0 diff=2159
+WORLD_VISIBLE=True t_ms=238 green=90,455.5,488.0
+STATUS_DIALOG[world] title='GM 客户端状态' chars=527
+---- status dialog world ----
+  | 确定
+  | GM 客户端状态
+  | --------------------------------
+  | 构建：GM_DEV_BUILD（M1 壳）
+  | 配置：gm-dev.txt 已加载（enable_menu=1, gm_enabled=1, gamemakemode=0）
+  | 令牌：gm-token.txt 有效（已隐藏，不显示内容）
+  | operator：local-gm    admin_host：127.0.0.1
+  | 当前角色：Rei
+  | 当前地图：SCHOLIUM2
+  | 当前地图管理口：15830
+  | 预览：0 项（M1 无预览能力；“还原全部预览”禁用）
+  | GM 管理口（127.0.0.1）：
+  |   [ERR unknown command] 15010
+  |   [ERR unknown command] 15000
+  |   [ERR unknown command] 15300
+  |   [ERR unknown command] 15830
+  | --------------------------------
+  | 审计目录：D:\DragonRajaGM\audit
+  | 提示：M1 仅只读自检；所有 GM 请求均由服务端审计（每图 JSONL）。
+---- end status ----
+WARN: status dialog still open after OK click
+move try=1 greenB=89,586.7,493.0 greenA=89,586.7,493.0 diff=108 centroidMove=0.0
+move try=2 greenB=89,586.7,493.0 greenA=90,560.5,423.0 diff=50491 centroidMove=74.7
+WORLD_MOVABLE=True t_ms=9365
+in_world responding=True
+CloseMainWindow=True
+process_still_running=False

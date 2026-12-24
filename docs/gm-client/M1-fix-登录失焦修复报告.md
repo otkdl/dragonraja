@@ -110,7 +110,7 @@ SWD_LOGON_Clicked idlen=6 pwlen=11 active=1 focus=00370202                (字�
   - 点击账号：`Mouse msg=513 x=650 y=390` / `514`；点击密码：`SetWndFocus idx=4 hwnd=00360A9C ... now=00360A9C`（HWND_2），后续 `StartMenuProc enter ... focus=00360A9C loginActive=1 id_password=0`；
   - 点击进入：`Mouse msg=513 x=640 y=473` → **`SWD_LOGON_Clicked idlen=8 pwlen=11 active=1 focus=00360A9C fgIsMain=1`**；`StartMenuProc RENDER active=1` 正常。
   → 焦点/点击/登录提交链路已打通。
-- 该次账号字段变成 `33`（密码 11 正确）是**诊断脚本的剪贴板问题**：本机 `Set-Clipboard 'test01'; Get-Clipboard` 实测读到旧值 `Dragon@2026`（剪贴板被其他程序占用/未生效）；不是客户端问题，诊断日志只记长度。QA 脚本用 04 非空校验可避免。
+- 该次账号字段变成 `33`（密码 11 正确）是**诊断脚本的剪贴板问题**：本机 `Set-Clipboard` 后 `Get-Clipboard` 实测偶发读到旧值（剪贴板被其他程序占用/未生效）；不是客户端问题，诊断日志只记长度。QA 脚本用 04 非空校验可避免。
 - QA 还反馈：**正常客户端 B3F 第三候选直接登录也偶发 04 为空**（`b3f-run4`），非 robust Focus 的自动化自身会失焦。因此复验必须：robust foreground attach + **04 非空校验/重试**，不能只凭一次点击或 diff。
 
 ### 7.3 fix2 改动（在 1f0d568 之上；仍仅 GM_DEV_BUILD）
@@ -135,7 +135,7 @@ SWD_LOGON_Clicked idlen=6 pwlen=11 active=1 focus=00370202                (字�
 ## 8. M1-fix3：ea25748 直接登录回归（无门控 WM_SETFOCUS 抢焦点）修复
 
 ### 8.1 QA 对 ea25748 的回归
-- QA 用 **robust Focus + 剪贴板校验** 跑 R1（直接登录，无菜单/状态框）：04 字段确实已填 `test01` + 11 星（字段区域 diff=571px），但点击“进入”、再点、点密码框+Enter 均不提交；char-select 45s+ `diff=275` 一直登录页；manual 重试亦无效，进程 alive/foreground=游戏。
+- QA 用 **robust Focus + 剪贴板校验** 跑 R1（直接登录，无菜单/状态框）：04 字段确实已填（账号 + 11 星，字段区域 diff=571px），但点击“进入”、再点、点密码框+Enter 均不提交；char-select 45s+ `diff=275` 一直登录页；manual 重试亦无效，进程 alive/foreground=游戏。
 - 对比：`1f0d568` 直接登录用官方/robust Focus 是通过的。→ **fix2 新加的无门控 `WM_SETFOCUS`/`WA_ACTIVE` 重定向在正常登录时也会抢回隐藏 EDIT 焦点，导致“进入”按钮不触发 / 登录不提交**。（`GmDevFocusLoginEditOnMainFocus` 任何主窗 WM_SETFOCUS 都 SetWndFocus 到 HWND_1/2 并 `return 0`，包括点击进入时；直接登录没有对话框/timer，所以只能是这个无条件重定向。）
 - 证据：`evidence/m1-fix/qa-fix2-r1-direct-regression.log`（04 截图含测试账号，不随库保存）。
 
@@ -153,3 +153,8 @@ SWD_LOGON_Clicked idlen=6 pwlen=11 active=1 focus=00370202                (字�
 ### 8.4 待 QA 复验（从干净副本，robust Focus + 剪贴板/04 非空校验）
 - 三轮：R1 直接登录（应恢复 1f0d568 的通过行为）；R2 先菜单+状态真实点确定；R3 仅状态真实点确定。
 - 预期：直接登录不再被抢焦点；对话框后 1.4s 窗口内恢复 EDIT 焦点，之后点击“进入”正常触发 `SWD_LOGON_Clicked`。若 R2/R3 有异常，请记录 04 时 `GetGUIThreadInfo focus`、foreground、以及是否在 1.4s 窗口内点击“进入”。
+
+### 7.5 M1 R2 补验记录（2026-12-24，三轮齐全）
+- 用 QA `verify-gm-client-m1-robust.ps1` 对 **M1-fix3 `C9F39E06`** 完整实跑“开菜单→点外面关→状态框真实点确定→登录”：`GM menu rect ok`；状态框 chars=539、无 WARN；`char-select` 约 28.3s diff=152043 → city-select → recent-offline → `WORLD_VISIBLE=True` → 世界状态框（Rei/SCHOLIUM2/15830）→ 移动 centroidMove=74.7 → 关闭 exit0。
+- 证据：`evidence/m1-fix/qa-fix3-r2-manual-robust-pass-result.txt`、`qa-fix3-r2-manual-robust-pass-world.png`（原 `D:\DragonRajaBuild\client-gm-x86\evidence\m1-fix-r2-ours\`）。
+- 至此 M1-fix3 R1 直接登录、R2 菜单+状态、R3 仅状态三轮通过；QA task-29 已 complete。后续合并 main（B3F 红剑）后用户稳定版为 `7C0EA0B3…`（见 M2.1 报告）。

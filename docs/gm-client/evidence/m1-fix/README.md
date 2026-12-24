@@ -24,7 +24,7 @@
 | `qa-fix1-r2-menu-status-fail.log` / `qa-fix1-r2-04-empty.png` | QA 对 1f0d568 的 R2（菜单+状态，真实点确定）：04 仍空、char-select 超时 |
 | `qa-fix1-r3-status-fail.log` / `qa-fix1-r3-04-empty.png` | QA 对 1f0d568 的 R3（仅状态框，真实点确定）：04 仍空；现场 focus=主窗 |
 | `diag8-fix2-focus-clicks.log` | fix2 诊断构建（临时 GmDiag，未入库）：显示无门控 WM_SETFOCUS 重定向 + timer 后 focus 保持 HWND_1/HWND_2，鼠标点击到位，`SWD_LOGON_Clicked idlen=8 pwlen=11`（账号因本机 Set-Clipboard 偶发失效变成 33；非客户端问题） |
-| `diag8-fix2-04-crop-2x.png` | 上述诊断 04 裁剪：账号字段 `33`（剪贴板旧值），非 test01；密码不显示；说明是测试脚本剪贴板问题 |
+| `diag8-fix2-04-crop-2x.png` | 上述诊断 04 裁剪：账号字段 `33`（剪贴板旧值），不是期望账号；密码不显示；说明是测试脚本剪贴板问题 |
 | `build-info-gm-m1fix2.json` | fix2 GM exe 构建信息（`B29DFF40…`，4,396,032 B） |
 
 ## M1-fix3 证据
@@ -32,3 +32,6 @@
 |---|---|
 | `qa-fix2-r1-direct-regression.log` | QA 对 ea25748 的 R1 直接登录回归日志：字段已填但点“进入”/manual 均不提交，char-select 停在登录页；指向无门控 WM_SETFOCUS 重定向 |
 | `build-info-gm-m1fix3.json` | fix3 GM exe 构建信息（`C9F39E06…`，4,396,544 B） |
+
+## M1 R2 补验（2026-12-24，已通过）
+- `qa-fix3-r2-manual-robust-pass-result.txt` / `qa-fix3-r2-manual-robust-pass-world.png`：M1-fix3 C9F39E06 用 QA robust 脚本“开菜单→点外面关→状态框真实点确定→登录→选角→选城→world→世界状态框→移动→关闭 exit0”；至此 R1/R2/R3 三轮齐全，task-29 complete。

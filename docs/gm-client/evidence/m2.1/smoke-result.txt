@@ -1,0 +1,95 @@
+﻿gm-dev: gm_mode_default=1
+launcher> [08:02:16] ---- GM client launcher ----
+launcher> [08:02:16] 可执行文件: dragonraja-gm.exe [GM 开发构建]
+launcher> [08:02:16] SHA256: F401D31C037A3AE6F45D75CA6B5595343DE2198DA6491BBD25B9B5AF65E85C28
+launcher> [08:02:16] dragon.ini: 仅 127.0.0.1（agent_port=7100, proxy_port=3000）
+launcher> [08:02:16] gm-token.txt: 复用现有本机令牌
+launcher> [08:02:17] AdminControl: 127.0.0.1 可达 4 个地图管理口: k_sung2:15010, ma_in:15000, scholium:15300, scholium2:15830
+launcher> [08:02:17] gm-dev.txt: 已更新（enable_menu=1, gamemakemode=0, gm_mode_default=1, admin_ports=4）
+launcher> [08:02:17] 跳过本机服务端口检查（-NoServerCheck）
+launcher> [08:02:19] 已启动 PID=20240 参数=-w
+launcher exit=0 ms=4084
+pid=20240 hwnd=528238 exe_sha=F401D31C037A3AE6F45D75CA6B5595343DE2198DA6491BBD25B9B5AF65E85C28
+initial focus: fgIsGame=True active=0() focus=0() enabled=True
+login_ready=True ms=77 fgIsGame=True active=0() focus=0() enabled=True
+after fill: fgIsGame=True active=0() focus=0() enabled=True
+clicked login Enter 08:02:59.041
+login wait ms=616 diff=530
+login wait ms=3090 diff=8077
+login_change=True ms=3158
+after login screen green=0,0,0
+clicked character confirm
+clicked recent-offline
+WORLD_VISIBLE=True t_ms=50563 green=90,688.5,327.0
+---- MENU M2.1 ----
+TOPCOUNT=1
+TOP[0] GM
+  [0] GM 面板（F9） · GM 模式：未确认
+  [1] GM 状态：未自检 | 地图：SCHOLIUM2 | 预览：0（点击查看）
+  [2] GM 通道自检（只读）...
+  [3] 
+  [4] 还原全部预览（M2 起）
+  [5] 
+  [6] 打开审计目录...
+  [7] 打开 GM 客户端目录...
+  [8] 查看启动器日志...
+  [9] 
+  [10] 关于 GM 客户端...
+---- END MENU ----
+---- wide_trace GM ----
+32394848 GM_SELF enter world hero=Rei default_on=1 can_send=1
+32394848 GM_SELF send op=1 arg=1 nonce=1584977757 ts=1798070599
+32399912 GM_SELF timeout op=1 nonce=1584977757
+32410256 GM_PANEL toggle visible=1 at=380,136
+32411101 GM_PANEL mouse down hit=4 at=558,274
+32411177 GM_SELF send op=1 arg=2 nonce=150006396 ts=1798070616
+32411177 GM_PANEL mode click request_on=1 sent=1
+32416213 GM_SELF timeout op=1 nonce=150006396
+32426279 GM_PANEL mouse down hit=5 at=447,495
+32426416 GM_SELF send op=3 arg=3 nonce=1533786702 ts=1798070631
+32426416 GM_PANEL refresh click sent=1
+32427896 GM_PANEL mouse down hit=3 at=887,154
+32428019 GM_PANEL hide by button
+32431451 GM_SELF timeout op=3 nonce=1533786702
+---- end trace ----
+after F9: panelShot=True fgIsGame=True active=0() focus=0() enabled=True
+---- wide_trace GM final ----
+32394848 GM_SELF enter world hero=Rei default_on=1 can_send=1
+32394848 GM_SELF send op=1 arg=1 nonce=1584977757 ts=1798070599
+32399912 GM_SELF timeout op=1 nonce=1584977757
+32410256 GM_PANEL toggle visible=1 at=380,136
+32411101 GM_PANEL mouse down hit=4 at=558,274
+32411177 GM_SELF send op=1 arg=2 nonce=150006396 ts=1798070616
+32411177 GM_PANEL mode click request_on=1 sent=1
+32416213 GM_SELF timeout op=1 nonce=150006396
+32426279 GM_PANEL mouse down hit=5 at=447,495
+32426416 GM_SELF send op=3 arg=3 nonce=1533786702 ts=1798070631
+32426416 GM_PANEL refresh click sent=1
+32427896 GM_PANEL mouse down hit=3 at=887,154
+32428019 GM_PANEL hide by button
+32431451 GM_SELF timeout op=3 nonce=1533786702
+32438527 GM_PANEL keydown vk=120 repeat=0 chat=0 hero=1 visible=0
+32438527 GM_PANEL toggle visible=1 at=380,136
+32439016 GM_PANEL mouse down hit=4 at=640,255
+32439140 GM_SELF send op=1 arg=2 nonce=3658136288 ts=1798070644
+32439140 GM_PANEL mode click request_on=1 sent=1
+32444210 GM_SELF timeout op=1 nonce=3658136288
+32446033 GM_PANEL mouse down hit=5 at=464,496
+32446158 GM_SELF send op=3 arg=3 nonce=2081272631 ts=1798070651
+32446158 GM_PANEL refresh click sent=1
+32447022 GM_PANEL mouse down hit=2 at=480,146
+32447481 GM_PANEL drag end at=440,186
+32448252 GM_PANEL mouse down hit=6 at=876,546
+32448314 GM_PANEL hide by button
+32449034 GM_PANEL keydown vk=120 repeat=0 chat=0 hero=1 visible=0
+32449034 GM_PANEL toggle visible=1 at=440,186
+32449734 GM_PANEL mouse down hit=3 at=938,201
+32449795 GM_PANEL hide by button
+32450447 GM_PANEL keydown vk=120 repeat=0 chat=0 hero=1 visible=0
+32450447 GM_PANEL toggle visible=1 at=440,186
+32450958 GM_PANEL keydown vk=27 repeat=0 chat=0 hero=1 visible=1
+32450958 GM_PANEL hide by ESC
+32451220 GM_SELF timeout op=3 nonce=2081272631
+---- end final ----
+final state: fgIsGame=True active=0() focus=0() enabled=True worldStillGreen=90,656.5,263.0
+close_sent; process_still_running=False

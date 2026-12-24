@@ -624,6 +624,10 @@ extern int WaitMoveMap ;
 #define CMD_GET_TREASURE_MAP_DETAIL				10622
 #define CMD_GET_TREASURE_MAP_DETAIL_DB			10623
 
+// M2 GM self-operation channel (GM_DEV_BUILD token HMAC on own game connection)
+#define CMD_GM_DEV_SELF					14997
+#define CMD_GM_DEV_SELF_ACK				14998
+
 #define CMD_TEST							14999	// 테스트에 사용
 // 040105 YGI 보물
 struct k_get_treasure_map_detail_to_map

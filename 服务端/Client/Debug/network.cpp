@@ -43,6 +43,9 @@
 #include "NPC_Pattern.h"
 #include "mousecursor.h"
 #include "SkillTool.h"
+#ifdef GM_DEV_BUILD
+#include "GmDevSelf.h"
+#endif
 #include "SealStone.h"
 #include "Music.h"
 #include "CReadArgument.h"
@@ -2591,6 +2594,13 @@ int HandleCommand( t_connection *c )
 				Release(c);
 				break;
 			}
+#ifdef GM_DEV_BUILD
+		case CMD_GM_DEV_SELF_ACK:
+			{
+				GmDevSelfOnAck((const unsigned char*)packet.u.data, (int)packet.h.header.size);
+				break;
+			}
+#endif
 		case CMD_PING:
 			{	//<< 031120 kyo
 				//g_ping_delay = (global_time - g_ping_time)/2;

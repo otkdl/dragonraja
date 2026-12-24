@@ -102,7 +102,7 @@ void SplitCsv(const std::string &value, std::vector<std::string> &out)
 GmDevConfig::GmDevConfig()
     : loaded(false), configVersion(0), enableMenu(false), notdead(false),
       gamemakemode(false), viewcharacterframe(false), gmEnabled(false),
-      hasToken(false), adminHostValid(true), operatorName("local-gm"),
+      gmModeDefault(true), hasToken(false), adminHostValid(true), operatorName("local-gm"),
       adminHost("127.0.0.1"), auditDir("D:\\DragonRajaGM\\audit")
 {
 }
@@ -187,6 +187,7 @@ void GmDevLoadConfig()
         else if (key == "gamemakemode") g_gmConfig.gamemakemode = (atoi(val.c_str()) != 0);
         else if (key == "viewcharacterframe") g_gmConfig.viewcharacterframe = (atoi(val.c_str()) != 0);
         else if (key == "gm_enabled") g_gmConfig.gmEnabled = (atoi(val.c_str()) != 0);
+        else if (key == "gm_mode_default") g_gmConfig.gmModeDefault = (atoi(val.c_str()) != 0);
         else if (key == "gm_operator") operatorRaw = val;
         else if (key == "gm_admin_host") adminHostRaw = val;
         else if (key == "gm_admin_ports") portsRaw = val;

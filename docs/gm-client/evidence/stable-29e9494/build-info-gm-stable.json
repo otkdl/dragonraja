@@ -1,0 +1,31 @@
+﻿{
+    "builtAtUtc":  "2026-12-23T23:53:56Z",
+    "mode":  "gm",
+    "devMode":  true,
+    "defines":  [
+                    "/DWIN32",
+                    "/DNDEBUG",
+                    "/D_WINDOWS",
+                    "/D_MBCS",
+                    "/D_CRT_SECURE_NO_WARNINGS",
+                    "/DGM_DEV_BUILD"
+                ],
+    "resources":  true,
+    "rcExit":  0,
+    "clientDir":  "D:\\Dragonraja-worktrees\\gm-dev-stable-29e9494\\服务端\\Client\\Debug",
+    "sourceSnapshot":  "D:\\DragonRajaBuild\\client-gm-stable-29e9494\\source\\Client\\Debug",
+    "repoRoot":  "D:\\Dragonraja-worktrees\\gm-dev-stable-29e9494",
+    "gitHead":  "29e94944816fd8cca404dbc94b6c71f95c7f997c",
+    "gitDirty":  false,
+    "gitStatus":  [
+
+                  ],
+    "outRoot":  "D:\\DragonRajaBuild\\client-gm-stable-29e9494",
+    "exe":  "D:\\DragonRajaBuild\\client-gm-stable-29e9494\\out\\dragonraja-gm.exe",
+    "outputName":  "dragonraja-gm.exe",
+    "bytes":  4401664,
+    "sha256":  "7C0EA0B310AC123948E577CCD18D16269FDA4BE40167038D537BC2E5BC406374",
+    "toolchain":  "D:\\BuildTools\\msvc-x86\\VC\\Tools\\MSVC\\14.44.35207",
+    "jobs":  8,
+    "elapsedSeconds":  12.6
+}

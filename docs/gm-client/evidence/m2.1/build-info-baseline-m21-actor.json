@@ -1,0 +1,30 @@
+﻿{
+    "builtAtUtc":  "2026-12-24T00:44:17Z",
+    "mode":  "baseline",
+    "devMode":  false,
+    "defines":  [
+                    "/DWIN32",
+                    "/DNDEBUG",
+                    "/D_WINDOWS",
+                    "/D_MBCS",
+                    "/D_CRT_SECURE_NO_WARNINGS"
+                ],
+    "resources":  true,
+    "rcExit":  0,
+    "clientDir":  "D:\\Dragonraja-worktrees\\gm-dev-client\\服务端\\Client\\Debug",
+    "sourceSnapshot":  "D:\\DragonRajaBuild\\client-gm-x86\\source\\Client\\Debug",
+    "repoRoot":  "D:\\Dragonraja-worktrees\\gm-dev-client",
+    "gitHead":  "53df26fc108c5fd658af34eec86059ce2d30ed9e",
+    "gitDirty":  false,
+    "gitStatus":  [
+
+                  ],
+    "outRoot":  "D:\\DragonRajaBuild\\client-gm-x86",
+    "exe":  "D:\\DragonRajaBuild\\client-gm-x86\\out\\dragonraja-baseline-m21-actorcheck.exe",
+    "outputName":  "dragonraja-baseline-m21-actorcheck.exe",
+    "bytes":  4352000,
+    "sha256":  "9AA2ADC5EB8AA014C688881CEB1F16233A987DFF301471BDA8AAA73A00D18E6F",
+    "toolchain":  "D:\\BuildTools\\msvc-x86\\VC\\Tools\\MSVC\\14.44.35207",
+    "jobs":  8,
+    "elapsedSeconds":  12.2
+}

@@ -19,6 +19,8 @@
 #include "GmDevConfig.h"
 #include "GmDevClient.h"
 #include "GmDevMenu.h"
+#include "GmDevPanel.h"
+#include "GmDevSelf.h"
 extern void GmDevScheduleFocusRestore();
 
 namespace {
@@ -86,19 +88,20 @@ void ShowAbout()
     const GmDevConfig &cfg = GmDevGetConfig();
     std::string t;
     char buf[512];
-    t += "GM 开发客户端（M1 壳）\n";
+    t += "GM 开发客户端（M2.1 面板）\n";
     t += "构建：GM_DEV_BUILD\r\n";
     t += "程序：" + ExePath() + "\r\n";
     t += "配置：";
     t += cfg.configPath;
     t += cfg.loaded ? "（已加载）" : "（未找到）";
     t += "\r\n";
-    sprintf(buf, "enable_menu=%d  gm_enabled=%d  gamemakemode=%d\r\n", cfg.enableMenu ? 1 : 0, cfg.gmEnabled ? 1 : 0, cfg.gamemakemode ? 1 : 0);
+    sprintf(buf, "enable_menu=%d  gm_enabled=%d  gamemakemode=%d  gm_mode_default=%d\r\n", cfg.enableMenu ? 1 : 0, cfg.gmEnabled ? 1 : 0, cfg.gamemakemode ? 1 : 0, cfg.gmModeDefault ? 1 : 0);
     t += buf;
     t += "令牌：" + std::string(cfg.hasToken ? "gm-token.txt 有效（已隐藏，不显示内容）" : "无效/缺失") + "\r\n";
     sprintf(buf, "GM 管理口：%d 个（127.0.0.1）\r\n", (int)cfg.adminPorts.size());
     t += buf;
-    t += "M1 仅提供只读状态/自检；刷怪/NPC/地图/角色物品等项为禁用占位。\r\n";
+    t += "M2.1：进入世界后 F9 打开游戏内 GM 面板；GM 模式默认开启（token-HMAC 自操作）。\r\n";
+    t += "M2.2–M2.4 功能在面板内为占位项；顶部 GM 菜单仅保留入口/状态/自检/关于。\r\n";
     ShowInfo("关于 GM 客户端", t);
 }
 
@@ -129,10 +132,10 @@ void ShowStatus(bool selfTest)
     char buf[1024];
     t += selfTest ? "GM 通道自检（只读）\r\n" : "GM 客户端状态\r\n";
     t += "--------------------------------\r\n";
-    t += "构建：GM_DEV_BUILD（M1 壳）\r\n";
+    t += "构建：GM_DEV_BUILD（M1 壳 + M2.1 面板）\r\n";
     if (cfg.loaded)
     {
-        sprintf(buf, "配置：gm-dev.txt 已加载（enable_menu=%d, gm_enabled=%d, gamemakemode=%d）\r\n", cfg.enableMenu ? 1 : 0, cfg.gmEnabled ? 1 : 0, cfg.gamemakemode ? 1 : 0);
+        sprintf(buf, "配置：gm-dev.txt 已加载（enable_menu=%d, gm_enabled=%d, gamemakemode=%d, gm_mode_default=%d）\r\n", cfg.enableMenu ? 1 : 0, cfg.gmEnabled ? 1 : 0, cfg.gamemakemode ? 1 : 0, cfg.gmModeDefault ? 1 : 0);
         t += buf;
     }
     else
@@ -152,6 +155,19 @@ void ShowStatus(bool selfTest)
         t += "当前地图管理口：" + std::to_string(curPort) + "\r\n";
     else
         t += "当前地图管理口：未在 gm_admin_map_ports 中匹配\r\n";
+    {
+        const GmDevSelfSnapshot &self = GmDevSelfGet();
+        snprintf(buf, sizeof(buf), "GM 模式：%s（审计号 #%u）\r\n", GmDevSelfStateText(), self.auditSeq);
+        t += buf;
+        if (self.lastResult != 0 || self.detail[0])
+        {
+            t += "自操作回执：" + std::string(GmDevSelfResultName(self.lastResult)) + "  " + self.detail + "\r\n";
+        }
+        else
+        {
+            t += "自操作回执：尚无（旧服务端可能不回包；回执超时会显示未确认）\r\n";
+        }
+    }
     t += "预览：0 项（M1 无预览能力；“还原全部预览”禁用）\r\n";
     t += "GM 管理口（127.0.0.1）：\r\n";
 
@@ -197,7 +213,7 @@ void ShowStatus(bool selfTest)
     }
     t += "--------------------------------\r\n";
     t += "审计目录：" + cfg.auditDir + "\r\n";
-    t += "提示：M1 仅只读自检；所有 GM 请求均由服务端审计（每图 JSONL）。\r\n";
+    t += "提示：M2.1 已接通 GM 模式自操作（token-HMAC）；其余为占位；所有 GM 请求均由服务端审计（每图 JSONL）。\r\n";
 
     ShowInfo(selfTest ? "GM 通道自检（只读）" : "GM 客户端状态", t);
 }
@@ -222,6 +238,10 @@ bool GmDevMenuProcess(WPARAM wParam)
     int id = (int)LOWORD(wParam);
     switch (id)
     {
+    case ID_GM_OPEN_PANEL:
+        if (Hero && Hero->name[0]) GmDevPanelToggle();
+        else ShowInfo("GM 面板", "请先进入游戏世界…\n\n进入世界后按 F9，或点 GM 菜单 → 打开 GM 面板（F9）。");
+        return true;
     case ID_GM_STATUS:           ShowStatus(false); return true;
     case ID_GM_SELFTEST:         ShowStatus(true); return true;
     case ID_GM_OPEN_CLIENT_DIR:  OpenFolder(GmDevGetClientDir(), "GM 客户端目录"); return true;
@@ -242,6 +262,7 @@ void GmDevMenuOnInitMenu(HMENU hMenu)
     HMENU gm = GetSubMenu(hMenu, 0); // first top-level popup is "GM"
     if (!gm) return;
     char buf[512];
+    ModifyMenuA(gm, ID_GM_OPEN_PANEL, MF_BYCOMMAND | MF_STRING, ID_GM_OPEN_PANEL, GmDevPanelMenuLabel());
     sprintf(buf, "GM 状态：%s | 地图：%s | 预览：0（点击查看）", g_lastSummary.c_str(), CurrentMapDisplay().c_str());
     ModifyMenuA(gm, ID_GM_STATUS, MF_BYCOMMAND | MF_STRING, ID_GM_STATUS, buf);
     EnableMenuItem(gm, ID_GM_REVERT_ALL, MF_BYCOMMAND | MF_GRAYED);
