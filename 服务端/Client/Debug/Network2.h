@@ -607,6 +607,10 @@ const int MAX_TEAM  = ATI_MAX_TEAM;
 #define CMD_CHECK_TREASURE_XY				10621
 #define CMD_GET_TREASURE_MAP_DETAIL			10622	// 보물 지도의 자세한 값을 가져온다.
 
+// M2 GM self-operation channel (GM_DEV_BUILD token HMAC on own game connection)
+#define CMD_GM_DEV_SELF					14997
+#define CMD_GM_DEV_SELF_ACK				14998
+
 #define CMD_TEST							14999		// 테스트용 패킷
 
 

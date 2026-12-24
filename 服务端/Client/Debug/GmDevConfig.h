@@ -28,6 +28,7 @@ struct GmDevConfig
     bool gamemakemode;
     bool viewcharacterframe;
     bool gmEnabled;
+    bool gmModeDefault;      // gm_mode_default: default 1 -> auto GM_MODE_ON on entering world
     bool hasToken;
     bool adminHostValid;
     std::string operatorName;

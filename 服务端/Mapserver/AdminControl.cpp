@@ -28,7 +28,10 @@
 #include <mutex>
 #include <thread>
 #include <atomic>
+#include <map>
+#include <set>
 #include "LowerLayers\mylog.h"
+#include "../Library/Shared/GmDevSelfProtocol.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
 extern int ExistHe(char *name);
@@ -158,6 +161,19 @@ std::string g_gmOperator = "local-gm";
 std::string g_gmMapKey = "map";
 int g_gmUserPort = 0;
 unsigned int g_gmAuditSeq = 0;
+
+// M2.0/M2.1 per-connection GM self state.  Keyed by the MapServer connection
+// (cn) that sent the HMAC-signed CMD_GM_DEV_SELF packet; the client never
+// chooses a target.  Cleared on session reset/disconnect; stale entries are
+// also dropped when the character name at that cn changes.
+struct GmDevSelfSession
+{
+    bool gmMode;
+    std::string charName;
+    std::set<unsigned int> nonces;
+    GmDevSelfSession() : gmMode(false) {}
+};
+std::map<int, GmDevSelfSession> g_gmSelfSessions;
 
 std::string TrimField(const std::string &s)
 {
@@ -551,6 +567,210 @@ void AdminListenerThread()
 }
 
 } // namespace
+
+// ---------------------------------------------------------------------------
+// M2.0/M2.1 GM self-operation channel (own game connection, token HMAC).
+// Request: CMD_GM_DEV_SELF with gmdev::GmDevSelfRequest.  Ack: CMD_GM_DEV_SELF_ACK
+// with gmdev::GmDevSelfAck.  The operation is applied to the character bound
+// to cn (the sending connection), never to a client-supplied target name.
+// ---------------------------------------------------------------------------
+static const char *GmDevSelfOpName(unsigned short op)
+{
+    switch (op)
+    {
+    case GMDEV_OP_GM_MODE_ON: return "GM_MODE_ON";
+    case GMDEV_OP_GM_MODE_OFF: return "GM_MODE_OFF";
+    case GMDEV_OP_GM_MODE_QUERY: return "GM_MODE_QUERY";
+    default: return "GM_SELF";
+    }
+}
+
+static const char *GmDevSelfReasonName(unsigned int reason)
+{
+    switch (reason)
+    {
+    case GMDEV_REASON_DEFAULT_ON: return "default-on";
+    case GMDEV_REASON_MANUAL: return "manual";
+    case GMDEV_REASON_QUERY: return "query";
+    default: return "none";
+    }
+}
+
+static std::string GmDevSelfCharNameUtf8(CHARLIST *ch)
+{
+    if (!ch) return std::string();
+    int len = 0;
+    while (len < 20 && ch->Name[len] != '\0') len++;
+    if (len <= 0) return std::string();
+    return GbkToUtf8(ch->Name, len);
+}
+
+static void GmDevSelfSendAck(int cn, const GmDevSelfAck &ack)
+{
+    t_packet packet;
+    memset(&packet, 0, sizeof(packet));
+    packet.h.header.type = CMD_GM_DEV_SELF_ACK;
+    packet.h.header.size = (unsigned short)sizeof(ack);
+    memcpy(packet.u.data, &ack, sizeof(ack));
+    QueuePacket_(connections, cn, &packet, 1, (char *)__FILE__, __LINE__);
+}
+
+void GmDevSelfResetSession(int cn)
+{
+    g_gmSelfSessions.erase(cn);
+}
+
+void GmDevSelfResetAll()
+{
+    g_gmSelfSessions.clear();
+}
+
+bool GmDevSelfIsGmModeOn(int cn)
+{
+    std::map<int, GmDevSelfSession>::const_iterator it = g_gmSelfSessions.find(cn);
+    return it != g_gmSelfSessions.end() && it->second.gmMode;
+}
+
+// M2.2 (visibility), M2.3 (soul) and M2.4 (speed/attributes) attach their
+// reversible effects here.  M2.1 only opens/records the character-level mode.
+static void GmDevSelfApplyGmModeHook(int cn, CHARLIST *ch, bool on)
+{
+    const char *name = (ch && ch->Name[0]) ? ch->Name : "-";
+    MyLog(LOG_IMPORTANT, "GmDev: GM mode %s (cn=%d char=%s) [M2.1 state only; M2.2-M2.4 hooks pending]",
+          on ? "ON" : "OFF", cn, name);
+}
+
+void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
+{
+    GmDevSelfAck ack;
+    gmdev::InitAck(ack, 0, GMDEV_SELF_BAD_REQUEST, 0, 0, 0, "bad request");
+
+    if (!data || size != (int)sizeof(GmDevSelfRequest))
+    {
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+    GmDevSelfRequest req;
+    memcpy(&req, data, sizeof(req));
+    ack.op = req.op;
+    ack.nonce = req.nonce;
+    if (req.magic != GMDEV_SELF_REQ_MAGIC || req.version != GMDEV_SELF_VERSION)
+    {
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_BAD_REQUEST, req.nonce, 0, 0, "bad magic/version");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    const char *opName = GmDevSelfOpName(req.op);
+    const char *reason = GmDevSelfReasonName(req.arg);
+    char argsBuf[64];
+    snprintf(argsBuf, sizeof(argsBuf), "reason=%s", reason);
+    std::string args = argsBuf;
+
+    if (!g_gmEnabled)
+    {
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_DISABLED, req.nonce, 0, 0, "gm disabled");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    std::string token, why;
+    if (!ReadGmToken(token, why))
+    {
+        AppendGmAudit(opName, "-", args, false, std::string("GM_NOT_CONFIGURED ") + why);
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_TOKEN_MISSING, req.nonce, 0, g_gmAuditSeq, "gm not configured");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+    if (!gmdev::VerifyRequest(req, token.c_str()))
+    {
+        AppendGmAudit(opName, "-", args, false, "AUTH_FAILED");
+        MyLog(LOG_IMPORTANT, "GmDev: self request %s refused: AUTH_FAILED", opName);
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_AUTH_FAILED, req.nonce, 0, g_gmAuditSeq, "auth failed");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    const long now = (long)time(NULL);
+    const long skew = now - (long)req.ts;
+    if (skew < -120 || skew > 120)
+    {
+        AppendGmAudit(opName, "-", args, false, "STALE");
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_STALE, req.nonce, 0, g_gmAuditSeq, "stale timestamp");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    std::string charName = GmDevSelfCharNameUtf8(ch);
+    if (!ch || charName.empty())
+    {
+        AppendGmAudit(opName, "-", args, false, "NO_CHAR");
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_NO_CHAR, req.nonce, 0, g_gmAuditSeq, "no character on connection");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    GmDevSelfSession &st = g_gmSelfSessions[cn];
+    std::string rawName(ch->Name);
+    if (st.charName.empty()) st.charName = rawName;
+    else if (st.charName != rawName)
+    {
+        // cn was reused by another character/session: drop old mode + nonces.
+        st.gmMode = false;
+        st.charName = rawName;
+        st.nonces.clear();
+    }
+
+    if (st.nonces.find(req.nonce) != st.nonces.end())
+    {
+        AppendGmAudit(opName, charName, args, false, "REPLAY");
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_REPLAY, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "replay");
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+    if (st.nonces.size() > 512) st.nonces.clear();
+    st.nonces.insert(req.nonce);
+
+    if (req.op == GMDEV_OP_GM_MODE_QUERY)
+    {
+        char detail[64];
+        snprintf(detail, sizeof(detail), "gm_mode=%d", st.gmMode ? 1 : 0);
+        if (!AppendGmAudit(opName, charName, args, true, detail))
+        {
+            gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+            GmDevSelfSendAck(cn, ack);
+            return;
+        }
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, detail);
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    if (req.op == GMDEV_OP_GM_MODE_ON || req.op == GMDEV_OP_GM_MODE_OFF)
+    {
+        const bool want = (req.op == GMDEV_OP_GM_MODE_ON);
+        char detail[80];
+        snprintf(detail, sizeof(detail), "gm_mode=%d reason=%s", want ? 1 : 0, reason);
+        // Audit first; if the audit append fails the state does not change.
+        if (!AppendGmAudit(opName, charName, args, true, detail))
+        {
+            gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+            GmDevSelfSendAck(cn, ack);
+            return;
+        }
+        st.gmMode = want;
+        GmDevSelfApplyGmModeHook(cn, ch, want);
+        MyLog(LOG_IMPORTANT, "GmDev: %s %s char=%s cn=%d audit_seq=%u", opName, want ? "ok" : "ok", charName.c_str(), cn, g_gmAuditSeq);
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, detail);
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    AppendGmAudit(opName, charName, args, false, "UNSUPPORTED_OP");
+    gmdev::InitAck(ack, req.op, GMDEV_SELF_UNSUPPORTED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "unsupported op");
+    GmDevSelfSendAck(cn, ack);
+}
 
 // M1 legacy debug CMD gate.  Called for every packet that arrives through
 // HandleUserCommand() (real player connections only; server-to-server packets

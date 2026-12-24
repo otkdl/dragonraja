@@ -438,12 +438,24 @@ extern void RecvNewDay( t_packet *packet );
 // M1 GM shell: default-deny legacy unauthenticated GM/debug CMDs for real
 // player packets (server-to-server/AI packets bypass HandleUserCommand).
 extern bool GmDevShouldBlockLegacyCmd(int type);
+// M2 GM self-operation channel (own game connection, token HMAC, audited).
+extern void GmDevSelfHandlePacket(int cn, const unsigned char* data, int size);
+extern void GmDevSelfResetSession(int cn);
 // Agent-forwarded user traffic enters here; AI and map messages use HandleCommand.
 int HandleUserCommand(int cn, t_packet* packet)
 {
     if (!packet || cn < DRAGON_CONNECTIONS_START || cn >= DRAGON_MAX_CONNECTIONS)
         return -80;
     const unsigned command = packet->h.header.type;
+    // M2: HMAC-signed self operations are handled before the legacy gate; the
+    // handler applies only to the character bound to this connection (cn).
+    if (command == CMD_GM_DEV_SELF)
+    {
+        GmDevSelfHandlePacket(cn, (const unsigned char*)packet->u.data, (int)packet->h.header.size);
+        return 1;
+    }
+    if (command == CMD_ALL_READY || command == CMD_USER_REMOVE || command == CMD_CHANGE_MAP_DETECTED)
+        GmDevSelfResetSession(cn);
     if (GmDevShouldBlockLegacyCmd((int)command))
     {
         MyLog(LOG_IMPORTANT, "GmDev: blocked legacy debug CMD %d from cn=%d", (int)command, cn);

@@ -1,4 +1,8 @@
 #include "stdafx.h"
+#ifdef GM_DEV_BUILD
+#include "GmDevSelf.h"
+#include "GmDevPanel.h"
+#endif
 #include "CombatShotClient.h"
 #include "QuestTrace.h"
 #include "AutoPlay.h"
@@ -479,6 +483,11 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 
 	if( ProtocolProc( &connections, false ) < 0 )	{AutoPlayStop(); QuestTraceReset(); CombatShotReset(); return FALSE;}			// 010612 YGI
 
+#ifdef GM_DEV_BUILD
+	GmDevSelfTick();
+	GmDevPanelTick();
+#endif
+
 	ViewCheckRoutine( 10 );
 													
 	if (ChangeMapFlag) { AutoPlayStop(); QuestTraceReset(); CombatShotReset(); if (RecvChangeMap(&ChangeMapPacket) == FALSE) return FALSE; }
@@ -680,6 +689,10 @@ JUMP_SKIP:
 	ViewCheckRoutine( 220 );
 		
 	_DisplayDebugCharInfo();
+
+#ifdef GM_DEV_BUILD
+	GmDevPanelRender();
+#endif
 
 	CursorDisplayBack();
 

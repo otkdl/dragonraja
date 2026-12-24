@@ -1,0 +1,24 @@
+M2.1 launcher gm_mode_default tests (gm-launcher.ps1, -NoServerCheck -DryRun on D:\DragonRajaGM\gm-client)
+Date: 2026-12-24 (after merging main 29e9494 into feature branch)
+
+Sequence (read gm-dev.txt gm_mode_default after each call):
+1) `gm-launcher.ps1 -NoServerCheck -DryRun` with existing gm-dev.txt lacking gm_mode_default
+   -> gm-dev.txt: 已更新（enable_menu=1, gamemakemode=0, gm_mode_default=1, admin_ports=4）
+   -> gm_mode_default=1                      [default ON]
+2) `gm-launcher.ps1 -NoServerCheck -DryRun -NoGmMode`
+   -> gm_mode_default=0                      [-NoGmMode override]
+3) `gm-launcher.ps1 -NoServerCheck -DryRun` (no override)
+   -> gm_mode_default=0                      [preserve previous valid value]
+4) `gm-launcher.ps1 -NoServerCheck -DryRun -GmModeDefault 1`
+   -> gm_mode_default=1                      [-GmModeDefault override]
+5) `gm-launcher.ps1 -NoServerCheck -DryRun` (no override)
+   -> gm_mode_default=1                      [preserve]
+
+Note: first implementation had a PowerShell variable collision (`$gmModeDefault` local vs
+`[string]$GmModeDefault` parameter are case-insensitive) which made "preserve" reset to 1;
+renamed local to `$effectiveGmDefault` and re-ran the above sequence successfully.
+
+Deployed final gm-dev.txt in gm-client (stable M1-fix3 layout) has no gm_mode_default and the
+old launcher, because the user-facing gm-client is currently the merged-main stable build
+(7C0EA0B3..., M1-fix3 + B3F, no M2.1 WIP). The isolated M2.1 candidate directory
+`D:\DragonRajaGM\gm-client-m21-wip` has the new launcher + gm_mode_default=1.

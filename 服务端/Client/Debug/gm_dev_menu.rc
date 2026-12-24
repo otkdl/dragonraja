@@ -1,7 +1,7 @@
-// gm_dev_menu.rc -- GM_DEV_BUILD only top-level Chinese menu (IDR_GM_DEV, 245).
+// gm_dev_menu.rc -- GM_DEV_BUILD only top-level Chinese GM menu (IDR_GM_DEV, 245).
 // Stored as GBK (CP936); included by dragon.rc only when /dGM_DEV_BUILD is set.
-// M1: only status / self-test / open folder / about are enabled.
-// Every editing item is GRAYED (placeholder) until its milestone (M2-M5) lands.
+// M2.1: the top menu is only a minimal shell/entry point.  Common GM actions live
+// in the in-game overlay panel (F9); editing items remain grayed placeholders.
 LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
 #pragma code_page(936)
 
@@ -9,64 +9,18 @@ IDR_GM_DEV MENU DISCARDABLE
 BEGIN
     POPUP "GM"
     BEGIN
-        MENUITEM "连接与状态...",               ID_GM_STATUS
-        MENUITEM "GM 通道自检...",              ID_GM_SELFTEST
+        MENUITEM "打开 GM 面板（F9）",             ID_GM_OPEN_PANEL
+        MENUITEM "连接与状态...",                ID_GM_STATUS
+        MENUITEM "GM 通道自检（只读）...",        ID_GM_SELFTEST
         MENUITEM SEPARATOR
-        MENUITEM "还原全部预览（M2 起）",        ID_GM_REVERT_ALL, GRAYED
+        MENUITEM "还原全部预览（M2 起）",         ID_GM_REVERT_ALL, GRAYED
         MENUITEM SEPARATOR
-        MENUITEM "本图/全服公告...（M6）",       ID_GM_ANNOUNCE, GRAYED
-        MENUITEM SEPARATOR
-        MENUITEM "打开审计目录...",              ID_GM_OPEN_AUDIT_DIR
-        MENUITEM "打开 GM 客户端目录...",        ID_GM_OPEN_CLIENT_DIR
-        MENUITEM "查看启动器日志...",            ID_GM_OPEN_LAUNCHER_LOG
-        MENUITEM SEPARATOR
-        MENUITEM "关于 GM 客户端...",            ID_GM_ABOUT
-    END
-    POPUP "刷怪"
-    BEGIN
-        MENUITEM "刷怪面板...（M2）",             ID_GM_SPAWN_PANEL, GRAYED
-        MENUITEM "删除刚刚生成的怪物（M2）",      ID_GM_SPAWN_REMOVE_LAST, GRAYED
-        MENUITEM "还原刷怪预览（M2）",            ID_GM_SPAWN_REVERT, GRAYED
-    END
-    POPUP "NPC"
-    BEGIN
-        MENUITEM "NPC 列表 / 属性编辑...（M3）",  ID_GM_NPC_EDIT, GRAYED
-        MENUITEM "移动到坐标...（M3）",           ID_GM_NPC_MOVE, GRAYED
-        MENUITEM "还原 NPC 修改（M3）",           ID_GM_NPC_REVERT, GRAYED
-    END
-    POPUP "地图"
-    BEGIN
-        MENUITEM "地图属性（Map Attr）...（M4a）", ID_GM_MAP_ATTR, GRAYED
-        MENUITEM "地图物件（MapObject）...（M4a）", ID_GM_MAP_OBJECT, GRAYED
-        MENUITEM "传送点 / 出入口...（M4a）",     ID_GM_MAP_WARP, GRAYED
-        MENUITEM "还原地图修改（M4a）",           ID_GM_MAP_REVERT, GRAYED
-    END
-    POPUP "角色/物品"
-    BEGIN
-        MENUITEM "角色 / 物品面板...（M5）",      ID_GM_CHAR_ITEM, GRAYED
-        MENUITEM "还原角色临时修改（M5）",        ID_GM_CHAR_REVERT, GRAYED
-    END
-    POPUP "调试"
-    BEGIN
-        MENUITEM "GM 通道自检（只读）",           ID_GM_SELFTEST
+        MENUITEM "打开审计目录...",               ID_GM_OPEN_AUDIT_DIR
+        MENUITEM "打开 GM 客户端目录...",         ID_GM_OPEN_CLIENT_DIR
         MENUITEM "查看启动器日志...",             ID_GM_OPEN_LAUNCHER_LOG
         MENUITEM SEPARATOR
-        POPUP "旧版调试工具（未迁移，禁用）"
-        BEGIN
-            MENUITEM "强制移动",                  ID_GM_DEBUG_LEGACY_01, GRAYED
-            MENUITEM "强制下线",                  ID_GM_DEBUG_LEGACY_02, GRAYED
-            MENUITEM "幽灵",                      ID_GM_DEBUG_LEGACY_03, GRAYED
-            MENUITEM "复活",                      ID_GM_DEBUG_LEGACY_04, GRAYED
-            MENUITEM "本图公告",                  ID_GM_DEBUG_LEGACY_05, GRAYED
-            MENUITEM "全服公告",                  ID_GM_DEBUG_LEGACY_06, GRAYED
-            MENUITEM "角色基础信息",              ID_GM_DEBUG_LEGACY_07, GRAYED
-            MENUITEM "战术数据",                  ID_GM_DEBUG_LEGACY_08, GRAYED
-            MENUITEM "技能经验",                  ID_GM_DEBUG_LEGACY_09, GRAYED
-            MENUITEM "生成物品",                  ID_GM_DEBUG_LEGACY_10, GRAYED
-            MENUITEM "地图属性",                  ID_GM_DEBUG_LEGACY_11, GRAYED
-            MENUITEM ".SKB 工具",                 ID_GM_DEBUG_LEGACY_12, GRAYED
-        END
-        MENUITEM SEPARATOR
-        MENUITEM "开发数据模式（gamemakemode）",   ID_GM_DEBUG_DEV_MODE, GRAYED
+        MENUITEM "关于 GM 客户端...",             ID_GM_ABOUT
     END
 END
+
+

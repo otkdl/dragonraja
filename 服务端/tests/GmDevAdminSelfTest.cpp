@@ -59,6 +59,13 @@ void closeconnection(t_connection c[], int cn, int errnum, bool bUseDemon)
 {
     (void)c; (void)cn; (void)errnum; (void)bUseDemon;
 }
+// M2 self-request handler references QueuePacket_; M1 AdminControl tests never
+// exercise it, so a no-op stub keeps the M1 harness linkable unchanged.
+int QueuePacket_(t_connection c[], int cn, t_packet *packet, int type, char *file, int line)
+{
+    (void)c; (void)cn; (void)packet; (void)type; (void)file; (void)line;
+    return 0;
+}
 
 // From AdminControl.cpp
 extern bool GmDevShouldBlockLegacyCmd(int type);

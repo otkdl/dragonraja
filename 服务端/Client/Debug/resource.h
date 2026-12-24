@@ -752,6 +752,7 @@
 #define ID_GM_OPEN_AUDIT_DIR            33003
 #define ID_GM_OPEN_LAUNCHER_LOG         33004
 #define ID_GM_ABOUT                     33005
+#define ID_GM_OPEN_PANEL                33006
 #define ID_GM_REVERT_ALL                33010
 #define ID_GM_ANNOUNCE                  33011
 #define ID_GM_SPAWN_PANEL               33020
