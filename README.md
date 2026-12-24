@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/dragonraja-mark.svg" width="112" height="112" alt="Dragon Raja 文档图标"/>
+  <img src="docs/images/dragonraja-logo.png" width="420" alt="DragonRaja 龙族 logo"/>
 </p>
 
 <h1 align="center">Dragon Raja · 龙族 Windows / MySQL</h1>
