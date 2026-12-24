@@ -79,7 +79,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\DragonRajaBuild\client-gm
 - **游戏内 GM 面板（F9）**：默认不显示；F9 呼出/隐藏（非文本热键，聊天 message 模式也生效；Esc 在聊天激活时让给游戏）；可拖标题栏；模式开关按钮（开/关/重试）、刷新 QUERY、隐藏/关闭；可见性/装备外观(M2.2)、灵魂/技能(M2.3)、移速(M2.4)、Who/Where(M2.2) 为灰色占位行。1280×720 原生 + 1920×1080 按视图尺寸缩放；`GmDevPanelLayoutTest` 53 checks PASS。
 - **顶栏收敛**：`gm_dev_menu.rc` 只保留一个 `GM` 顶层组：打开 GM 面板（F9）/连接与状态.../GM 通道自检（只读）.../还原全部预览（灰）/审计目录/客户端目录/启动器日志/关于；动态标签含 GM 模式状态。旧 6 组顶层菜单已移除（历史 M1 构建仍保留旧菜单）。
 - **M2.0 自操作**：`CMD_GM_DEV_SELF 14997` / `_ACK 14998`；服务端 `AdminControl.cpp GmDevSelfHandlePacket`（token HMAC、时间窗、nonce replay、按连接角色绑定、ON/OFF/QUERY 全审计、失败关闭）；当前仅有 GM 状态钩子（M2.2–M2.4 留空）。共享旧 MapServer 无此 handler：M2.1 候选 auto-ON 会超时为“未确认（无回包）”，不回 ACK；真实 ON/审计需部署新 `D:\DragonRajaBuild\server-gm\MapServer.exe` 做隔离端到端。
-- **部署隔离**：`D:\DragonRajaGM\gm-client` 当前是 merged-main 稳定 exe（含 B3F 红剑 + M1-fix3，**无 M2.1 WIP**）；M2.1 候选只在 `D:\DragonRajaGM\gm-client-m21-wip` 与构建 `out`，验收后再部署。
+- **GUI 修复（B2431ABF）**：面板背景/文字全部走同一 GDI DC（FillRect/TextOutA + GdiFlush + 重置 TextAlign/BkMode/ROP2/ClipRgn），修复 chat 激活时旧字残影；Chat/ChatTarget/Common/Mail 子 EDIT WndProc 前置转发 F9/Esc（真实键在聊天焦点下也切换/隐藏面板；面板可见时 Esc 即使 chat=1 也隐藏）。QA chat=0/1 验证通过。\n- **部署隔离**：用户 `D:\DragonRajaGM\gm-client` 当前是稳定 GM+actor `76C28B46…`（main d604dc6：B3F 红剑 + M1-fix3 + actor 修复，**无 M2.1 WIP**；旧 `7C0E` 备份 `.7c0e-actor-before.bak`）；M2.1 候选（当前 `B2431ABF…`，含 GUI 修复）只在 `D:\DragonRajaGM\gm-client-m21-wip` 与构建 `out`，验收后再部署。
 ## 已知边界 / M2 方向
 
 - **M1-fix（2026-12-24）**：修复 GM 状态/关于 MessageBox 关闭后登录输入失焦（账号/密码为空）：`GM_DEV_BUILD` 下 `WM_SETFOCUS` 重定向到登录隐藏 EDIT、`ShowInfo`/`WM_EXITMENULOOP` 恢复激活与 EDIT 焦点；详见 `docs/gm-client/M1-fix-登录失焦修复报告.md`。验收脚本已改为真实点击“确定”关状态框。
