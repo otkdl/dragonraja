@@ -197,17 +197,7 @@ GM 工具链在 `tools/gm-client/`，**登录器**是 `start-gm-client.cmd` + `g
 
 ---
 
-## 9. 相关项目：WeaveForge3D · 3D 资产生产工作台
-
-![WeaveForge3D · 3D 资产生产工作台](images/weaveforge3d-banner.png)
-
-把参考图变成可审核、可返修、可导出的 3D 资产。
-
-`capture v0.1.0` · `stage Internal Beta` · `interface Web` · `repo access Private`
-
----
-
-## 10. 开发中 / 尚在验证（尚未计入已完成）
+## 9. 开发中 / 尚在验证（尚未计入已完成）
 
 - **1920×1080 实机适配**：16:9 逻辑画布（1280×720）、HUD/弹窗/商店/大地图/队伍背包/快捷栏锚定、F11 无边框 720p 拉伸与鼠标映射已完成，实机仅验 1280×720；1920×1080 与 GM 面板全屏未单独实机验收。
 - **GM_DEV observer 的自绘外观**：普通 Release observer 只显示原生 Santa / `[龙族官方]`（无 `[GM]`）；GM_DEV observer 尚未单独跑。

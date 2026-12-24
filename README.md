@@ -1,20 +1,10 @@
 # Dragon Raja Windows / MySQL
 
+![Dragon Raja · 龙族 Windows / MySQL](docs/images/dragonraja-hero.png)
+
 更新日期：2026-12-24。本仓库提供游戏客户端、服务端源码和MySQL数据库安装文件。
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
-
-## 相关项目：WeaveForge3D · 3D 资产生产工作台
-
-![WeaveForge3D · 3D 资产生产工作台](docs/images/weaveforge3d-banner.png)
-
-把参考图变成可审核、可返修、可导出的 3D 资产。
-
-`capture v0.1.0` · `stage Internal Beta` · `interface Web` · `repo access Private`
-
-## 游戏截图
-
-![龙族 GM 圣诞增强版效果图](docs/images/gm-hero.png)
 
 ## 2026-12-24 · GM 圣诞增强版
 
