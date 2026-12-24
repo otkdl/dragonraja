@@ -57,7 +57,7 @@
 - **Help 编辑器**：仅 `small_tips.txt`（81 页/33 索引/≤12 行/前 33 行关键词/GBK/CRLF/颜色标签/页序权威）；工作副本默认不写共享；备份/diff/原子替换/回滚/审计；`--selftest-help` 174 项 PASS；共享 small_tips 未改。
 - **NPC 任务编辑器 L0 只读原型**：`D:\DragonRajaGM\map-npc-proto`（`start_proto.cmd`/`index.html` 无依赖）；NORTHERN_W 底图+NPC 标记（261 点、22 脚本、13 任务）+ 全量 94 图 catalog（16,281 点）；只读，无写 `.skb/.zs/DB`；数据设计 `docs\DATA_DESIGN.md`。
 - **佣兵系统第一切片（隔离分支 feature/batch-mercenary，未合 main）**：四职业数据模型、持久化、`/merc`+`GM MERC`、跟随/怪物可选佣兵/反击/归属主人、独立经验 25%（不受 100 倍）、升级/技能记录、阵亡→医院复活保留、每角色 1；显式 SQL+回滚（AutoMigrate 默认 0）；隔离实机验收见 `D:\DragonRajaGM\docs\MERC-task79-第一切片报告-20261225.md` 与 QA 结果；UI/职业技能/盗取等为 M1/M2 未完成。
-- 共享部署（2026-12-25 02:53）：合并版 MapServer `3FC20136…`（hover+rates；带 ODBC DSN patch）替换 98 张图并重启 4 张运行图；`gm-client\dragonraja-gm.exe` = `A5B1E156…`（hover 客户端）；备份 `D:\DragonRajaServer\backups\batch-20261225\`、`gm-client\dragonraja-gm.exe.0EDDB9C2-pre-batch.bak`；RajaGM app 最终 DLL `054BA094…`（rates+icons+Help）。未验/残余见交付报告。
+- 共享部署（2026-12-25 02:53）：合并版 MapServer `3FC20136…`（hover+rates；带 ODBC DSN patch）替换 98 张图并重启 4 张运行图；`gm-client\dragonraja-gm.exe` = `A5B1E156…`（hover 客户端）；备份 `D:\DragonRajaServer\backups\batch-20261225\`、`gm-client\dragonraja-gm.exe.0EDDB9C2-pre-batch.bak`；RajaGM app 最终 DLL `F1325D4C…`（rates+icons+Help）。未验/残余见交付报告。
 
 ### M4b · 地图编辑增强（地表纹理 / 物件替换 / 刷怪点）
 
