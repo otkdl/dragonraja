@@ -348,12 +348,38 @@ void BeforeExe( LPSTR lpCmdLine ) // thai2 YGI
 #endif
 }			
 
+// task-40: legacy fixed delays (autopatch settle + Winsock teardown/reinit waits)
+// were the second-largest cold-start cost after the synchronous sound preload.
+// Default path reduces them; DR_LEGACY_BOOT_DELAYS=1 restores the original values.
+int DrBootDelay( int legacyMs )
+{
+	static int s_legacy = -1;
+	if ( s_legacy < 0 )
+	{
+		char v[8] = {0};
+		s_legacy = ( GetEnvironmentVariableA( "DR_LEGACY_BOOT_DELAYS", v, sizeof(v) ) > 0 && v[0] == '1' ) ? 1 : 0;
+	}
+	if ( s_legacy ) return legacyMs;
+	return ( legacyMs > 50 ) ? 20 : legacyMs;
+}
+
+static DWORD g_drBootT0 = 0;
+static void BootTrace(const char* what)
+{
+	char buf[160];
+	DWORD now = timeGetTime();
+	sprintf(buf, "%s dt=%lu", what, (unsigned long)(now - g_drBootT0));
+	WideTrace("BOOT", buf);
+}
 extern int LoadHackingToolName();
 int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow )
 {
 	WideDisplay_EnableDpiAwareness();
-	::Sleep(1000);//오토패치의 패치 때문에 1초 정도의 딜레이를 줍니다.
+	g_drBootT0 = timeGetTime();
+	BootTrace("winmain-entry");
+	::Sleep( DrBootDelay(1000) );//오토패치의 패치 때문에 1초 정도의 딜레이를 줍니다. (task-40: reduced; DR_LEGACY_BOOT_DELAYS=1 restores)
 
+	BootTrace("after-sleep-1000");
 #ifndef _DEBUG
 	if (g_sysSecurity.GetDragonHwnd() != NULL)
 	{   //< PowerZ-030116
@@ -381,6 +407,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 		return false;
 	}
 	
+	BootTrace("after-crack-start");
 	if(!LoadLanguageText())
 	{
 		MessageBox(NULL,"Loading Language Pack Error","LanguagePack",NULL);
@@ -406,11 +433,13 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 		return false;
 	}
 	//> CSD-CN031215
+	BootTrace("before-InitApplication");
 	if ( !InitApplication( hInstance, lpCmdLine ) )
 	{
 		g_DBGLog.Log(LOG_LV1,"Application Init Failed");
 	 	return	FALSE;
 	}
+	BootTrace("after-InitApplication");
 	if ( !InitInstance( hInstance, nCmdShow ) )
 	{	
 		g_DBGLog.Log(LOG_LV1,"Instance Init Failed");
@@ -463,24 +492,29 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	}
 	*/
 	//> CSD-TEST
+	BootTrace("after-InitInstance");
 	BeforeExe(lpCmdLine);
 	
+	BootTrace("after-BeforeExe");
 	if ( !InitDirectDraw( g_hwndMain, &g_DirectDrawInfo ) )
 	{	
 		g_DBGLog.Log(LOG_LV1,"DDraw Init Failed");
 	 	return	FALSE;
 	}	
+	BootTrace("after-InitDirectDraw");
 	if ( InitDirectInput( g_hwndMain, g_hInstance, g_bIsActive ) != DI_OK )
 	{		
 		g_DBGLog.Log(LOG_LV1,"DInput Init Failed");
 	 	return	FALSE;
 	}
+	BootTrace("after-InitDirectInput");
 	if ( !EWndMgr.InitEditWnd())//021001 lsw
 	{
 		g_DBGLog.Log(LOG_LV1,"EditWnd Init Failed");
 		return	FALSE;
 	}
 
+	BootTrace("after-InitEditWnd");
 	// Sprite effects write to the 16-bit logic canvas, not the desktop surface.
 	InitSpriteTransTable( g_DirectDrawInfo.lpDirectDrawSurfaceBack );
 
@@ -489,51 +523,64 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	PutStartLodingImg( );
 	FlipScreen( &g_DirectDrawInfo );
 	
+	BootTrace("after-splash-flip");
 	LoadSoundList();
 	RenameSoundFile();
 	
 	if( SysInfo.effect )
-	if ( !InitSfx( g_hwndMain ) )
-	{		
-	 	//return	FALSE;
-	}	
+	{
+		InitSfxAsync( g_hwndMain );
+	}
 
+	BootTrace("after-LoadSoundList-InitSfx");
 	LoadConditionTable();
 	
+	BootTrace("after-LoadConditionTable");
 	if (!LoadEffect())
 	{
 		MessageBox(NULL,"Loading Effect Error","Effect Data", NULL);
 		return false; 
 	}
 
+	BootTrace("after-LoadEffect");
 	if (!LoadMagicTable2())
 	{
 		MessageBox(NULL,"Loading Magic Error","Magic Data", NULL);
 		return false; 
 	}
 	////////////////////// SoundUp LKH 추가 ////////////////////////
+	BootTrace("after-LoadMagicTable2");
 	LoadBGESoundTable();		//배경 효과 이펙트음 테이블 읽어 오기
 
+	BootTrace("after-LoadBGESoundTable");
 	LoadSmallMapBack();
 
+	BootTrace("after-LoadSmallMapBack");
 	ViewTipsLoad( 0 );
 	 	
+	BootTrace("after-ViewTipsLoad");
 	HangulOutputArea( 0, SCREEN_WIDTH-1, 0, SCREEN_HEIGHT-1 );
 	LoadHangulEnglishFont( "./data/han.fnt", "./data/eng.fnt" );
 	MakergbTable();		
+	BootTrace("after-Hangul-fonts-rgbtable");
 	LoadLevelExpTable();
+	BootTrace("after-LoadLevelExpTable");
 	LoadCursorAni();	
+	BootTrace("after-LoadCursorAni");
 	LoadMouseCursor( "Cursor.Spr" );
 
 	//010928 lsw
+	BootTrace("after-LoadMouseCursor");
 	LoadChatImage();
 
+	BootTrace("after-LoadChatImage");
 	if(!LoadItemTableData())//021111 lsw
 	{
 		g_DBGLog.Log(LOG_LV1,"ItemTableData Init Failed");
 		return false;
 	}
 
+	BootTrace("after-LoadItemTableData");
 	if (checkbeta=='1')
 	{	//< CSD-031030
 		if (!g_mgrLimit.Load("./data_b5/AbilityLimit.bin"))
@@ -554,6 +601,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 		}
 	}
 	//> CSD-021015
+	BootTrace("after-g_mgrLimit");
 	if (!InitNation()) 
 	{
         MessageBox(NULL,"Loading NationData Error","Nation Data",NULL);
@@ -561,6 +609,7 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 	}
 	//________________________________________________________________ // 010904 LTS
 
+	BootTrace("after-InitNation");
 #ifdef USE_PROFILER	// 031013 kyo
 	g_ProFileMgr.Init();
 	g_ProFileMgr.AddCounter("GameProc", "GameProc" );
@@ -571,16 +620,23 @@ int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 #ifndef LIGHT_VERSION_
 	InitHorseAniTable();		// LTS HORSERIDER
 #endif
+	BootTrace("after-InitHorseAniTable");
 
 MAIN_MENU_:
 
+	BootTrace("before-LoadMenuData0");
 	LoadMenuData( 0 );
+	BootTrace("after-LoadMenuData0");
 	LoadMenuData( 4 );
+	BootTrace("after-LoadMenuData4");
 	StartMenuSetting();
+	BootTrace("after-StartMenuSetting");
 	WideStartUi_Enter();      //게임을 시작하기 전에 메뉴 구조체들을 초기화  GamePorc() 전에 호출MenuSetting();      //게임을 시작하기 전에 메뉴 구조체들을 초기화  GamePorc() 전에 호출
 	
+	BootTrace("after-WideStartUi_Enter");
 	PlayBackMusic( g_hwndMain, 0 );
 	
+	BootTrace("after-PlayBackMusic");
 	CursorNo( 1 );
 
 	struct tm *today;
@@ -594,8 +650,10 @@ MAIN_MENU_:
 	}
 
 	// 0811 NPC KHS
+	BootTrace("before-LoadNPCAccessTable");
 	LoadNPCAccessTable();
 	g_FrameMgr.InitTime();
+	BootTrace("after-LoadNPCAccessTable");
 	while( TRUE )
 	{
 		if (PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE))
@@ -631,6 +689,10 @@ MAIN_MENU_:
 			{
 				PostMessage(g_hwndMain, WM_CLOSE, 0, 0);
 				goto END_;
+			}
+			{
+				static bool bootFirstMenuFrame = false;
+				if( !bootFirstMenuFrame ) { bootFirstMenuFrame = true; BootTrace("first-StartMenuProc-done"); }
 			}
 
 			if (QuitFlag == SWD_QUIT || QuitFlag == SWD_LOGON) 

@@ -20,6 +20,7 @@
 #include "Music.h"
 #include "Tool.h"
 #include "Hong_Sub.h"
+#include "WideStartUi.h"
 
 #define MemAlloc(x, y)				__Alloc( (char **)(&##x), (y), __FILE__, __LINE__ )
 #define CHECKSUM_ERROR_SOUNDLIST	20005
@@ -34,6 +35,9 @@ extern void __Alloc( char **s, int size, const char *file, int line );
 SOUNDINFO				g_SoundInfo;
 SOUNDLIST*				g_SoundList;
 D3DVECTOR				d3dvPos;
+
+static HANDLE	g_soundPreloadThread = NULL;
+static volatile LONG g_soundPreloadStop = 0;
 
 extern int	RainAmount;
 extern BOOL	Statue_Weather;
@@ -607,36 +611,111 @@ BOOL
 InitSfx( HWND hWnd )
 {
 	g_SoundInfo.bInitialized = FALSE;
+	WideTrace("SND", "InitSfx-start");
 	
 	if ( !InitGlobals( hWnd ) )
 	{
 		return	FALSE;
 	}
 	
+	WideTrace("SND", "InitGlobals-done");
 	if ( !InitFixedSounds( ) )		//초기에 스타틱 사운드 데이터 읽어와서 버퍼에 저장
 	{
 		FreeGlobals( );
 		return	FALSE;
 	}
 	
+	WideTrace("SND", "InitFixedSounds-done");
 	g_SoundInfo.bInitialized = TRUE;
 	
 	return	TRUE;
 }
 
+// Background preload: InitGlobals + InitFixedSounds take ~25s on a cold boot
+// (IDirectSound_CreateSoundBuffer costs ~140ms per static WAV on the target
+// machine), which used to block the whole client on the splash screen.
+// InitSfxAsync() runs the very same initialization in a worker thread while
+// the login screen is already usable.  g_SoundInfo.bInitialized stays FALSE
+// until every buffer is ready, so all play paths keep silently no-op'ing
+// (exactly as before sound init) until the preload completes.
+// Rollback switch: set environment variable DR_SOUND_SYNC=1 to use the old
+// synchronous InitSfx() path.
+static DWORD WINAPI SoundPreloadThreadProc( LPVOID lpParam )
+{
+	HWND hWnd = (HWND)lpParam;
+	BOOL ok = FALSE;
+	CoInitialize( NULL );
+	WideTrace("SND", "async-preload-thread-start");
+	if ( InitGlobals( hWnd ) )
+	{
+		if ( InitFixedSounds( ) && !g_soundPreloadStop )
+		{
+			g_SoundInfo.bInitialized = TRUE;
+			ok = TRUE;
+		}
+		else
+		{
+			FreeGlobals( );
+		}
+	}
+	WideTrace("SND", ok ? "async-preload-done-ok" : "async-preload-done-fail");
+	CoUninitialize( );
+	return 0;
+}
+
+BOOL
+InitSfxAsync( HWND hWnd )
+{
+	char v[8] = {0};
+	if ( GetEnvironmentVariableA( "DR_SOUND_SYNC", v, sizeof(v) ) > 0 && v[0] == '1' )
+	{
+		WideTrace("SND", "sync-mode-requested");
+		return InitSfx( hWnd );
+	}
+	if ( g_soundPreloadThread != NULL ) return TRUE;
+	g_soundPreloadStop = 0;
+	g_soundPreloadThread = CreateThread( NULL, 0, SoundPreloadThreadProc, (LPVOID)hWnd, 0, NULL );
+	if ( g_soundPreloadThread == NULL )
+	{
+		WideTrace("SND", "async-thread-create-failed; sync-fallback");
+		return InitSfx( hWnd );
+	}
+	// Keep the preload off the main thread's critical path: world/menu loading must
+	// not be starved by the ~25s of sound-buffer creation running in parallel.
+	SetThreadPriority( g_soundPreloadThread, THREAD_PRIORITY_BELOW_NORMAL );
+	WideTrace("SND", "async-preload-thread-spawned");
+	return TRUE;
+}
+
 void
 FreeSfx( void )
 {
+	if ( g_soundPreloadThread != NULL )
+	{
+		g_soundPreloadStop = 1;
+		DWORD w = WaitForSingleObject( g_soundPreloadThread, 8000 );
+		if ( w != WAIT_OBJECT_0 )
+		{
+			// The worker is still using DirectSound; do not free it underneath.
+			CloseHandle( g_soundPreloadThread );
+			g_soundPreloadThread = NULL;
+			return;
+		}
+		CloseHandle( g_soundPreloadThread );
+		g_soundPreloadThread = NULL;
+	}
 	if ( g_SoundInfo.bInitialized )
 	{
 		FreeFixedSounds( );
 		FreeGlobals( );
+		g_SoundInfo.bInitialized = FALSE;
 	}
 }
 
 //////////////// SoundUp lkh 수정 ////////////////// ( BGM의 경우 스테레오 / 효과음의 경우 모노 : 2종류의 버퍼 필요)
 BOOL	InitGlobals( HWND hWnd )
 {
+	WideTrace("SND", "InitGlobals-start");
 	PCMWAVEFORMAT	pcmwf;
 	DSBUFFERDESC	dsbdesc;
 
@@ -647,6 +726,7 @@ BOOL	InitGlobals( HWND hWnd )
 	}
 
 	// PCM 웨이브 형태의 오디오 데이터에 대한 설명
+	WideTrace("SND", "InitGlobals-DirectSoundCreate-done");
 	memset( &pcmwf, 0, sizeof( PCMWAVEFORMAT ) );
 
 	pcmwf.wf.wFormatTag = WAVE_FORMAT_PCM;
@@ -665,12 +745,14 @@ BOOL	InitGlobals( HWND hWnd )
 	dsbdesc.dwBufferBytes = 0;
 	dsbdesc.lpwfxFormat = NULL;
 
+	WideTrace("SND", "InitGlobals-before-SetCoop");
 	if ( IDirectSound_SetCooperativeLevel( g_SoundInfo.lpDirectSound, hWnd, DSSCL_NORMAL ) == DS_OK )													//사운드 장치를 사용할 때의 프로세서 독점과 관련된 레벨 설정
 	{
 		if ( IDirectSound_CreateSoundBuffer( g_SoundInfo.lpDirectSound, &dsbdesc, &g_SoundInfo.lpPrimaryBuffer, NULL ) == DS_OK )						//다이렉트 사운드 버퍼 객체를 생성
 		{
 			if ( g_SoundInfo.lpPrimaryBuffer->QueryInterface( IID_IDirectSound3DListener, ( void** )&g_SoundInfo.lpDirectSound3DListener ) == DS_OK )	//lpDirectSound3DListener 인터페이스에 대한 포인터 얻어옴
 			{
+				WideTrace("SND", "InitGlobals-before-listener");
 				if ( IDirectSound3DListener_SetPosition( g_SoundInfo.lpDirectSound3DListener, 0.0f, 0.0f, 0.0f, DS3D_DEFERRED ) == DS_OK )				//lpDirectSound3DListener의 위치 설정(default:X:0,Y:0,Z:0)
 				{
 					if( IDirectSound3DListener_SetDistanceFactor( g_SoundInfo.lpDirectSound3DListener, 1.f, DS3D_DEFERRED ) == DS_OK )					//거리의 디폴드 단위 한 도트당 50Cm 미터임
@@ -739,26 +821,28 @@ InitFixedSounds( void )		//정적로딩 wave 화일을 스타틱 버퍼 생성/저장
 
 	FreeFixedSounds( );
 
+	int loaded = 0;
 	for( index=0 ; index < MAX_SOUND ; index++ )
-	{			
+	{
+		if( g_soundPreloadStop ) break;
 		if( g_SoundList[index].static_Sound )
-		{		
+		{
 			wsprintf( szFilePath, "%s/sound/%s", GetCurrentWorkingDirectory(), g_SoundList[index].sound_FileName);
-				
 			if ( WaveInit( &g_SoundInfo.lpWaveData[ index ], g_SoundInfo.lpDirectSound, szFilePath ) == FALSE )
-			{	
+			{
 				//bRetVal = FALSE;
 				//break;
 				continue;
-			}	
-				
+			}
 			if ( !WaveGetBuffers( g_SoundInfo.lpWaveData[ index ], &g_SoundInfo.lpDirectSoundBuffer[ index ], &g_SoundInfo.lpDirectSound3DBuffer[ index ] ) )
-			{	
+			{
 				bRetVal = FALSE;
 				break;
-			}	
-		}		
-	}			
+			}
+			loaded++;
+		}
+	}
+	{ char sb[96]; sprintf(sb, "loaded=%d stop=%d", loaded, (int)g_soundPreloadStop); WideTrace("SND", sb); }
 	return	bRetVal;
 }				
 
@@ -803,6 +887,7 @@ FreeAutoSounds( int index )
 
 void	SetListener( int x, int y )
 {
+	if ( !g_SoundInfo.bInitialized || g_SoundInfo.lpDirectSound3DListener == NULL ) return;
 	IDirectSound3DListener_SetPosition( g_SoundInfo.lpDirectSound3DListener, P2M( x * TILE_SIZE ), P2M( y * TILE_SIZE ), 0.f, DS3D_IMMEDIATE );
 }
 
@@ -985,6 +1070,7 @@ PlayWave( int index, int x, int y, BOOL flag )
 
 	if ( g_SoundInfo.bInitialized )
 	{
+		{ static int s_playTrace = 0; if ( s_playTrace < 32 ) { s_playTrace++; char pb[96]; sprintf(pb, "idx=%d", index); WideTrace("SND_PLAY", pb); } }
 		if( g_SoundInfo.lpDirectSound3DBuffer[ index ] )
 		//if ( IDirectSound3DBuffer_SetPosition( g_SoundInfo.lpDirectSound3DBuffer[ index ], P2M( x * TILE_SIZE ), P2M( y * TILE_SIZE ), D3DVAL( 1 ), DS3D_DEFERRED ) == DS_OK )
 		if ( IDirectSound3DBuffer_SetPosition( g_SoundInfo.lpDirectSound3DBuffer[ index ], x/SoundRangeX,y/SoundRangeY/*P2M( x*3 ), P2M( y*3 )*/, D3DVAL( 0 ), DS3D_DEFERRED ) == DS_OK )	// LTS SOUND
@@ -1008,6 +1094,7 @@ PlayWave( int index, int x, int y, BOOL flag )
 void
 StopWave( int index )
 {
+	if ( !g_SoundInfo.bInitialized ) return;
 	if( index == SN_START )
 	{
 		StartSound(1); 
@@ -1020,6 +1107,7 @@ StopWave( int index )
 void
 MoveWave( int index, int x, int y )
 {
+	if ( !g_SoundInfo.bInitialized ) return;
 	if( g_SoundInfo.lpDirectSound3DBuffer[ index ] )
 		IDirectSound3DBuffer_SetPosition( g_SoundInfo.lpDirectSound3DBuffer[ index ], P2M( x * TILE_SIZE/4 ), P2M( y * TILE_SIZE/4 ), D3DVAL( 1 ), DS3D_IMMEDIATE );
 } 
@@ -1067,6 +1155,7 @@ BOOL IsPlaying( int index )			//린턴값이 true->플레이중임 / false->Not playing
 {	
 	DWORD	dwStatus;
 	
+	if ( !g_SoundInfo.bInitialized ) return FALSE;
 	if ( g_SoundInfo.lpDirectSoundBuffer[ index ] == NULL )		//버퍼가 비어 있는 경우(사우드 소스가 로딩이 안된 상태)
 	{
 		////////////////////// SoundUp lkh 수정 ////////////////////////

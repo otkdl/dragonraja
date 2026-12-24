@@ -41,6 +41,7 @@ extern long					g_pointMouseX, g_pointMouseY;
 extern int					g_WindowOuterW;
 extern int					g_WindowOuterH;
 extern void					ApplyWindowOuterSize(int outerMode);
+extern int					DrBootDelay(int legacyMs);
 extern void					MapClientToLogic(int* px, int* py);
 extern int					g_nLButtonState, g_nRButtonState;
 extern int					g_nLDButtonState, g_nRDButtonState;

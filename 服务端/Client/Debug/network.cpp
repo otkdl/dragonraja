@@ -214,7 +214,7 @@ int ClearServer( t_connection *c )
 //---------------------------------------------------------------------------------
 bool Initialize( void )
 {	
-	::Sleep(300);
+	::Sleep( DrBootDelay(300) );
 	::WSACleanup();
 	WSADATA WSAData = {0,};
 	if(::WSAStartup(WINSOCK_VERSION, &WSAData))//스타트업
@@ -230,7 +230,7 @@ void Release( t_connection *c )
 {	
 	ClearServer( c );
 	WSACleanup( );
-	Sleep(1000);
+	Sleep( DrBootDelay(1000) );
 };		
 	
 		
