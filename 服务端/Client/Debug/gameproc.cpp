@@ -4524,30 +4524,41 @@ void smallmap_CalcOrder( void )
 	}			
 				
 	// front
-	for ( j = 0; j < g_Map.wScreenHeight; j++ )
-	{		
-		for ( i = 0; i < g_Map.wScreenWidth; i++ )
-		{	
-			lpTile = &TileMap[ g_Map.x + i ][ g_Map.y + j ];
-			
-			if ( lpTile->front )
+#ifdef GM_DEV_BUILD
+	if (GmDevMapActive())
+	{
+		// M4b-fix: front-layer tiles are sorted by world coordinate; use the
+		// panned camera tile range (same as MapDisplay) so trees/fences shift
+		// together with the ground and newly exposed tiles are covered.
+		int sx = Mapx / TILE_SIZE, sy = Mapy / TILE_SIZE;
+		for ( j = 0; sy + j < g_Map.file.wHeight; j++ )
+		{
+			int ty = sy + j;
+			if ( ty * TILE_SIZE - Mapy >= GAME_SCREEN_YSIZE ) break;
+			for ( i = 0; sx + i < g_Map.file.wWidth; i++ )
 			{
-				if( g_OrderInfo.count >= MAX_ORDERTABLE ) break;
-				o = &g_OrderInfo.order[ g_OrderInfo.count ];
-				o->wType	= SPRITETYPE_TILE;
-				o->x		= (g_Map.x + i) * TILE_SIZE;
-				o->y		= (g_Map.y + j ) * TILE_SIZE;
-				o->offset	= (lpTile->frontoffset ) * TILE_SIZE + TILE_SIZE;
-				o->height	= 0;
-				o->lpvData	= lpTile;
-				o->show			= 1;
-				o->sort			= 1;
-		
-				g_OrderInfo.count++;
+				int tx = sx + i;
+				if ( tx * TILE_SIZE - Mapx >= SCREEN_WIDTH ) break;
+				lpTile = &TileMap[ tx ][ ty ];
+				if ( lpTile->front )
+				{
+					if( g_OrderInfo.count >= MAX_ORDERTABLE ) break;
+					o = &g_OrderInfo.order[ g_OrderInfo.count ];
+					o->wType	= SPRITETYPE_TILE;
+					o->x		= tx * TILE_SIZE;
+					o->y		= ty * TILE_SIZE;
+					o->offset	= (lpTile->frontoffset ) * TILE_SIZE + TILE_SIZE;
+					o->height	= 0;
+					o->lpvData	= lpTile;
+					o->show			= 1;
+					o->sort			= 1;
+					g_OrderInfo.count++;
+				}
 			}
-		}	
-	}			
-			
+		}
+	}
+	else
+#endif
 	// sorting...
 	for ( i = 0; i < g_OrderInfo.count - 1; i++ )
 	{		

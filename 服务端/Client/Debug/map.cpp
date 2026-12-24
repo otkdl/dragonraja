@@ -26,6 +26,9 @@
 #include "House.h"
 #include "CharDataTable.h"
 #include "SmallMenu.h"
+#ifdef GM_DEV_BUILD
+#include "GmDevMap.h"
+#endif
 
 #include "crtdbg.h"
 #include "LottoMgr.h"//soto-030501
@@ -442,6 +445,23 @@ void  MapDisplay( int nType )
 	int				mapTileWidth,mapTileHeight;
 	int				displayPoint_X=0,displayPoint_Y=0;
 
+#ifdef GM_DEV_BUILD
+	// M4b-fix: while the GM map editor is active the ground/roof/front tiles must
+	// follow the same pixel camera origin (Mapx/Mapy) as entities/overlays, so
+	// arrow-key panning moves the whole ground instead of only the markers.
+	if (GmDevMapActive())
+	{
+		mapx = Mapx / TILE_SIZE;
+		displayPoint_X = mapx * TILE_SIZE - Mapx;
+		mapTileWidth = SCREEN_WIDTH;
+		mapy = Mapy / TILE_SIZE;
+		displayPoint_Y = mapy * TILE_SIZE - Mapy;
+		mapTileHeight = GAME_SCREEN_YSIZE;
+		temp_X = mapx;
+		temp_Y = mapy;
+	}
+	else
+#endif
 	if(g_Map.oX==0)
 	{
 		mapx		= g_Map.x;
@@ -489,6 +509,7 @@ void  MapDisplay( int nType )
 	{	
 		for ( x = displayPoint_X; x < mapTileWidth ; x += TILE_SIZE, mapx ++ )
 		{
+			if (mapx < 0 || mapy < 0 || mapx >= g_Map.file.wWidth || mapy >= g_Map.file.wHeight) continue;
 			t = &TileMap[ mapx ][ mapy ];
 			switch( nType )
 			{

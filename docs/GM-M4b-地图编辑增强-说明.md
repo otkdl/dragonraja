@@ -13,7 +13,7 @@
   - `刷怪点编辑（F10）`（直接进入刷怪模式）
   - `还原上次地图修改（Z）` / `恢复原始地图（Shift+Z）` / `切换自绘/原生外观`
 - 退出仍用 `F10` / `Esc`；`Z` 撤销上次、`Shift+Z` 恢复原始、`R` 重新同步。**刷怪模式**的 `Z` / `Shift+Z` / `R` 作用于刷怪 overlay 自己的 undo 栈。
-- 方向键（`Shift` 加速）在编辑模式移动镜头（10 / 24 px 每帧），限制在地图边界内；退出时镜头回正到角色居中；鼠标拾取/点击使用同一镜头坐标（实机验证）。
+- 方向键（`Shift` 加速）在编辑模式移动镜头（10 / 24 px 每帧），限制在地图边界内；**地面、roof、front 层与物件/人物/属性叠加层一起按同一相机原点平移**（M4b-fix：`MapDisplay` 与 `smallmap_CalcOrder` 在编辑模式改用 `Mapx/Mapy` 像素相机计算 tile 范围，边界外补绘；实机 700ms 右移 120px 截图 `camfix-pan-before/after.png`：地面、树/围栏、帐篷、NPC、属性斜线全部同步移动）；退出时镜头回正到角色居中（`GM_MAP editor exit` 后 mapxy=2432,608 基线）；鼠标拾取/点击使用同一镜头坐标（实机验证）。
 - 输入法注意：中文 IME 激活时字母快捷键可能被聊天框/候选窗吞掉（实机复现）；请切到英文输入（Shift / Ctrl+Space）或使用界面按钮。`F10`、`Tab`、方向键、数字不被 IME 影响。M4b 地表/物件/刷怪模式已补鼠标按钮作为回退。
 
 ## 2. 地表纹理绘制（MODE_GROUND）
@@ -68,7 +68,7 @@
 
 | 产物 | 路径 | 大小 | SHA256 |
 |---|---|---|---|
-| 客户端 `dragonraja-gm.exe`（M4b 最终） | `D:\BuildTools\gm-map-build\out\` | 4,525,056 B | `7E8FA3EEA6A309F77657AF440FD9CE4A364361868644B01CA756B8D0225A7331` |
+| 客户端 `dragonraja-gm.exe`（M4b 最终） | `D:\BuildTools\gm-map-build\out\` | 4,525,056 B | `0EDDB9C24E914A1063F8BEBB06B9CD110E00F52EFF2B75ADA71AED74008BB766` |
 | 服务端 `MapServer.exe`（M4b + 本机 ODBC DSN 补丁） | `D:\BuildTools\m4b-spawn-build\out-root\out\` | 1,750,528 B | `FBC1D30EF7BDDB95590FC3F85DB65BDEB94F5B0977A0F10A2F0ACBBA1F9E6447` |
 
 - 服务端源码 = `D:\Dragonraja-worktrees\gm-map-editor` 当前 M4b 改动 + 本机未提交 `D:\BuildTools\quick8-test-env\map-odbc-dsn.patch`（ODBC DSN 分支）；构建副本 `D:\BuildTools\m4b-spawn-build\src`；不改 worktree 的 ODBC 文件。客户端源码 = worktree 当前改动（无 /utf-8；GmDevMap.cpp 保持 UTF-8 BOM）。

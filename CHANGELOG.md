@@ -1,5 +1,12 @@
 ﻿# 更新记录
 
+## 2026-12-25（M4b-fix：方向键移镜头时地面/前景同步移动）
+
+- 问题：F10 编辑模式方向键只改了 `Mapx/Mapy`（物件、人物、属性叠加、光标跟随），`MapDisplay` 仍以 `g_Map.x/oX` 为原点画地面/roof/front，`smallmap_CalcOrder` 的 front 层 tile 也仍取 `g_Map.x/y` 范围，导致地面不动、标记漂移，无法判断落笔位置。
+- 修复：`map.cpp` 的 `MapDisplay` 在 `GmDevMapActive()` 时改用像素相机 `Mapx/Mapy` 计算起始 tile、负偏移与补绘范围（含边界检查）；`gameproc.cpp` 的 `smallmap_CalcOrder` front tile 在编辑模式下同样使用相机 tile 范围。普通游戏渲染路径不变。
+- 实机：`camfix-pan-before.png` → 右移 700ms（mapxy 2432,608→2552,608，+120px）→ `camfix-pan-after.png`：地面、树/围栏、帐篷、NPC、属性斜线一起平移，右侧新 tile 正常补绘；左移回基线；`GM_MAP editor exit` 后 mapxy 回 2432,608；鼠标 cursor 跟随。
+- 客户端 SHA256 更新为 `0EDDB9C24E914A1063F8BEBB06B9CD110E00F52EFF2B75ADA71AED74008BB766`（4,525,568 B）；共享 `gm-client` 已替换，服务端 `FBC1D30E…` 不变。
+
 ## 2026-12-25（M4b 地图编辑增强）
 
 - **镜头**：F10 编辑模式方向键（Shift 加速 10/24px per frame）自由移镜头、地图边界 clamp；Esc/F10 退出回正到角色居中；鼠标拾取与镜头一致。
@@ -8,7 +15,7 @@
 - **刷怪点**：新增 MODE_SPAWN + 顶部菜单入口；显示 326 个 SKB 点（266 可编辑 + 60 只读）；选点后换怪（293 个怪物模板，等级/中文/English）、数量 1..20、范围 0..10、刷新 5..3600s（0=经典）、新增/启停/还原/删除、Z/Shift+Z；全局默认弹窗（overlay 总开关/默认值/上限）→ `MAP_SPAWN_GLOBAL`，按图 overlay `gm-spawn-overlay/<mapkey>.gm-spawn.txt` + 独立 undo + `MAP_SPAWN_EDIT`；运行时 `GmSpawnEditor` 清旧活体补位、按秒重生；原 `.skb`/DB/hunt/event 不改。
 - **顶部 GM 菜单**：`物件替换/复制（F10）`、`地表纹理绘制（F10）`、`刷怪点编辑（F10）`（保留打开/关闭地图编辑、还原、恢复、切换外观）。
 - **数据**：客户端 `data/gm-monsters.tsv`（397，工作中文别名）、`gm-objects.tsv`（3209；142 已用别名）、`gm-thumbs/obj`（3209 BMP）、`gm-thumbs/tile`（435 BMP + `gm-ground-tiles.tsv`）；需随 exe 部署，不是仓库文件。
-- **构建**：客户端 `dragonraja-gm.exe` SHA256 `7E8FA3EEA6A309F77657AF440FD9CE4A364361868644B01CA756B8D0225A7331`（4,525,056 B）；服务端 `MapServer.exe` SHA256 `FBC1D30EF7BDDB95590FC3F85DB65BDEB94F5B0977A0F10A2F0ACBBA1F9E6447`（1,750,528 B，含本机 ODBC DSN 补丁）。隔离 QA 见 `D:\BuildTools\qa-m4a\REPORT-m4b.md`（地面/刷怪全过；物件 picker 通过、替换链待补验；custom enabled bug 已修并复测；相机见 REPORT-m4a-camera-pan.md）。限制/未做见 [M4b 说明](docs/GM-M4b-地图编辑增强-说明.md)。
+- **构建**：客户端 `dragonraja-gm.exe` SHA256 `0EDDB9C24E914A1063F8BEBB06B9CD110E00F52EFF2B75ADA71AED74008BB766`（4,525,056 B）；服务端 `MapServer.exe` SHA256 `FBC1D30EF7BDDB95590FC3F85DB65BDEB94F5B0977A0F10A2F0ACBBA1F9E6447`（1,750,528 B，含本机 ODBC DSN 补丁）。隔离 QA 见 `D:\BuildTools\qa-m4a\REPORT-m4b.md`（地面/刷怪全过；物件 picker 通过、替换链待补验；custom enabled bug 已修并复测；相机见 REPORT-m4a-camera-pan.md）。限制/未做见 [M4b 说明](docs/GM-M4b-地图编辑增强-说明.md)。
 
 ## 2026-12-24（GM 地图编辑 M4a）
 
