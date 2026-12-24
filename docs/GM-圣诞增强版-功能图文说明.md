@@ -2,7 +2,13 @@
 
 ![GM 圣诞增强版首图](images/gm-hero.png)
 
-本说明对应 `main` 分支 **2026-12-24** 的「GM 圣诞增强版」。在保留原版登录、选角、地图、战斗、网络协议与数据库结构的前提下，本版新增了 GM 工具链、自绘 8 方向圣诞老人外观、原生 `[龙族官方]` / 自绘 `[GM]` 并存、F9 外观切换、固定拐杖糖战斗动作，并修复了输入法切换卡死、关窗存档污染、启动慢等问题。
+本说明对应 `main` 分支 **2026-12-24** 的「GM 圣诞增强版」。在保留原版登录、选角、地图、战斗、网络协议与数据库结构的前提下，本版新增了 GM 工具链、自绘 8 方向圣诞老人外观、原生 `[龙族官方]` / 自绘 `[GM]` 并存、F9 外观切换、固定拐杖糖战斗动作、16:9 适配，并修复了输入法切换卡死、切窗返回冻结、关窗存档污染、启动慢等问题。
+
+**动态演示（GIF）**
+
+![GM 工具演示](images/gm/gm-showcase.gif)
+
+![圣诞老人演示](images/gm/santa-showcase.gif)
 
 > 快速入口：`F9` 呼出 GM 面板 → `外观显示` 切换自绘/原生 → 点 HUD 右下 `和平` 切 `战斗` → 靠近并点击怪物，即出现持杖战斗与挥杖动作。
 
@@ -20,6 +26,17 @@ GM 模式沿用游戏原生 **counselor** 身份，而不是另造一套角色�
 - 断线 / 关窗保存同样走 save mask：`updateCharacterStatusToLoginServer`（DBDemon `CMD_UPDATE_CHAR_DB`）写入原始 identity；**ON 状态直接关窗也不会把 `65539/114/1` 写进 DB**。
 
 相关提交：`659ca91`、`8ee2107`、`05d9510`、`e48bd89`；合并记录 `1e8d71a`、`70af92f`、`c18e41d`。
+
+### 1.1 GM 工具与登录器（gm-launcher）
+
+GM 工具链在 `tools/gm-client/`，**登录器**是 `start-gm-client.cmd` + `gm-launcher.ps1`（本地控制台启动器，不是另一个 GUI 程序）：
+
+- **启动器** `gm-launcher.ps1` / `start-gm-client.cmd`：双击启动；拒绝从共享普通客户端目录 `D:\DragonRajaClient` 启动；优先选择 `dragonraja-gm.exe`；确保本机 `gm-token.txt`（32 字节随机 hex，不入库）；生成/更新 `gm-dev.txt`（`enable_menu=1`、`gm_mode_default=1`、`gm_visual=1`、audit dir、loopback admin ports）；只保留 `127.0.0.1` 上实际监听的 AdminControl 端口；检查 Agent/Proxy 端口；写 `launcher.log`、`last-launch.json`、`gm-admin-ports.json`；最后在隔离目录启动客户端。
+- **参数**：`-Fullscreen` / `-f`、`-NoGmMode`、`-GmModeDefault 0|1`、`-DryRun`、`-NoServerCheck`、`-StrictServer`、`-Wait`、`-Executable <name>`、`-ServerRoot <path>`。
+- **隔离安装** `setup-gm-client.ps1`：创建独立 GM 客户端目录（6 个大型只读 junction + 9 个本地可写目录 + 根文件/启动器），不改共享客户端资源。
+- **构建 / 验证**：`build-gm.ps1 -DevMode`（`GM_DEV_BUILD` 客户端，非 DevMode 为 baseline）；`build-gm-server.ps1`（GM MapServer，仅构建）；`verify-gm-client-m1.ps1`、`verify-gm-client-m22-dual.ps1`（冒烟与双端验证）。
+- **游戏内入口**：F9 GM 面板 + 顶栏 `GM` 菜单（打开 GM 面板 / 连接与状态 / 通道自检 / 审计目录 / 客户端目录 / 启动器日志 / 关于）；本机 token-HMAC 自操作通道、逐请求审计、旧 debug CMD 默认门控。
+- 详细工具说明见 [`tools/gm-client/README.md`](../tools/gm-client/README.md)。
 
 ---
 
@@ -123,6 +140,15 @@ GM 模式沿用游戏原生 **counselor** 身份，而不是另造一套角色�
 - 次因：`WA_ACTIVE` 未重置 `FrameMgr` 时间基，长时间失焦后 `skipCount=dwTimeGab/60` 巨大；已所有激活路径 `InitTime()` 并 cap。
 - 修复（`0f6e477`）：windowed 失焦不再 Cleanup DD（fullscreen 保持原逻辑）；windowed back 按 CPU canvas 1280×720 创建；WA_ACTIVE / ACTIVATEAPP / CLICKACTIVE 统一 `InitTime` + `SetCursor(NULL)`；主 WndProc 与 6 个 EDIT 子类拦截 `WM_SETCURSOR → SetCursor(NULL)`。
 - 验证：旧版 trace `pitch=1600 need=2560 upload_FAIL`；新版 trace `upload ok=54 fail=0 / FLIP hr0=332 fail=0`，L1 快速切窗 ≥10 次后登录页正常、输入有效；最终 exe `2A6E39DB` 在 3s / 30s 失焦返回后点击登录 514–544ms 进入选角，3s 返回 OS cursor flags=0（由游戏自绘手型）。**残余**：QA 自动化未能稳定完成世界内／2min 全循环（回程被其他窗口抢前台）；fullscreen 未验证。
+
+### 5.5 16:9 分辨率适配（1280×720 / 无边框全屏）
+
+16:9 适配随 main 一起提供（不是仅 GM 面板）：
+
+- **逻辑画布**：RGB565 CPU 画布按 1280×720（16:9）运行期布局渲染（B1/B2）；窗口默认 1280×720，F11 或 `-Fullscreen / -f` 可切换**无边框原生全屏**：720p 逻辑画面按显示器比例拉伸，鼠标坐标与命中矩形同步重映射（B7）。
+- **界面锚定**：主 HUD 左右锚定与命中同步（B3）；商店/背包/队伍/大地图浮窗/确认框按运行期宽度居中或右缘锚定（B4）；登出确认独立居中；战斗快捷红剑图标锚定真实末尾（B3F）。
+- **渲染 / 可见性**：CPU→DDraw back 按实际画布尺寸与 pitch 上传（B1/B8 hotfix）；进入世界相机直接对齐主角；`Mapx/Mapy` 与 DirectInput 状态解耦，修复进图偶发 actor/NPC 不显示（B8/B8-fix）；服务端 AOI 宽屏与高水位扫描（`1a12682`/`38ca987`）。
+- **验证范围**：1280×720 窗口/全屏实机通过（task-39/41 及后续回归）；`GmDevPanelLayoutTest` 53 checks PASS；**1920×1080 实机未单独验收**（按同一 720p 逻辑画布拉伸 + 鼠标映射；列为残余）。
 
 ---
 

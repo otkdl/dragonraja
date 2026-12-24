@@ -8,15 +8,22 @@
 
 ![龙族 GM 圣诞增强版效果图](docs/images/gm-hero.png)
 
-> **2026-12-24 · GM 圣诞增强版**：F9 GM 面板、自绘 8 方向圣诞老人、金色 `[GM]` 与原生 `[龙族官方]` 并存、F9 自绘 / 原生外观切换、固定拐杖糖战斗动作，以及 IME 切换卡死、切窗返回冻结 / 无鼠标、关窗存档污染、启动慢修复。完整图文说明见 [GM 圣诞增强版 · 功能图文说明](docs/GM-圣诞增强版-功能图文说明.md)。
+## 2026-12-24 · GM 圣诞增强版
 
-| 自绘模式（`[GM]` + 原生标签并存） | F9 `外观显示` 切换 |
-|---|---|
-| ![自绘模式](docs/images/gm/gm-custom-coexist.png) | ![F9 外观显示](docs/images/gm/gm-f9-toggle.png) |
+**GM 工具演示**：F9 面板 / 外观显示切换 / 自绘与原生对比 / GM OFF
 
-| 8 方向自绘待机素材 | 真实攻击：举杖 → 挥杖 → 回战斗待机 |
-|---|---|
-| ![8方向待机](docs/images/gm/gm-santa-8dir-idle.png) | ![攻击序列](docs/images/gm/gm-attack-sequence.png) |
+![GM 工具演示](docs/images/gm/gm-showcase.gif)
+
+**圣诞老人演示**：8 方向待机与步态 / 固定拐杖糖战斗
+
+![圣诞老人演示](docs/images/gm/santa-showcase.gif)
+
+- **GM 工具 / 登录器**：`gm-launcher.ps1` + `start-gm-client.cmd`（隔离客户端、token、审计口、服务检查、日志）；F9 面板：GM ON/OFF、可见性、Who/Where 只读审计；GM ON 自动接原生 counselor（Santa + `[龙族官方]` + 不招怪/免伤）；GM OFF 恢复原身份。
+- **自绘 Santa**：Seedance 8 方向（idle / walkA / walkB / battle / attack1 / attack2）；固定脚底锚点与高度、步态循环、落地影；金色 `[GM]` 与原生 `[龙族官方]` 并存；F9 `外观显示` 即时切换自绘 / 原生（仅外观）。
+- **战斗**：`BATTLE_NONE` 持杖战斗待机；`ATTACK_*` / `THROW` / `MAGIC_*` 举杖 → 挥杖；真实 `THROW18` 修正为 `cf0` 蓄力、`cf≥1` 击打（原“主要都在举杖”）。
+- **16:9**：1280×720 逻辑画布；HUD / 弹窗 / 商店 / 大地图 / 队伍背包 / 快捷栏运行期锚定；`F11` 或 `-Fullscreen` 无边框 720p 拉伸全屏 + 鼠标重映射；宽屏 AOI 与 actor 可见性修复。
+- **稳定性**：IME 切换卡死、切窗返回冻结 / 无鼠标 / 白光标、GM ON 关窗写库、启动慢（2137ms vs 25984ms）。
+- 更多：[GM 工具与登录器](tools/gm-client/README.md) · [完整图文说明](docs/GM-圣诞增强版-功能图文说明.md) · [CHANGELOG](CHANGELOG.md)。
 
 ## 配套客户端下载
 

@@ -1,6 +1,6 @@
-﻿# GM 开发客户端工具（M0 → M1）
+# GM 开发客户端工具（M0 → M2.2c）
 
-位于 `feature/gm-dev-client` 分支，与普通客户端/普通构建完全隔离。M0 做基线构建、独立客户端目录、启动器与盘点；**M1 已完成**：`GM_DEV_BUILD` 中文壳菜单、只读状态/自检、本机 token GM 通道、逐请求审计、旧无鉴权 debug CMD 门控。
+已合并至 `main`（M0–M2.2c），与普通客户端/普通构建完全隔离。M0 做基线构建、独立客户端目录、启动器与盘点；M1 完成 `GM_DEV_BUILD` 中文壳菜单、只读状态/自检、本机 token GM 通道、逐请求审计、旧无鉴权 debug CMD 门控；M2.1 增加 F9 GM 面板与默认 GM 模式；M2.2 增加可见性 / Who / Where；M2.2b 接入原生 counselor 仇恨例外与 save mask；M2.2c 增加自绘 8 方向 Santa、`[GM]`/`[龙族官方]` 并存、F9 外观切换与固定拐杖糖战斗。完整图文见 [`docs/GM-圣诞增强版-功能图文说明.md`](../../docs/GM-圣诞增强版-功能图文说明.md)。
 
 - M1 结果与证据：[`docs/gm-client/M1-实施与自检报告.md`](../../docs/gm-client/M1-实施与自检报告.md)
 - 下一批（GM 模式默认开启、游戏内浮层面板、圣诞装/可见性/灵魂/移速、旧功能候选）：[`docs/gm-client/M2-后续功能设计与拆单.md`](../../docs/gm-client/M2-后续功能设计与拆单.md)

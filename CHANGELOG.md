@@ -2,6 +2,8 @@
 
 ## 2026-12-24（GM 圣诞增强版）
 
+- GM 工具/登录器：`tools/gm-client/`（`start-gm-client.cmd` / `gm-launcher.ps1`、隔离 `setup-gm-client.ps1`、`build-gm.ps1`、双端验证脚本）纳入图文说明；登录器负责 token、`gm-dev.txt`、AdminControl 端口发现、服务检查与日志。
+- 16:9 适配：1280×720 逻辑画布，HUD/弹窗/商店/大地图/队伍背包/战斗快捷栏运行期锚定；`F11` / `-Fullscreen` 无边框 720p 拉伸全屏与鼠标映射；服务端宽屏 AOI 与 actor 可见性修复。
 - 新增 F9 GM 面板/会话：GM ON/OFF、可见性隐藏/显示、Who/Where 只读审计查询；默认进入自动 ON。
 - GM ON 接入原版 counselor：原生圣诞老人装与 `[龙族官方]`、怪物不主动攻击/免伤；OFF/Reset 恢复原身份；ON 直接关窗通过 DBDemon save mask 保持 DB `3/11/0`。
 - 新增自绘 8 方向 Seedance 圣诞老人（idle / walkA / walkB / battle / attack1 / attack2）：固定脚底锚点与高度、`[walkA, idle, walkB, idle]` 步态、脚底软影与落地影修复。
