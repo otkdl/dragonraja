@@ -379,8 +379,13 @@ InitDirectDraw( HWND hWnd, LPDIRECTDRAWINFO lpDirectDrawInfo )
 		ddsd.dwSize = sizeof( ddsd );
 		ddsd.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
 		ddsd.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
-		ddsd.dwWidth = SCREEN_WIDTH;
-		ddsd.dwHeight = SCREEN_HEIGHT;
+		// FOCUS-FIX: presentation back buffer always matches canonical 1280x720 CPU canvas,
+		// not WideStartUi's temporary 800x600 logical layout (1600 pitch -> UploadCanvasToBack fail).
+		{
+			drt::RGB565View cv;
+			if( DRT_GetView( &cv ) && cv.valid() ) { ddsd.dwWidth = cv.width; ddsd.dwHeight = cv.height; }
+			else { ddsd.dwWidth = SCREEN_WIDTH; ddsd.dwHeight = SCREEN_HEIGHT; }
+		}
 		ddsd.ddpfPixelFormat.dwSize = sizeof( DDPIXELFORMAT );
 		ddsd.ddpfPixelFormat.dwFlags = DDPF_RGB;
 		ddsd.ddpfPixelFormat.dwRGBBitCount = 16;
