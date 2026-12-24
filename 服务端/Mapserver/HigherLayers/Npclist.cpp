@@ -78,6 +78,7 @@ void RemoveNPCList(int Num)
 		}
 	case GT_SCRIPT:
 	case GT_SKILL_SUMMON:
+	case GT_MERCENARY:
 	case GT_SCENARIO_MONSTER:
 	case GT_EVENT_NPC:
 	case GT_HUNT_MONSTER:

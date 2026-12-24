@@ -1,0 +1,17 @@
+; task-79 mercenary first slice -- optional runtime config.
+; Copy to <GameServerDataPath>\mercenary.ini.  Missing file = defaults below.
+; DB table is NOT auto-created by default: run sql/mercenary-schema.sql explicitly
+; on the isolated test DB first.  AutoMigrate=1 is for throwaway test DBs only.
+[mercenary]
+Enabled=1
+AutoMigrate=0
+ExpPercent=25
+MaxLevel=100
+FollowGapTiles=4
+AggroRangeTiles=10
+BarNpcNo=76
+HospitalNpcNo=79
+InteractRangeTiles=8
+ReviveCost=0
+MaxPerMap=64
+AttackIntervalMs=1800

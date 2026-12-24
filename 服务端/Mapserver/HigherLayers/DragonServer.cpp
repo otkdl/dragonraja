@@ -11,6 +11,7 @@
 #include "WeatherControl.h"
 #include "Map.h"
 #include "Chatting.h"
+#include "MercenaryManager.h"
 
 #include "RajaSystem.h"
 #include "SealStoneGameServer.h"
@@ -1310,6 +1311,12 @@ int HandleCommand( int cn, t_packet *packet)
 				::CheckChatingData( ch->Name, packet->u.client_chat_data.text);
 				::ConvString( packet->u.client_chat_data.text );
 				ch->attackedblock = 0;
+				
+				if ((packet->u.client_chat_data.type == CHATTYPE_NORMAL || packet->u.client_chat_data.type == CHATTYPE_MERCHANT_BBS) &&
+					MercenaryHandleChat(cn, packet->u.client_chat_data.text))
+				{
+					break;
+				}
 				
 				switch (packet->u.client_chat_data.type)
 				{

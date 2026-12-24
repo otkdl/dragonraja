@@ -4,6 +4,7 @@
 
 #include "..\stdafx.h"
 #include "CharInfo.h"
+#include "MercenaryManager.h"
 #include "../../Library/Shared/OperationsRates.h"
 
 #include "CItem.h"
@@ -435,6 +436,7 @@ int CCharInfo::GetWeaponSkill()
 
 int CCharInfo::GetNpcAttack() const
 {	//< CSD-031007 : NPC ??? ???
+	if (MercenaryIsEntity(this)) return MercenaryGetAttackPower(this);
 	int nRandom = 0;
 	
 	if (NPC_Gen_Ref[npc_index].nStrikeRandom != 0)
@@ -453,6 +455,7 @@ int CCharInfo::GetNpcAttack() const
 
 int CCharInfo::GetNpcDefence() const
 {	//< CSD-021019 : NPC ??? ???
+	if (MercenaryIsEntity(this)) return MercenaryGetDefenceValue(this);
 	return NPC_Gen_Ref[npc_index].nPhysical;
 }	//> CSD-021019
 

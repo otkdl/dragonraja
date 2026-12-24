@@ -14,6 +14,7 @@
 #include "AIDefine.h"
 #include "LTSSupport.h"			// LTS NEW LOCALWAR
 #include "AIManager.h"
+#include "MercenaryManager.h"
 #include "UserManager.h"
 #include "AdventManager.h"
 #include "ArenaManager.h"
@@ -374,19 +375,9 @@ int NPC_NearBackCh( CHARLIST *n, CHARLIST *ch, int *x, int *y, int dist )
 	int tx, ty;
 	int ttx, tty;
 	
-	if( n->targetid == -1 ) 
-	{
-		//		n->targetid = NPC_IsWhoNearPC( n, 10  );
-		//		if( n->targetid == -1 )  
-		return 0;
-	}
-	
-	// 傍拜 措惑捞 绝绢..
-	if( !connections[n->targetid].dwAgentConnectionIndex || connections[n->targetid].state < CONNECT_JOIN ) return 0;
-	if( connections[n->targetid].chrlst.bAlive >= DEAD_ ) return 0;
-	
-	tx = connections[ n->targetid].chrlst.MoveSx;
-	ty = connections[ n->targetid].chrlst.MoveSy;
+	if( ch == NULL || ch->bAlive >= DEAD_ ) return 0;
+	tx = ch->MoveSx;
+	ty = ch->MoveSy;
 	*x = n->MoveSx;  *y = n->MoveSy;
 	tempdir = NPC_GetDir( tx, ty, n->MoveSx, n->MoveSy );
 	
@@ -636,6 +627,17 @@ int NPC_IsWhoNearPC( CHARLIST *npc, int tilerange  )
 				findch = i;
 			}
 		}
+	}
+	
+	// task-79: player-owned mercenary entities are valid monster targets.
+	for( i = NPC_LIST_START; i < MAX_NPC_LIST; ++i )
+	{
+		CHARLIST *m = &NPCList[i];
+		if( m->bAlive != ALIVE_ || !MercenaryIsEntity(m) ) continue;
+		if( m->GetState() == CON_STONE ) continue;
+		tx = m->X; ty = m->Y;
+		t = (tx-x)*(tx-x) + (ty-y)*(ty-y);
+		if( t < min ) { min = t; findch = i + 10000; }
 	}
 	
 	if( min > (DWORD)(TILE_SIZE * tilerange) * (DWORD)( TILE_SIZE *tilerange) ) 
@@ -1391,6 +1393,7 @@ void NPC_AutoCreate()		// LTS AI2
 	{
 		g_pRegenManager->Regenerate(); 
 	}
+	MercenaryTick(); // task-79 first slice (600ms cadence)
 }	//> CSD-030509
 
 //---------------------------------------------------------------------------------		

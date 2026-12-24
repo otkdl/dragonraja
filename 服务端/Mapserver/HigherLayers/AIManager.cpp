@@ -4,6 +4,7 @@
 
 #include "..\stdafx.h"
 #include "AIManager.h"
+#include "Npclist.h"
 #include "GameplaySafety.h"
 
 #include "AIDefine.h"
@@ -1223,7 +1224,19 @@ inline void CAIManager::TargetMove(CHARLIST* Npc)		// LTS DRAGON MODIFY
 {
 	int TargetX,TargetY;
 	
-	if (NPC_NearCh(Npc,&connections[Npc->targetid].chrlst,&TargetX,&TargetY))
+	// task-79: monster target may be a player connection (targetid < 10000)
+	// or a mercenary NPC (targetid = npcIndex + 10000).
+	CHARLIST *TargetChar = NULL;
+	if (Npc->targetid >= 10000)
+	{
+		int ti = Npc->targetid - 10000;
+		if (ti >= 0 && ti < MAX_NPC_LIST) TargetChar = &NPCList[ti];
+	}
+	else if (Npc->targetid >= 0 && Npc->targetid < DRAGON_MAX_CONNECTIONS)
+	{
+		TargetChar = &connections[Npc->targetid].chrlst;
+	}
+	if (TargetChar != NULL && NPC_NearCh(Npc,TargetChar,&TargetX,&TargetY))
 	{
 		if (NPC_MakePath(Npc,TargetX,TargetY,rand()%6+2))			// 鸥南栏肺 何磐狼 困摹 罚待
 		{
@@ -1893,7 +1906,8 @@ inline void CAIManager::CheckMoveWander(CHARLIST* Npc)
 
 inline void CAIManager::CheckAndModifyTarget(CHARLIST* Npc)
 {
-	LPCHARLIST Target=&connections[Npc->targetid].chrlst;
+	LPCHARLIST Target=GetTarget(Npc->targetid); // task-79: supports player AND mercenary NPC targets
+	if (Target == NULL) return;
 	int TargetX,TargetY;
 	int TargetMoveX=Npc->tx*TILE_SIZE;
 	int TargetMoveY=Npc->ty*TILE_SIZE;
