@@ -679,7 +679,21 @@ void updateCharacterStatusToLoginServer( t_connection c[], int char_id)
 	tp->wsps 				= ch->wsps;
 	
 	tp->Tactics 			= ch->Tactics;				// 锟斤拷锟斤拷锟斤拷 锟斤拷锟斤拷锟斤拷锟?(锟斤拷锟斤拷锟街憋拷 锟斤拷锟斤拷)
-	memcpy( &tp->nation, &ch->name_status, sizeof( DWORD ) );		// 1004 YGI
+// M2.2b: GM mode ON must never persist the transient counselor identity.
+// Normal disconnect goes through this DBDemon packet path (bUseDemon=false),
+// so the same save mask as updateCharacterStatus() is required here.
+DWORD saveNation = 0;
+int saveAccessory[4] = { ch->accessory[0], ch->accessory[1], ch->accessory[2], ch->accessory[3] };
+bool maskedIdentity = GmDevSelfGetPersistedIdentity(char_id, &saveNation, saveAccessory);
+if (maskedIdentity)
+{
+memcpy( &tp->nation, &saveNation, sizeof( DWORD ) );
+MyLog(LOG_NORMAL, "GmDev: save mask applied in CMD_UPDATE_CHAR_DB char=%s nation=%u", ch->Name, (unsigned)saveNation);
+}
+else
+{
+memcpy( &tp->nation, &ch->name_status, sizeof( DWORD ) );		// 1004 YGI
+}
 	tp->Money = ch->Money;
 	tp->Hp = ch->Hp;
 	tp->HpMax = ch->HpMax ;
@@ -708,10 +722,17 @@ void updateCharacterStatusToLoginServer( t_connection c[], int char_id)
 	tp->X = ch->X;
 	tp->Y = ch->Y;
 	
-	tp->accessory[0] = ch->accessory[0];
-	tp->accessory[1] = ch->accessory[1];
-	tp->accessory[2] = ch->accessory[2];
-	tp->accessory[3] = ch->accessory[3];
+if (maskedIdentity)
+{
+for (int ai = 0; ai < 4; ++ai) tp->accessory[ai] = saveAccessory[ai];
+}
+else
+{
+tp->accessory[0] = ch->accessory[0];
+tp->accessory[1] = ch->accessory[1];
+tp->accessory[2] = ch->accessory[2];
+tp->accessory[3] = ch->accessory[3];
+}
 	
 	tp->openhouse		= ch->openhouse;
 	tp->reserved_point  = ch->GetReservedPoint();
