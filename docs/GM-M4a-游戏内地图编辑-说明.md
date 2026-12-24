@@ -303,11 +303,12 @@ O M 42 320 480
 
 | 现象 | 优先检查 |
 |---|---|
-| F10 没反应，或仍触发装备切换 | 是否 `GM_DEV_BUILD` 的 `dragonraja-gm.exe`；是否已进入世界；`gm-dev.txt` 是否存在且 `enable_menu=1`、`gm_enabled=1`；`gm-token.txt` 是否 64 位 hex；客户端 `GM_MAP` trace。 |
+| F10 没反应，或仍触发装备切换 | 是否 `GM_DEV_BUILD` 的 `dragonraja-gm.exe`；是否已进入世界；`gm-dev.txt` 是否存在且 `enable_menu=1`、`gm_enabled=1`；`gm-token.txt` 是否 64 位 hex；客户端 `GM_MAP` trace。真实 F10 是系统键（`WM_SYSKEYDOWN`），旧版 72479234 及以前只接 `WM_KEYDOWN` 会出现按 F10 卡一下然后无反应；请用 77965DB3… 或更新的客户端。顶部 GM 菜单也可用「打开/关闭地图编辑（F10）」。 |
 | 按 F10 弹出“请先在 GM 面板 (F9) 开启 GM 模式” | F9 切 GM ON；或把 `gm-dev.txt` 的 `gm_mode_default=1`；编辑过程中 GM OFF 会自动退出。 |
 | 一直“同步中”，或状态“编辑失败: …” | 看服务端回执：`gm disabled` → `[GmDev] Enabled=1`；`gm not configured`/`token file …` → `TokenFile`；`auth failed` → 两端 token 不一致；`stale timestamp` → 两端时钟相差 >120 秒；`replay` → 重试；`gm mode is off` → GM ON；`map editor not ready` → 服务端未加载好/未启用；`too many warps`/`too many object edits` → 达到上限。 |
 | 重启 MapServer 后改动丢了 | 确认 `[GmDev] Enabled=1`；确认 overlay 文件在 `<资源根>\gm-map-overlay\<mapkey>.gm-map.txt`；启动日志有 `GmMap: loaded overlay ... attrs/tiles/warps/obj`；地图名与 `<mapkey>` 对应。 |
 | 普通客户端看不到改动 | 预期行为：overlay 未发布到普通客户端，需后续发布流程。 |
+| 切换「自绘/原生外观」文字变了但人物不变 | 检查 `gm-client\data\gm_santa_v1.rgba` 与 6 个 `gm_santa_v2_*.rgba` 是否存在；缺资源会加载失败并回落原生外观（本机 gm-client 已补齐）。 |
 | 踩传送点没反应 | 是否踩进触发格（角色移动后所在格 `MoveSx/MoveSy`）；目标地图是否已启动并注册；看 MapServer 日志 `GmMap: warp fired`；目标名只能 `[A-Za-z0-9_.-]`。可先离开触发格再走回，排除 `g_lastWarpTile` 同格跳过；若目标在自身触发矩形内会被跳过；同格只触发一次，需离开再进入。 |
 | `Z` 后后悔，想恢复 | 无 redo。可从 `<AuditDir>\gm-map-backups\<mapkey>\` 的 undo 快照恢复，或重新编辑；`Shift+Z` 会清空全部 undo 快照，请先备份。 |
 | `backup failed` / `overlay write failed` | `AuditDir` 或资源目录不可写、磁盘满、路径被占用；检查目录权限与路径是否存在；这类失败不会把操作报成功。 |
@@ -321,16 +322,22 @@ O M 42 320 480
 
 | 产物 | 路径 | 大小 | SHA256 |
 |---|---|---|---|
-| GM 客户端 `dragonraja-gm.exe`（最终，含光标/F10/编码修复） | `D:\BuildTools\gm-map-build\out\` | 4,469,248 B | `72479234179361387F256EBCF6DC56D65A0CB7B9ECCFC6546B8857F410EA8CB0` |
+| GM 客户端 `dragonraja-gm.exe`（最终，含 F10 系统键/顶部菜单/外观与 GM 徽标修复） | `D:\BuildTools\gm-map-build\out\` | 4,470,784 B | `77965DB3E3DF41001DA8B39854422E24D6E2A9508CE19EBB35FE8FF76AF89F44` |
 | 服务端 `MapServer.exe`（带本机 ODBC DSN 构建补丁） | `D:\BuildTools\qa-m4a\map-server-build\out\` | 1,687,040 B | `83A15201F9443E2CFA65D4C75F9A542EB8471AB8C6F4367ADCDFFBCE6E2642C6` |
 
 - 以上大小与 SHA256 已在本文成稿时对构建产物复核。
 - **本轮实机验证（共享服 `D:\DragonRajaServer`，2026-12-24 23:31–23:36）**：
   - 已将 98 张共享地图的 `MapServer.exe` 升级为 `83A15201…`（1,687,040 B；来源：worktree + 本机未提交 ODBC DSN 补丁 `D:\BuildTools\quick8-test-env\map-odbc-dsn.patch`，在 `D:\BuildTools\qa-m4a\server-src-patched` 构建，不提交该 ODBC 差异），并给 98 份 `MapServer.ini` 追加 `[GmDev]`（Enabled=1 / TokenFile=`D:\DragonRajaGM\gm-client\gm-token.txt` / AuditDir=`D:\DragonRajaGM\audit` / Operator=local-gm / AllowLegacyDebugCmd=0）；旧 exe 备份 `D:\DragonRajaServer\backups\m4a-20261224\MapServer.exe.shared-old`，旧 ini 备份在同目录 `ini\`。只重启 4 张运行图（ma_in/k_sung2/scholium/scholium2），AdminControl 端口 15000/15010/15300/15830。
-  - 客户端 `72479234…` 已部署 `D:\DragonRajaGM\gm-client\dragonraja-gm.exe`（旧 `2A6E39DB` 备份 `.2A6E39DB-pre-m4a.bak`），F9 面板：**GM 模式自动 ON 成功**（`gm mode=1`，审计 seq #1），**鼠标移到面板上游戏手型光标正常跟随**（修复 `MouseProcess` 在面板消费事件前更新 `g_pointMouseX/Y`）。
+  - 客户端 `77965DB3…`（4,470,784 B）已部署 `D:\DragonRajaGM\gm-client\dragonraja-gm.exe`；旧 `72479234` 备份 `.72479234-pre-menu.bak`，旧 `2A6E39DB` 备份 `.2A6E39DB-pre-m4a.bak`，F9 面板：**GM 模式自动 ON 成功**（`gm mode=1`，审计 seq #1），**鼠标移到面板上游戏手型光标正常跟随**（修复 `MouseProcess` 在面板消费事件前更新 `g_pointMouseX/Y`）。
   - F10 进入编辑器成功（`GM_MAP editor enter` / `sync complete`），中文 HUD 正常（修复：字面量为 CP936，改按 CP_ACP 解码）；属性模式左键涂 3×3 禁行：overlay 写入 9 条 `A`、审计 `MAP_ATTR_PAINT`、截图红粉斜线；`Z` 撤销 → overlay 空、`MAP_REVERT last`；Tab→地块：右键吸源格 + 拖动：overlay 写入 19 条 `T`、审计 `MAP_TILE_PAINT`；Tab→传送点：光标处 `N` 新增 → `W 1 168 144 1 1 MA-IN 216 65 warp`、`MAP_WARP_EDIT`；`Shift+Z` → `MAP_REVERT all`、overlay 清空。
   - **尚未实机**：MapObject 选择/移动/复制/删除、踩点传送（`MapMove` 触发）、禁攻/禁魔实战拒绝、重进地图/重启持久化、普通客户端发布。QA 子代理在构建部署阶段 transport 失败，这部分留待补测；不写成通过。
-  - 其它 review 修复：warp `Tick` 不再把 `g_lastWarpTile` 重置为 -1 且跳过“目标落在自身触发格”的自循环；同图 `MapMap` 重载用 `g_MapBuildEpoch` 触发 overlay 重放；F10 退出后 500ms DInput 守卫；`KeyboardProc` 编辑态守卫；对象命中改用真实鼠标像素；HUD 区域不落笔；基地图路径改用 `GetCurrentWorkingDirectory()`。
+  - 其它 review 修复：warp `Tick` 不再把 `g_lastWarpTile` 重置为 -1 且跳过“目标落在自身触发格”的自循环；同图 MapMove 重载用 `g_MapBuildEpoch` 触发 overlay 重放；F10 退出后 500ms DInput 守卫；`KeyboardProc` 编辑态守卫；对象命中改用真实鼠标像素；HUD 区域不落笔；基地图路径改用 `GetCurrentWorkingDirectory()`。
+- **第二轮反馈修复（2026-12-25 00:38–00:41）**：
+  - **F10 真实键盘无效/卡一下**：根因是真实 F10 走 `WM_SYSKEYDOWN`（系统键），原代码只在 `WM_KEYDOWN` 调 `GmDevMapOnKeyDown`；自动化 SendMessage `WM_KEYDOWN` 所以此前测通。`dragon.cpp` 现对 `WM_SYSKEYDOWN` 的 F10 先路由地图编辑/GM 面板并返回 0，同时吞掉 `WM_SYSKEYUP` 的 F10，避免激活窗口菜单；`EnsureEnter` 现在自动收起 F9 面板。真实按键验证：客户端 trace 出现 `GM_MAP editor enter` / `sync complete`，随后用户实际完成了属性涂改与撤销。
+  - **顶部 GM 菜单入口**：`gm_dev_menu.rc` / `resource.h` / `GmDevMenu.cpp` 新增并接线：`打开/关闭地图编辑（F10）`（ID_GM_OPEN_MAP 33045）、`还原上次地图修改（Z）`（ID_GM_MAP_UNDO 33046）、`恢复原始地图（Shift+Z）`（ID_GM_MAP_RESET 33047）、`切换自绘/原生外观`（ID_GM_TOGGLE_VISUAL 33048）；菜单还原在未开编辑时先自动进入并等同步完成后发送，弹出提示与 F10 一致。已确认 4 条菜单字符串编进 exe（UTF-16 资源）。
+  - **切换外观不变**：根因是部署目录 `D:\DragonRajaGM\gm-client\data` 缺少 7 个 Santa 资源（`gm_santa_v1.rgba`、`gm_santa_v2_idle/walk/walkB/battle/attack1/attack2.rgba`），`GmDevVisual_Load()` 加载失败后只会回落原生外观。现已从 `D:\Dragonraja\服务端\Client\Debug` 复制到 `gm-client\data`；重启后自绘 Santa 正常显示，`自定义 ↔ 原版` 可切换。部署注意：**只复制 exe 不够，必须同时部署 `data\gm_santa_*.rgba`**。
+  - **GM 徽标通用于原版模式**：`GmDevVisual_NamePrefixWidth`/`DrawNamePrefix` 改走独立的 `GmDevVisual_GmBadgeFor()`（自己=GM ON；其他 counselor=1），不再依赖自绘 Santa 开关；原版外观下 `[GM]` 仍显示，并与原生 `[龙族官方]` 并存。注意名称标签沿用原版显示规则（悬停/可见时显示）。
+  - 以上客户端改动已提交并推送（待补：原版外观下 `[GM]` 悬停截图、顶部菜单点击的截图级证据；代码路径与资源已核对）。
 - 代码实现范围：服务端 overlay/undo/审计/门控/钩子 + 客户端 F10 编辑器/同步/输入/渲染；普通客户端发布、M4a-2 服务端门/箱物件、跨图实测、RajaGM/AppearanceTool/离线编辑器整合不在本轮。
 
 ---

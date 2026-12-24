@@ -43,7 +43,7 @@
 - **GM 传送点**：`N` 在光标新增 1×1 触发格、右键移动、`T` 切目标预设（MA-IN / RENES_C / BARANTAN）、`G` 设当前图/角色格、`Delete` 删除；踩入触发格后由 MapServer 主循环 `Tick → MapMove` 传送。跨图需目标 MapServer 已启动（隔离环境仅 SCHOLIUM2，跨图实测见后续 QA）。
 - **还原/持久化/门控**：`Z` 还原上一次、`Shift+Z` 恢复原始、`R` 重新同步；overlay 位于 `<资源根>\gm-map-overlay\<map>.gm-map.txt`，改动前快照 `<AuditDir>\gm-map-backups\<map>\undo-*.txt`，逐次写 `gm-server-audit-<map>.jsonl`；新通道 `CMD_GM_DEV_MAP=14995` / `14996`，复用 `gm-token.txt` 的 HMAC-SHA256，并要求会话 GM ON。
 - **服务端强制点**：禁攻在 `CanBattleArea`，禁魔在 `FilterStart`/`FilterMagic`（仅施法者当前格），禁行沿用 `attr_dont` 的客户端寻路 + 服务端 `FreeTile` 路径；`attr_no_battle`、`canmatch` 仅覆盖原 TILE 位（`canmatch` 未发现服务端新消费点）。
-- **边界**：F10 前需 GM ON；F10 装备热键已加 `SmallMenu` 守卫；F9/Esc 兼容；仅视觉物件，服务端门/箱等留待 M4a-2；未与 RajaGM / AppearanceTool / 离线地图编辑器整合；核心实机已验（F9 自动 GM ON / 光标跟手 / F10 属性·地块·传送点新增 / Z·Shift+Z / 审计）；MapObject、踩点触发、禁攻禁魔战斗拒绝、重进持久化待补测。
+- **边界**：F10 前需 GM ON；F10 装备热键已加 `SmallMenu` 守卫；F9/Esc 兼容；**顶部 GM 菜单**也有「打开/关闭地图编辑（F10）」「还原上次地图修改（Z）」「恢复原始地图（Shift+Z）」「切换自绘/原生外观」；F10 走 `WM_SYSKEYDOWN` 修复真实键盘；仅视觉物件，服务端门/箱等留待 M4a-2；未与 RajaGM / AppearanceTool / 离线地图编辑器整合；核心实机已验（F9 自动 GM ON / 光标跟手 / F10 真实键盘进入、属性·地块·传送点新增 / Z·Shift+Z / 审计 / 自绘与原版外观切换）；MapObject、踩点触发、禁攻禁魔战斗拒绝、重进持久化待补测。
 - 更多：[M4a 游戏内地图编辑说明](docs/GM-M4a-游戏内地图编辑-说明.md) · [CHANGELOG](CHANGELOG.md)。
 
 **开发中 / 尚在验证（尚未计入已完成）**

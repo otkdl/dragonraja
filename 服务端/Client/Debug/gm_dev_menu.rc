@@ -10,6 +10,11 @@ BEGIN
     POPUP "GM"
     BEGIN
         MENUITEM "打开 GM 面板（F9）",             ID_GM_OPEN_PANEL
+        MENUITEM "打开/关闭地图编辑（F10）",       ID_GM_OPEN_MAP
+        MENUITEM "还原上次地图修改（Z）",         ID_GM_MAP_UNDO
+        MENUITEM "恢复原始地图（Shift+Z）",       ID_GM_MAP_RESET
+        MENUITEM "切换自绘/原生外观",             ID_GM_TOGGLE_VISUAL
+        MENUITEM SEPARATOR
         MENUITEM "连接与状态...",                ID_GM_STATUS
         MENUITEM "GM 通道自检（只读）...",        ID_GM_SELFTEST
         MENUITEM SEPARATOR

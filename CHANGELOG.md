@@ -7,7 +7,7 @@
 - 新增 overlay `resources\gm-map-overlay\<map>.gm-map.txt` 与修改前 undo 快照 `<AuditDir>\gm-map-backups\<map>\undo-*.txt`；`Z` 还原上一次、`Shift+Z` 恢复原始并清空 undo 栈、`R` 重新同步；MapServer 启动时按 overlay 重放，客户端每次编辑 ACK 后重读基础 `.map` 并重放。
 - 服务端强制点：禁攻在 `CanBattleArea`（攻/防任一方站涂格，GUARD 例外），禁魔在 `FilterStart`/`FilterMagic`（施法者当前格），禁行沿用 `attr_dont` 的客户端寻路 + 服务端 `Path.cpp` `FreeTile`；`attr_no_battle`/`canmatch` 仅覆盖原 TILE 位（`canmatch` 未发现服务端新消费点）。
 - `F10` 与 `F9`/`Esc` 兼容；编辑激活时 `SmallMenu.cpp` 守卫原 F10 装备快速切换热键；进入需 GM ON；`GM_DEV_BUILD` 之外无入口。
-- 候选构建：客户端 `dragonraja-gm.exe` SHA256 `72479234…`（4,469,248 B），服务端 `MapServer.exe` 1,687,040 B（SHA256 `83A15201…`，带本机 ODBC DSN 构建补丁；干净 worktree 构建 `DFFA8D98…` 在本机 DSN 下连库失败）；共享服实机已验：F9 GM ON、面板光标跟手、F10 属性涂/擦+Z/Shift+Z、地块 stamp、传送点新增、审计；MapObject/踩点/禁攻禁魔战斗拒绝/重进持久化待补测，未把待验项计入已完成。限制：普通客户端尚看不到（未发布 `map`/`object`）、服务端门/箱等物件留待 M4a-2、跨图传送需目标 MapServer（隔离仅 SCHOLIUM2）、未与 RajaGM/AppearanceTool/离线地图编辑器整合。
+- 候选构建：客户端 `dragonraja-gm.exe` SHA256 `77965DB3…`（4,470,784 B），服务端 `MapServer.exe` 1,687,040 B（SHA256 `83A15201…`，带本机 ODBC DSN 构建补丁；干净 worktree 构建 `DFFA8D98…` 在本机 DSN 下连库失败）；共享服实机已验：F9 GM ON、面板光标跟手、F10 真实键盘进入、属性涂/擦+Z/Shift+Z、地块 stamp、传送点新增、审计、自绘/原版外观切换；MapObject/踩点/禁攻禁魔战斗拒绝/重进持久化待补测，未把待验项计入已完成。限制：普通客户端尚看不到（未发布 `map`/`object`）、服务端门/箱等物件留待 M4a-2、跨图传送需目标 MapServer（隔离仅 SCHOLIUM2）、未与 RajaGM/AppearanceTool/离线地图编辑器整合。
 - 新增 [M4a 游戏内地图编辑说明](docs/GM-M4a-游戏内地图编辑-说明.md)；README 增加 M4a 小节并更新地图编辑器/未迁移项现状。
 
 ## 2026-12-24（GM 圣诞增强版）

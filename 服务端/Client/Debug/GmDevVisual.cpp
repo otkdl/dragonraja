@@ -193,14 +193,23 @@ bool GmDevVisual_ActiveFor(CCharacter *ch)
 	return ch->name_status.counselor != 0;
 }
 
+// The gold [GM] badge is independent of the Santa/native appearance toggle:
+// it must remain visible in native (原版) appearance too, alongside [龙族官方].
+static bool GmDevVisual_GmBadgeFor(CCharacter *ch)
+{
+	if( !ch ) return false;
+	if( ch == Hero ) return GmDevSelfGet().gmMode == 1;
+	return ch->name_status.counselor != 0;
+}
+
 int GmDevVisual_NamePrefixWidth(CCharacter *ch)
 {
-	return GmDevVisual_ActiveFor(ch) ? 28 : 0;
+	return GmDevVisual_GmBadgeFor(ch) ? 28 : 0;
 }
 
 void GmDevVisual_DrawNamePrefix(int x, int y, CCharacter *ch)
 {
-	if( !GmDevVisual_ActiveFor(ch) ) return;
+	if( !GmDevVisual_GmBadgeFor(ch) ) return;
 	::HprintBold(x, y, RGB(255, 206, 84), 0, "[GM]");
 }
 

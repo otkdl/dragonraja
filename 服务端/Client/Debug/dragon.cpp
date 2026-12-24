@@ -1519,6 +1519,23 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		}
 	case WM_ERASEBKGND:
 		return 1;
+	case WM_SYSKEYDOWN:
+		{
+#ifdef GM_DEV_BUILD
+			// F10 is a system key: real keyboards deliver WM_SYSKEYDOWN.
+			if (wParam == VK_F10)
+			{
+				if (GmDevMapOnKeyDown(wParam, lParam)) return 0;
+				if (GmDevPanelOnKeyDown(wParam, lParam)) return 0;
+			}
+#endif
+			break;
+		}
+	case WM_SYSKEYUP:
+#ifdef GM_DEV_BUILD
+		if (wParam == VK_F10) return 0;
+#endif
+		break;
 	case WM_KEYDOWN:
 		{		
 			if( wParam == VK_F11 && ( lParam & (1 << 30) ) == 0 )

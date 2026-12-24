@@ -15,4 +15,6 @@ void GmDevMapOnAck(const unsigned char *data, int size);
 void GmDevMapRenderWorld();
 void GmDevMapRenderHud();
 void GmDevMapExit();
+void GmDevMapMenuToggle();
+void GmDevMapMenuRevert(bool all);
 #endif

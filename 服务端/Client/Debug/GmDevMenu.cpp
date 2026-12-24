@@ -21,6 +21,8 @@
 #include "GmDevMenu.h"
 #include "GmDevPanel.h"
 #include "GmDevSelf.h"
+#include "GmDevMap.h"
+#include "GmDevVisual.h"
 extern void GmDevScheduleFocusRestore();
 
 namespace {
@@ -243,6 +245,10 @@ bool GmDevMenuProcess(WPARAM wParam)
         else ShowInfo("GM 面板", "请先进入游戏世界…\n\n进入世界后按 F9，或点 GM 菜单 → 打开 GM 面板（F9）。");
         return true;
     case ID_GM_STATUS:           ShowStatus(false); return true;
+    case ID_GM_OPEN_MAP:         GmDevMapMenuToggle(); return true;
+    case ID_GM_MAP_UNDO:         GmDevMapMenuRevert(false); return true;
+    case ID_GM_MAP_RESET:        GmDevMapMenuRevert(true); return true;
+    case ID_GM_TOGGLE_VISUAL:    GmDevVisual_SetCustomEnabled(!GmDevVisual_GetCustomEnabled()); return true;
     case ID_GM_SELFTEST:         ShowStatus(true); return true;
     case ID_GM_OPEN_CLIENT_DIR:  OpenFolder(GmDevGetClientDir(), "GM 客户端目录"); return true;
     case ID_GM_OPEN_AUDIT_DIR:   OpenFolder(GmDevGetConfig().auditDir, "审计目录"); return true;

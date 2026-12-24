@@ -76,6 +76,7 @@ char g_enterMap[40] = {0};
 LPCHARACTER g_enterHero = NULL;
 int g_enterMapEpoch = 0;
 DWORD g_hotkeyGuardUntil = 0;
+static int g_menuPendingRevert = 0;
 
 std::map<int, unsigned char> g_attr;
 std::map<int, unsigned long long> g_tiles;
@@ -542,6 +543,7 @@ bool EnsureEnter()
         return false;
     }
     g_active = true;
+    if (GmDevPanelVisible()) GmDevPanelToggle();
     g_mode = MODE_ATTR;
     g_layer = 0;
     g_brush = 3;
@@ -574,6 +576,7 @@ void ExitEditor()
     g_pending = false;
     g_syncing = false;
     g_wantResync = false;
+    g_menuPendingRevert = 0;
     ReleaseCapture();
     SetStatus("已退出地图编辑");
     WideTrace("GM_MAP", "editor exit");
@@ -1174,6 +1177,12 @@ void GmDevMapTick()
         else SetStatus("地图重载后 overlay 重放失败");
         return;
     }
+    if (g_menuPendingRevert && !g_pending && !g_syncing && g_syncComplete)
+    {
+        const bool all = (g_menuPendingRevert == 2);
+        g_menuPendingRevert = 0;
+        SendMutation(GMDEV_MAP_OP_REVERT, all ? "all" : "last");
+    }
     const DWORD now = GetTickCount();
     if (g_pending && now - g_pendingAt > 6000)
     {
@@ -1192,6 +1201,33 @@ void GmDevMapTick()
     {
         StartSync(true);
     }
+}
+
+void GmDevMapMenuToggle()
+{
+    if (g_active) { ExitEditor(); return; }
+    if (!GmDevSelfCanSend() || GmDevSelfGet().gmMode != 1)
+    {
+        MessageBoxA(g_hwndMain, "请先在 GM 面板 (F9) 开启 GM 模式，再使用地图编辑。", "GM 地图编辑", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    EnsureEnter();
+}
+
+void GmDevMapMenuRevert(bool all)
+{
+    if (!g_active)
+    {
+        if (!GmDevSelfCanSend() || GmDevSelfGet().gmMode != 1)
+        {
+            MessageBoxA(g_hwndMain, "请先在 GM 面板 (F9) 开启 GM 模式，再还原地图编辑。", "GM 地图编辑", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        if (EnsureEnter()) g_menuPendingRevert = all ? 2 : 1;
+        return;
+    }
+    if (g_pending) { g_menuPendingRevert = all ? 2 : 1; return; }
+    SendMutation(GMDEV_MAP_OP_REVERT, all ? "all" : "last");
 }
 
 void GmDevMapRenderWorld() { RenderWorldOverlay(); }
