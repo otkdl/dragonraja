@@ -32,6 +32,17 @@ inline void BuildMySqlOdbcConnectionString(const char* database_alias,
                              sizeof(server_port), ini_path);
     GetPrivateProfileStringA("mysql_conn", "option", driver_options,
                              driver_options, sizeof(driver_options), ini_path);
+    // A non-admin installation can register the MySQL driver only as a per-user DSN.
+    // When [mysql_conn] driver starts with "DSN=", use that DSN and override the
+    // per-database/per-login values at connect time.
+    if (_strnicmp(driver_name, "DSN=", 4) == 0)
+    {
+        _snprintf_s(output, output_size, _TRUNCATE,
+                    "%s;SERVER=%s;PORT=%s;DATABASE=%s;UID=%s;PWD=%s;OPTION=%s;",
+                    driver_name, server_name, server_port, database_name, user_name,
+                    password, driver_options);
+        return;
+    }
     _snprintf_s(output, output_size, _TRUNCATE,
                 "DRIVER={%s};SERVER=%s;PORT=%s;DATABASE=%s;UID=%s;PWD=%s;OPTION=%s;",
                 driver_name, server_name, server_port, database_name, user_name,

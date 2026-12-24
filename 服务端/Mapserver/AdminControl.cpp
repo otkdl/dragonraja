@@ -31,6 +31,7 @@
 #include <map>
 #include <set>
 #include "LowerLayers\mylog.h"
+#include "Npclist.h"
 #include "../Library/Shared/GmDevSelfProtocol.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
@@ -738,11 +739,29 @@ static std::string GmDevSelfBuildWherePayload(int cn, CHARLIST *self, const GmDe
 
 // M2.2 (visibility), M2.3 (soul) and M2.4 (speed/attributes) attach their
 // reversible effects here.  M2.1 only opens/records the character-level mode.
+static int GmDevSelfClearNpcAggroTargets(int cn)
+{
+    // M2.2b: GM ON must not be chosen by monsters.  First drop existing locks
+    // held by any NPC on this cn; AI.GetTarget()/NPC_IsWhoNearPC() also enforce
+    // the same rule each tick, so OFF needs no stored per-NPC flag to restore.
+    int cleared = 0;
+    for (int i = 0; i < MAX_NPC_LIST; ++i)
+    {
+        if (NPCList[i].targetid == cn)
+        {
+            NPCList[i].targetid = -1;
+            ++cleared;
+        }
+    }
+    return cleared;
+}
+
 static void GmDevSelfApplyGmModeHook(int cn, CHARLIST *ch, bool on)
 {
     const char *name = (ch && ch->Name[0]) ? ch->Name : "-";
-    MyLog(LOG_IMPORTANT, "GmDev: GM mode %s (cn=%d char=%s) [M2.1 state only; M2.2-M2.4 hooks pending]",
-          on ? "ON" : "OFF", cn, name);
+    int cleared = on ? GmDevSelfClearNpcAggroTargets(cn) : 0;
+    MyLog(LOG_IMPORTANT, "GmDev: GM mode %s (cn=%d char=%s) aggro_targets_cleared=%d [M2.2b]",
+          on ? "ON" : "OFF", cn, name, cleared);
 }
 
 void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)

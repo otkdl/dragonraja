@@ -32,6 +32,7 @@
 #include "scrp_exe.h"
 #include "LogManager.h"
 #include "UserManager.h"
+extern bool GmDevSelfIsGmModeOn(int cn);
 #include "ArenaManager.h"
 #include "SymbolItemMgr.h" // 031110 kyo
 
@@ -321,6 +322,7 @@ void CBattleManager::SendNpcAttack(WORD idNpc)
 	WORD idTarget = pCaster->targetid;
 	CHARLIST* pTarget = ::GetCharListPtr(idTarget);
 	if (pTarget == NULL)  return;
+	if (!pTarget->IsNpc() && GmDevSelfIsGmModeOn((int)pTarget->GetServerID())) return;
 	// 공격 수행
 	t_npc_attack packet;
 	packet.idCaster = idCaster;
@@ -340,6 +342,7 @@ void CBattleManager::SendNpcThrow(WORD idNpc)
 	WORD idTarget = pCaster->targetid;
 	CHARLIST* pTarget = ::GetCharListPtr(idTarget);
 	if (pTarget == NULL)  return;
+	if (!pTarget->IsNpc() && GmDevSelfIsGmModeOn((int)pTarget->GetServerID())) return;
 	// 공격 수행
 	t_npc_throw packet;
 	packet.idCaster = idCaster;
@@ -359,6 +362,7 @@ void CBattleManager::SendNpcMagic(WORD idNpc, BYTE nMagic)
 	WORD idTarget = pCaster->targetid;
 	CHARLIST* pTarget = ::GetCharListPtr(idTarget);
 	if (pTarget == NULL)  return;
+	if (!pTarget->IsNpc() && GmDevSelfIsGmModeOn((int)pTarget->GetServerID())) return;
 	// 마법 수행
 	t_client_npc_magic packet;
 	packet.nMagic = nMagic;
@@ -1594,6 +1598,7 @@ void CBattleManager::AutoCurse(WORD idCaster, WORD idTarget)
 
 bool CBattleManager::FilterNpcAttack(CHARLIST* pCaster, CHARLIST* pTarget)
 {	//< CSD-030723
+	if (!pTarget->IsNpc() && GmDevSelfIsGmModeOn((int)pTarget->GetServerID())) return false;
 	// 만약 이동에 공격한거라면 제자리에 멈춤(NPC에게만 적용)
 	pCaster->MoveLength = pCaster->MovePathCount = 0;
 	// 버그몹에 대한 임시 방편
@@ -1713,6 +1718,7 @@ bool CBattleManager::FilterThrow(CHARLIST* pCaster, CHARLIST* pTarget)
 
 bool CBattleManager::FilterNpcMagic(BYTE nMagic, CHARLIST* pCaster, CHARLIST* pTarget, int nX, int nY)
 {	//< CSD-030723
+	if (!pTarget->IsNpc() && GmDevSelfIsGmModeOn((int)pTarget->GetServerID())) return false;
 	if (pTarget->IsNpc())
 	{	// NPC인 경우라면
 		switch (pTarget->Race)

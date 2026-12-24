@@ -28,6 +28,7 @@ extern cLocalWarfield*		g_pLocalWarfield;			// LTS NEW LOCALWAR
 
 extern void SendAttackNPCArea( t_connection c[], int npc );
 extern int GetConnectionAreaHighWater(int cn);
+extern bool GmDevSelfIsGmModeOn(int cn);
 extern void SendViewTypeChange( int cn, int viewtype );
 
 extern inline int IsNKNation( LPCHARLIST ch );
@@ -622,6 +623,8 @@ int NPC_IsWhoNearPC( CHARLIST *npc, int tilerange  )
 		{
 			ch = &connections[i].chrlst;
 			if( ch->bAlive >= DEAD_ || ch->GetState() == CON_STONE) continue;
+			// M2.2b: GM mode ON is never selected as an NPC target (independent of hidden).
+			if( GmDevSelfIsGmModeOn(i) ) continue;
 			
 			tx = ch->X;
 			ty = ch->Y;
