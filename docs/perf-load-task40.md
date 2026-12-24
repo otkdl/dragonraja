@@ -5,7 +5,8 @@
 - 最终隔离构建：`D:\BuildTools\perf-load-final\out\dragonraja-perf3.exe`
   - SHA256 **`19128FDBB9B3EDA065561CA661583736B7E63502F01DF6CFB2730390515AC755`**，4,354,560 B
   - 隔离客户端目录 `D:\BuildTools\perf-load-client`（`dragonraja.exe`/`dragonraja-perf3.exe`=最终版；`dragonraja-perf2.exe`=带逐 WAV 日志的实测版；`dragonraja-perf1.exe`=仅异步音效；`dragonraja-diag3.exe`=仅埋点基线）
-- 未动：`D:\DragonRajaClient` 原件、`user gm-client`、共享 MapServer、真实 DB、main；只在隔离副本/临时 exe 上测试。
+- 未改：`D:\DragonRajaClient` 原件、`user gm-client`、共享 MapServer 进程/配置、main；**未手动改真实 DB**；只在隔离副本/临时 exe 上测试。
+- **测试环境说明（更正）**：`D:\BuildTools\perf-load-client\dragon.ini` 直接复制自 `D:\DragonRajaClient\dragon.ini`（未改动，mtime 2026-12-23 21:05:42；与 `client-smoke-b7s`、`world-render-client` 同一份：`port=7100 / proxy_port=3000 / agent_port=7100 / host=127.0.0.1`）。因此本报告的 **journey 类 run 实际连接的是 3000/7100 的共享实例 `D:\DragonRajaServer`**（AgentServer pid8108 + RajaDB pid3320），以 test01 账号做了常规登录/选角/进世界/点击（会写 test01 的登录记录与角色状态，如位置）；**冷启动类 run 只观察到登录页、未点登录**（无账号登录/DB 写入）。更早 task-42 的 3 个 sim run（`wr-olddiag-r1`、`wr-simold-fail`、`wr-sim2old-fail`，经 `world-render-client` 同一 ini）同样连 7100。没有修改任何服务器配置、没有重启服务、没有手动 SQL；但**并非在隔离 7200/3300 env 下测试**，特此更正。后续 task-51 复测应使用隔离副本（`dragon.ini` 指向 7200/3300 的 `D:\BuildTools\quick8-test-env`）而不是 `perf-load-client`。
 - 测试脚本：`D:\BuildTools\perf-load-runs\{perf-cold.ps1, perf-cold-async.ps1, perf-journey.ps1}`；证据各 run 子目录（`result.txt`、`wide_trace.log`、截图）。
 
 ## 1. 结论摘要
