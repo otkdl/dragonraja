@@ -83,6 +83,9 @@ bool    CheckPC= false;
 int NewOrderC = 0;
 ORDERTABLE neworder[ 2000]= {0,};
 
+// Diagnostic counter: how many frames actually reached MouseProc().
+static int trMouseProcCalls = 0;
+
 int PathBuildSuccess = 0;
 
 bool HeroActionProcChecked;//  만약 마우스클릭에   HeroActionProc()이 호출되지 않았다면 DoLButtonUp()에서 호출하게 한다. 
@@ -456,12 +459,14 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 	char*	pTemp = NULL;//soto-HK
 	g_OldOrderInfoCount = g_OrderInfo.count;									
 	static DWORD trNext = 0; static int trSeq = 0;
+	static HRESULT trInpHr = DI_OK;
+	static HRESULT trLastFbHr = DI_OK;
 	DWORD trNow = timeGetTime();
 	if( trNext == 0 ) trNext = trNow;
 	if( trSeq < 60 && (long)(trNow - trNext) >= 0 )
 	{
-		char trBuf[180];
-		sprintf(trBuf, "active=%d loading=%d hero=%d next=%d orders=%d surfaces=%d ms=%lu", (int)g_bIsActive, NowLoading, Hero!=0, (Hero && Hero->lpNext!=0), NewOrderC, (g_DirectDrawInfo.lpDirectDrawSurfaceBack!=0), (unsigned long)trNow);
+		char trBuf[300];
+		sprintf(trBuf, "active=%d loading=%d hero=%d next=%d orders=%d surfaces=%d inp=0x%08lX mouse=%d map=%d,%d tox=%d,%d fg=%d focus=%d ms=%lu", (int)g_bIsActive, NowLoading, Hero!=0, (Hero && Hero->lpNext!=0), NewOrderC, (g_DirectDrawInfo.lpDirectDrawSurfaceBack!=0), (unsigned long)trInpHr, trMouseProcCalls, g_Map.x, g_Map.y, g_Map.tox, g_Map.toy, (int)(GetForegroundWindow()==g_hwndMain), (int)(GetFocus()==g_hwndMain), (unsigned long)trNow);
 		WideTrace("GAME_FRAME", trBuf);
 		trNext = trNow + 250; trSeq++;
 	}
@@ -526,12 +531,44 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 
 	ViewCheckRoutine( 30 );
 
-	if ( UpdateInputState( ) == DI_OK )
+	trInpHr = UpdateInputState( );
+	if ( trInpHr == DI_OK )
 	{	
+		trLastFbHr = DI_OK;
 		if (AutoPlayIsRunning() && (g_nLButtonState == STATE_BUTTON_PRESSED || g_nRButtonState == STATE_BUTTON_PRESSED)) AutoPlayStop();
 		if (g_nLButtonState == STATE_BUTTON_PRESSED || g_nRButtonState == STATE_BUTTON_PRESSED) QuestTraceCancelNavigation();
 		KeyboardProc( );
 		MouseProc( );
+	}	
+	else
+	{
+		// DirectInput state can be temporarily unavailable (for example when the
+		// WM_ACTIVATE-time Acquire() raced the foreground switch).  MouseProc is
+		// the only per-frame code that advances the camera and refreshes Mapx/Mapy;
+		// when it was skipped, Mapx/Mapy stayed 0 and IsScreenArea() culled the hero
+		// and every NPC while the map/HUD still rendered.  Keep the view origin in
+		// sync independently of the input state so rendering never depends on DInput.
+		if( trLastFbHr != trInpHr )
+		{
+			char fbBuf[200];
+			sprintf(fbBuf, "hr=0x%08lX active=%d hero=%d map=%d,%d tox=%d,%d mapxy=%d,%d fg=%d focus=%d", (unsigned long)trInpHr, (int)g_bIsActive, Hero!=0, g_Map.x, g_Map.y, g_Map.tox, g_Map.toy, Mapx, Mapy, (int)(GetForegroundWindow()==g_hwndMain), (int)(GetFocus()==g_hwndMain));
+			WideTrace("VIEW_FALLBACK", fbBuf);
+		}
+		trLastFbHr = trInpHr;
+		if( Hero != NULL )
+		{
+			if( g_WideSnapViewPending && (Hero->position.x != 0 || Hero->position.y != 0) )
+			{
+				StartSetView( Hero );
+				g_WideSnapViewPending = false;
+				char sbuf[128];
+				sprintf(sbuf, "input-fallback heroPos=%d,%d tox=%d,%d map=%d,%d", Hero->position.x, Hero->position.y, g_Map.tox, g_Map.toy, g_Map.x, g_Map.y);
+				WideTrace("SNAP_VIEW_RETRY", sbuf);
+			}
+			SetView( Hero, Hero->sight );
+		}
+		Mapx = g_Map.x * TILE_SIZE - g_Map.oX;
+		Mapy = g_Map.y * TILE_SIZE - g_Map.oY;
 	}	
 	
 	ViewCheckRoutine( 40 );
@@ -946,6 +983,7 @@ void MouseProc( void )
 			if( RButtonDownIng ){	tool_InputMapAttr( Mox/ TILE_SIZE, Moy/ TILE_SIZE, 0 );return; }
 		}	
 	}		
+	trMouseProcCalls ++;
 	if( Hero )	SetView( Hero, Hero->sight );
 	
 

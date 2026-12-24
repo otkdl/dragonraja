@@ -1311,7 +1311,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 #endif
 	case WM_ACTIVATE:		
 	case WM_ACTIVATEAPP:			
-		{								
+		{
+			{ char abuf[160]; sprintf(abuf, "msg=0x%04X wParam=%d active=%d fg=%d focus=%d", message, (int)wParam, (int)g_bIsActive, (int)(GetForegroundWindow()==g_hwndMain), (int)(GetFocus()==g_hwndMain)); WideTrace("WM_ACTIVATE", abuf); }								
 			switch (LOWORD(wParam))
 			{							
 			case WA_CLICKACTIVE:
