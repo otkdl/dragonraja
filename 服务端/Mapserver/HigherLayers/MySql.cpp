@@ -385,6 +385,7 @@ int update_BinaryData_to_Chr_Info2(	 UCHAR *bankitem, char *login_id, char *name
 	return 1;
 }
 
+extern bool GmDevSelfGetPersistedIdentity(int cn, DWORD *nameStatus, int accessory[4]);
 int updateCharacterStatus(t_connection c[], int char_id)
 {		
 	CHARLIST *chr= &c[char_id].chrlst;
@@ -436,6 +437,14 @@ int updateCharacterStatus(t_connection c[], int char_id)
 	
 	DWORD nation;		//1004 YGI
 	memcpy( &nation, &chr->name_status, sizeof( DWORD ) );
+int saveAccessory[4] = { chr->accessory[0], chr->accessory[1], chr->accessory[2], chr->accessory[3] };
+DWORD savedNameStatus = 0;
+int savedAccessory[4];
+if (GmDevSelfGetPersistedIdentity(char_id, &savedNameStatus, savedAccessory))
+{
+nation = savedNameStatus;
+for (int i = 0; i < 4; ++i) saveAccessory[i] = savedAccessory[i];
+}
 	
 	sprintf(query, "UPDATE chr_info SET"
 		" Str= %d, Con= %d, Dex= %d, Wis= %d, "
@@ -480,7 +489,7 @@ int updateCharacterStatus(t_connection c[], int char_id)
 		chr->GetBasicResist(RT_ICE) ,      //	锟斤拷锟斤拷锟借凯 锟斤拷锟斤拷 锟斤拷锟斤拷锟斤拷 锟斤拷锟斤拷 锟斤拷锟阶凤拷
 		chr->GetBasicResist(RT_ELECT),   //	锟斤拷锟捷拌凯 锟斤拷锟斤拷 锟斤拷锟斤拷锟斤拷 锟斤拷锟斤拷 锟斤拷锟阶凤拷
 		chr->X, chr->Y,
-		chr->accessory[0], chr->accessory[1], chr->accessory[2], chr->accessory[3], 
+		saveAccessory[0], saveAccessory[1], saveAccessory[2], saveAccessory[3], 
 		c[char_id].name) ;  
 	
 	SQLAllocStmt(hDBC, &hstmt) ;

@@ -31,6 +31,7 @@
 #include <map>
 #include <set>
 #include "LowerLayers\mylog.h"
+#include "Npclist.h"
 #include "../Library/Shared/GmDevSelfProtocol.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
@@ -172,7 +173,15 @@ struct GmDevSelfSession
     bool hidden;                  // M2.2 independent gm_hidden (not GHOST/HP)
     std::string charName;
     std::set<unsigned int> nonces;
-    GmDevSelfSession() : gmMode(false), hidden(false) {}
+    // M2.2b: original character identity for native counselor appearance.
+    // Saved on first GM_MODE_ON and masked from DB saves while GM mode is ON.
+    DWORD savedNameStatus;
+    int savedAccessory[4];
+    bool hasSavedIdentity;
+    GmDevSelfSession() : gmMode(false), hidden(false), savedNameStatus(0), hasSavedIdentity(false)
+    {
+        savedAccessory[0] = savedAccessory[1] = savedAccessory[2] = savedAccessory[3] = 0;
+    }
 };
 std::map<int, GmDevSelfSession> g_gmSelfSessions;
 
@@ -620,14 +629,43 @@ static void GmDevSelfSendAck(int cn, const GmDevSelfAck &ack)
     QueuePacket_(connections, cn, &packet, 1, (char *)__FILE__, __LINE__);
 }
 
+static void GmDevSelfRestoreIdentity(int cn, GmDevSelfSession &st)
+{
+    if (!st.hasSavedIdentity) return;
+    if (cn >= 0 && cn < DRAGON_MAX_CONNECTIONS_ && connections[cn].chrlst.Name[0] != '\0')
+    {
+        memcpy(&connections[cn].chrlst.name_status, &st.savedNameStatus, sizeof(DWORD));
+        for (int i = 0; i < 4; ++i)
+            connections[cn].chrlst.accessory[i] = st.savedAccessory[i];
+    }
+    st.hasSavedIdentity = false;
+}
+
 void GmDevSelfResetSession(int cn)
 {
-    g_gmSelfSessions.erase(cn);
+    std::map<int, GmDevSelfSession>::iterator it = g_gmSelfSessions.find(cn);
+    if (it == g_gmSelfSessions.end()) return;
+    GmDevSelfRestoreIdentity(cn, it->second);
+    g_gmSelfSessions.erase(it);
 }
 
 void GmDevSelfResetAll()
 {
+    for (std::map<int, GmDevSelfSession>::iterator it = g_gmSelfSessions.begin(); it != g_gmSelfSessions.end(); ++it)
+        GmDevSelfRestoreIdentity(it->first, it->second);
     g_gmSelfSessions.clear();
+}
+
+// M2.2b save mask: while GM mode is ON, persistence must use the original
+// character identity (nation DWORD and accessory slots), never the transient
+// counselor/Santa values.  Returns true only when an original was saved.
+bool GmDevSelfGetPersistedIdentity(int cn, DWORD *nameStatus, int accessory[4])
+{
+    std::map<int, GmDevSelfSession>::const_iterator it = g_gmSelfSessions.find(cn);
+    if (it == g_gmSelfSessions.end() || !it->second.hasSavedIdentity) return false;
+    if (nameStatus) *nameStatus = it->second.savedNameStatus;
+    if (accessory) for (int i = 0; i < 4; ++i) accessory[i] = it->second.savedAccessory[i];
+    return true;
 }
 
 bool GmDevSelfIsGmModeOn(int cn)
@@ -738,11 +776,65 @@ static std::string GmDevSelfBuildWherePayload(int cn, CHARLIST *self, const GmDe
 
 // M2.2 (visibility), M2.3 (soul) and M2.4 (speed/attributes) attach their
 // reversible effects here.  M2.1 only opens/records the character-level mode.
+static int GmDevSelfClearNpcAggroTargets(int cn)
+{
+    // M2.2b: GM ON must not be chosen by monsters.  First drop existing locks
+    // held by any NPC on this cn; AI.GetTarget()/NPC_IsWhoNearPC() also enforce
+    // the same rule each tick, so OFF needs no stored per-NPC flag to restore.
+    int cleared = 0;
+    for (int i = 0; i < MAX_NPC_LIST; ++i)
+    {
+        if (NPCList[i].targetid == cn)
+        {
+            NPCList[i].targetid = -1;
+            ++cleared;
+        }
+    }
+    return cleared;
+}
+
+extern void CheckAndSendChangeEquip(CHARLIST *ch, int send);
+extern int GmDevAreaRefreshUser(int cn);
+
+// M2.2b: integrate the native counselor bit/appearance with GM mode.
+// ON: save original name_status + accessory[0..3], set counselor=1 (preserve
+// an existing 1/2), rebuild/broadcast native Santa equipment, refresh visible
+// peers' USER_ADD so the native official nameplate appears.
+// OFF: restore the exact original identity, broadcast normal equipment and
+// refresh peers.  DB save paths mask the saved originals separately.
 static void GmDevSelfApplyGmModeHook(int cn, CHARLIST *ch, bool on)
 {
     const char *name = (ch && ch->Name[0]) ? ch->Name : "-";
-    MyLog(LOG_IMPORTANT, "GmDev: GM mode %s (cn=%d char=%s) [M2.1 state only; M2.2-M2.4 hooks pending]",
-          on ? "ON" : "OFF", cn, name);
+    int cleared = 0;
+    int refreshed = 0;
+    std::map<int, GmDevSelfSession>::iterator it = g_gmSelfSessions.find(cn);
+    if (ch && it != g_gmSelfSessions.end())
+    {
+        GmDevSelfSession &st = it->second;
+        if (on)
+        {
+            if (!st.hasSavedIdentity)
+            {
+                memcpy(&st.savedNameStatus, &ch->name_status, sizeof(DWORD));
+                for (int i = 0; i < 4; ++i) st.savedAccessory[i] = ch->accessory[i];
+                st.hasSavedIdentity = true;
+            }
+            if (ch->name_status.counselor == 0) ch->name_status.counselor = 1;
+            cleared = GmDevSelfClearNpcAggroTargets(cn);
+        }
+        else if (st.hasSavedIdentity)
+        {
+            memcpy(&ch->name_status, &st.savedNameStatus, sizeof(DWORD));
+            for (int i = 0; i < 4; ++i) ch->accessory[i] = st.savedAccessory[i];
+            st.hasSavedIdentity = false;
+        }
+        // SetShape() now returns 114/1 for an effective GM; send=1 also
+        // rebroadcasts CMD_CHANGE_EQUIP to self and nearby players.
+        CheckAndSendChangeEquip(ch, 1);
+        if (!GmDevSelfIsHidden(cn)) refreshed = GmDevAreaRefreshUser(cn);
+    }
+    MyLog(LOG_IMPORTANT, "GmDev: GM mode %s (cn=%d char=%s) aggro_targets_cleared=%d identity_restore=%d useradd_refresh=%d [M2.2b]",
+          on ? "ON" : "OFF", cn, name, cleared, on ? 0 : 1, refreshed);
 }
 
 void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)

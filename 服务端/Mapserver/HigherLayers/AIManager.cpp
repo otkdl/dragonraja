@@ -23,6 +23,7 @@ extern MAGICTABLE			Magic_Ref[Num_Of_Magic];
 CAIManager*					g_NPC_AI;
 
 extern void KillMonster(WORD wNumber);		// LTS DRAGON MODIFY
+extern bool GmDevSelfIsGmModeOn(int cn);
 
 // 030919 HK YGI
 char NetworkDir[MAX_PATH];
@@ -1428,6 +1429,7 @@ inline CHARLIST* CAIManager::GetTarget(int TargetID)
 	}
 	else
 	{
+		if (TargetID >= 0 && TargetID < 10000 && GmDevSelfIsGmModeOn(TargetID)) return NULL;
 		if (connections[TargetID].dwAgentConnectionIndex&&connections[TargetID].state>=CONNECT_JOIN)		
 		{   //< CSD-030509 : 楷搬惑怕 
 			if (connections[TargetID].chrlst.bAlive>=DEAD_ || 

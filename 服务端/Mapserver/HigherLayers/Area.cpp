@@ -795,6 +795,28 @@ int GmDevAreaSetHidden(int cn, int hidden)
 	}
 	return affected;
 }
+// M2.2b: re-send CMD_USER_ADD for cn to every peer that currently has an area
+// edge to cn. RecvUserAdd (client) replaces the existing actor, refreshing
+// name_status/counselor and the native Santa equipment. Never used for self.
+int GmDevAreaRefreshUser(int cn)
+{
+if (cn < DRAGON_CONNECTIONS_START || cn >= DRAGON_MAX_CONNECTIONS_) return -1;
+if (GmDevSelfIsHidden(cn)) return 0;
+int affected = 0;
+for (int other = DRAGON_CONNECTIONS_START; other < DRAGON_MAX_CONNECTIONS_; ++other)
+{
+if (other == cn) continue;
+if (connections[other].dwAgentConnectionIndex == 0) continue;
+if (connections[other].state < CONNECT_JOIN) continue;
+if (connections[other].chrlst.Name[0] == '\0') continue;
+if (DragonWideArea::FindAreaEntryIndex(connections[other].area_tbl,
+g_connectionAreaHigh[other], 1, cn) < 0) continue;
+SendAddArea(connections, other, 1, cn);
+++affected;
+}
+return affected;
+}
+
 int CheckAreaPC(t_connection c[], int cn, int ID)
 {
 	if (c[ID].chrlst.X >= c[cn].chrlst.X-ADD_AREA_X &&
