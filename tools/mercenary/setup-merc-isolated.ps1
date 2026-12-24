@@ -190,7 +190,12 @@ if ($Action -eq 'setup') {
     New-Item -ItemType Directory -Force -Path $EvidenceDir, $backupDir | Out-Null
     # backup current exe + ini once (do not overwrite an existing backup)
     if (-not (Test-Path $mapBackup)) { Copy-Item $mapExe $mapBackup -Force; Say "backed up old exe -> $mapBackup" }
-    if (Test-Path $mercIni) { Copy-Item $mercIni (Join-Path $backupDir 'mercenary.ini.pre-merc') -Force }
+    $preIni = Join-Path $backupDir 'mercenary.ini.pre-merc'
+    $preIniMarker = Join-Path $backupDir 'mercenary.ini.pre-state'
+    if (-not (Test-Path $preIni) -and -not (Test-Path $preIniMarker)) {
+        if (Test-Path $mercIni) { Copy-Item $mercIni $preIni -Force; Set-Content $preIniMarker 'had-pre-ini' -Encoding ASCII }
+        else { Set-Content $preIniMarker 'none-before' -Encoding ASCII }
+    }
     Copy-Item $pidsFile (Join-Path $backupDir 'runtime-pids.pre-merc.json') -Force -ErrorAction SilentlyContinue
     $oldHash = (Get-FileHash $mapBackup -Algorithm SHA256).Hash
     Say "backup old exe sha256=$oldHash"
@@ -262,8 +267,11 @@ if ($Action -eq 'rollback') {
     Copy-Item $mapBackup $mapExe -Force
     Say "restored old isolated MapServer.exe sha256=$((Get-FileHash $mapExe -Algorithm SHA256).Hash)"
     $preIni = Join-Path $backupDir 'mercenary.ini.pre-merc'
+    $preIniMarker = Join-Path $backupDir 'mercenary.ini.pre-state'
     if (Test-Path $preIni) { Copy-Item $preIni $mercIni -Force; Say 'restored previous mercenary.ini' }
-    elseif (Test-Path $mercIni) { Remove-Item $mercIni -Force; Say 'removed mercenary.ini (none existed before)' }
+    elseif ((Test-Path $preIniMarker) -or (Test-Path $mercIni)) {
+        if (Test-Path $mercIni) { Remove-Item $mercIni -Force; Say 'removed mercenary.ini (none existed before)' }
+    }
     if (-not $KeepDb) {
         if (Test-Port 13306) {
             Invoke-Mysql @('-e', "DROP DATABASE IF EXISTS ``$MercDb``;") | Out-Null
