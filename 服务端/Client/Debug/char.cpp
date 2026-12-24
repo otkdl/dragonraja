@@ -10,6 +10,7 @@
 \*****************************************************************************/
 
 #include "stdafx.h"
+#include "GmDevVisual.h"
 #include "AutoPlayExtras.h"
 #include <Ddraw.h>
 #include <Math.h>
@@ -499,6 +500,9 @@ void AfterDrawChair(LPCHARACTER ch)
 
 void PutCharacter(int spriteorder, LPCHARACTER ch, CharacterSprite *cas, int x, int y, int dir, int sprc, int ac0, int ac1, int ac2, int ac3, int ac4)
 {	//< CSD-034331
+#ifdef GM_DEV_BUILD
+	if( GmDevVisual_ShouldOverride(ch) ) { GmDevVisual_DrawSanta(ch, x, y, dir, sprc); return; }
+#endif
 	int dflag;
 	if( ch->peacests && ( ch->nCurrentAction == ACTION_BATTLE_NONE_TWOHAND	|| ch->nCurrentAction == ACTION_BATTLE_NONE ) )
 	{
@@ -831,6 +835,9 @@ void PutCharacter(int spriteorder, LPCHARACTER ch, CharacterSprite *cas, int x, 
 
 void PutCharacter(int spriteorder, LPCHARACTER ch, CharacterSprite *cas, int x, int y, int dir, int sprc, int ac0, int ac1, int ac2, int ac3, int ac4, DWORD dwColor1, DWORD dwColor2)
 {	//< CSD-030331
+#ifdef GM_DEV_BUILD
+	if( GmDevVisual_ShouldOverride(ch) ) { GmDevVisual_DrawSanta(ch, x, y, dir, sprc); return; }
+#endif
 	int dflag;
 	
 	if( ch->peacests && ( ch->nCurrentAction == ACTION_BATTLE_NONE_TWOHAND	|| ch->nCurrentAction == ACTION_BATTLE_NONE ) )

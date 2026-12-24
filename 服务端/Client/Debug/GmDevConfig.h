@@ -29,6 +29,7 @@ struct GmDevConfig
     bool viewcharacterframe;
     bool gmEnabled;
     bool gmModeDefault;      // gm_mode_default: default 1 -> auto GM_MODE_ON on entering world
+    bool gmVisual;           // gm_visual: default 1 -> custom [GM] + 8-dir Santa (GM_DEV_BUILD)
     bool hasToken;
     bool adminHostValid;
     std::string operatorName;

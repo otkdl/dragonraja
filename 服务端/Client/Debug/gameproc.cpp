@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "GmDevVisual.h"
 #ifdef GM_DEV_BUILD
 #include "GmDevSelf.h"
 #include "GmDevPanel.h"
@@ -3637,6 +3638,11 @@ void DisplaySprite_Character(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 
 		if (ch->name[0])
 		{	//< CSD-031013	
+			int gmNameOff = 0;
+#ifdef GM_DEV_BUILD
+			gmNameOff = GmDevVisual_NamePrefixWidth(ch);
+			if( gmNameOff ) GmDevVisual_DrawNamePrefix( x -tttx+ 10, y-4 - ch->height +ttty, ch );
+#endif
 			if( ch->type == SPRITETYPE_CHARACTER )
 			{		
 				if( ch->smiledelay )
@@ -3675,12 +3681,12 @@ void DisplaySprite_Character(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 				nk = IsNK( ch, nation );
 				if( nk >= 5 || ( nk>0 && ch == Hero ) )
 				{			
-					::HprintBold( x -tttx+ 10, y-4 - ch->height +ttty, RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
-					::HprintBold( x -tttx+ 10 + strlen( ch->name )*6 + 6 , y-4 - ch->height+ttty , RGB( 0xff, 0, 0 ),0, "(%s%d)", nation, nk );
+					::HprintBold( x -tttx+ 10 + gmNameOff, y-4 - ch->height +ttty, RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
+					::HprintBold( x -tttx+ 10 + gmNameOff + strlen( ch->name )*6 + 6 , y-4 - ch->height+ttty , RGB( 0xff, 0, 0 ),0, "(%s%d)", nation, nk );
 				}	
 				else
 				{	
-					::HprintBold( x -tttx+ 10, y-4 - ch->height +ttty, RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
+					::HprintBold( x -tttx+ 10 + gmNameOff, y-4 - ch->height +ttty, RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
 				}	
 // 나라이름을 출력.....
 #ifdef _NATION_APPLY_				
@@ -3711,17 +3717,22 @@ void DisplaySprite_Character(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 				}
 				else
 				{
-					switch( ch->name_status.counselor ) 
+#ifdef GM_DEV_BUILD
+					if( !GmDevVisual_SuppressNativeCounselorTag(ch) )
+#endif
 					{
-					case 1:	// 운영자
+						switch( ch->name_status.counselor ) 
 						{
-							HprintBold( x -tttx+ 10, y-52-ch->height +ttty, RGB( 200,0xff, 0xff ),0, kein_GetMenuString( 42 ) );
-							break;
-						}
-					case 2:	// 도우미
-						{
-							HprintBold( x -tttx+ 10, y-52-ch->height +ttty, RGB( 200,0xff, 0xff ),0, kein_GetMenuString( 43 ) );
-							break;
+						case 1:
+							{
+								HprintBold( x -tttx+ 10, y-52-ch->height +ttty, RGB( 200,0xff, 0xff ),0, kein_GetMenuString( 42 ) );
+								break;
+							}
+						case 2:
+							{
+								HprintBold( x -tttx+ 10, y-52-ch->height +ttty, RGB( 200,0xff, 0xff ),0, kein_GetMenuString( 43 ) );
+								break;
+							}
 						}
 					}
 				}
@@ -4283,9 +4294,14 @@ void DisplaySpriteCeiling( void )
 					if( ch->name[0] )
 					{
 						//PutCompressedImageFX( x, y, &spr[ 71], 10, 1 );	
+						int gmNameOff2 = 0;
+#ifdef GM_DEV_BUILD
+						gmNameOff2 = GmDevVisual_NamePrefixWidth(ch);
+						if( gmNameOff2 ) GmDevVisual_DrawNamePrefix( x -tttx+ 10, y-4 - ch->height, ch );
+#endif
 						if( ch->HostName[0] ) //  Tamming된 Character.
 						{
-							HprintBold( x -tttx+ 10, y-4 - ch->height , RGB( 100, 100, 0xff ),0, "%s(%s)", ch->name, ch->HostName );
+							HprintBold( x -tttx+ 10 + gmNameOff2, y-4 - ch->height , RGB( 100, 100, 0xff ),0, "%s(%s)", ch->name, ch->HostName );
 							if( strcmp( ch->HostName, Hero->HostName ) == 0 )
 							{
 								//  내 동물에 대한 레벨을 보여준다. 
@@ -4294,7 +4310,7 @@ void DisplaySpriteCeiling( void )
 						}
 						else
 						{
-							HprintBold( x -tttx+ 10, y-4 - ch->height , RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
+							HprintBold( x -tttx+ 10 + gmNameOff2, y-4 - ch->height , RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
 						}
 					}
 #ifdef _DEBUG

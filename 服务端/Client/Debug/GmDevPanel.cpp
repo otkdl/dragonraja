@@ -14,6 +14,7 @@
 #include "GmDevPanelLayout.h"
 #include "GmDevSelf.h"
 #include "GmDevConfig.h"
+#include "GmDevVisual.h"
 #include "dragon.h"
 #include "map.h"
 #include "Char.h"
@@ -390,6 +391,13 @@ bool GmDevPanelMouse(UINT message, int lx, int ly)
                 Trace("where click ignored: pending");
             }
             break;
+        case kHitAppearance:
+        {
+            const bool next = !GmDevVisual_GetCustomEnabled();
+            GmDevVisual_SetCustomEnabled(next);
+            Trace("appearance click custom=%d", next ? 1 : 0);
+            break;
+        }
         default:
             break;
         }
@@ -601,17 +609,25 @@ void GmDevPanelRender()
         TextL(hdc, view, L.visibilityRow.x + 12, L.visibilityRow.y + 4, vis, vc, st.hidden != 0);
     }
 
-    // M2.3/M2.4 placeholder rows (disabled; later milestones).
-    struct Row { Rect r; const char *label; const char *tag; };
-    const Row rows[2] = {
-        { L.soulRow,  "灵魂/技能状态", "M2.3 占位" },
-        { L.speedRow, "移动速度",     "M2.4 占位" }
-    };
-    for (int i = 0; i < 2; ++i)
+    // M2.2c: appearance display toggle (replaces M2.3 placeholder row).
+    // Immediate visual switch only; GM mode/immunity/aggro and native name bits untouched.
     {
-        TextL(hdc, view, L.x + 24, rows[i].r.y + 4, rows[i].label, cDim);
-        BoxL(view, rows[i].r.x, rows[i].r.y, rows[i].r.w, rows[i].r.h, cRow, RGB(78, 72, 58));
-        TextL(hdc, view, rows[i].r.x + 12, rows[i].r.y + 4, rows[i].tag, RGB(148, 144, 130));
+        const bool hotA = (g_hover == kHitAppearance || g_pressed == kHitAppearance);
+        const bool custom = GmDevVisual_GetCustomEnabled();
+        TextL(hdc, view, L.x + 24, L.soulRow.y + 4, "外观显示", cText);
+        BoxL(view, L.soulRow.x, L.soulRow.y, L.soulRow.w, L.soulRow.h,
+             hotA ? cBtnHot : cRow, cBorder);
+        char appearance[128];
+        snprintf(appearance, sizeof(appearance), "显示：%s（点击切换）",
+                 custom ? "自绘 Santa + [GM] + 原生标签" : "原生 Santa + 官方标签");
+        TextL(hdc, view, L.soulRow.x + 12, L.soulRow.y + 4, appearance,
+              custom ? cGreen : cGold, true);
+    }
+    // M2.4 placeholder row (disabled; later milestone).
+    {
+        TextL(hdc, view, L.x + 24, L.speedRow.y + 4, "移动速度", cDim);
+        BoxL(view, L.speedRow.x, L.speedRow.y, L.speedRow.w, L.speedRow.h, cRow, RGB(78, 72, 58));
+        TextL(hdc, view, L.speedRow.x + 12, L.speedRow.y + 4, "M2.4 占位", RGB(148, 144, 130));
     }
 
     // M2.2 row 4: WHO / WHERE read-only buttons.
