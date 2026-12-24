@@ -49,7 +49,8 @@ enum Hit
     kHitHide = 6,
     kHitVisibility = 7,   // M2.2 visible/hidden toggle (row 1)
     kHitWho = 8,          // M2.2 read-only WHO (row 4 left)
-    kHitWhere = 9         // M2.2 read-only WHERE (row 4 right)
+    kHitWhere = 9,        // M2.2 read-only WHERE (row 4 right)
+    kHitAppearance = 10   // M2.2c appearance display toggle (soulRow reused)
 };
 
 inline bool Contains(const Rect &r, int x, int y)
@@ -95,6 +96,7 @@ inline int HitTest(const Layout &L, int lx, int ly)
     if (Contains(L.visibilityRow, lx, ly)) return kHitVisibility;
     if (Contains(L.whoBtn, lx, ly)) return kHitWho;
     if (Contains(L.whereBtn, lx, ly)) return kHitWhere;
+    if (Contains(L.soulRow, lx, ly)) return kHitAppearance;
     if (Contains(L.title, lx, ly)) return kHitTitle;
     Rect panel = { L.x, L.y, L.w, L.h };
     if (Contains(panel, lx, ly)) return kHitBody;
