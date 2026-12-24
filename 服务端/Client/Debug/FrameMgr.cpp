@@ -130,6 +130,7 @@ bool CFrameMgr::CanNextFrame()
 	{
 		SAFE_DELETE(m_piSkipCount);m_piSkipCount  = new int;
 		*m_piSkipCount = (dwTimeGab / *pnFRAME_DELAY)-1;//110->1 130->2
+		if (*m_piSkipCount > 2) *m_piSkipCount = 2; // FOCUS-FIX: cap long-deactivation catch-up
 	 	*m_pnFrameDelay += dwTimeGab % *pnFRAME_DELAY;
 	}
 

@@ -261,6 +261,7 @@ void CEditWndMgr::Clear()
 //에디트 박스에 연결될 프로시져
 LRESULT CALLBACK CommonEditWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+	if (uiMessage == WM_SETCURSOR) { ::SetCursor(NULL); return TRUE; } // FOCUS-FIX: hide OS I-beam/arrow over hidden EDITs
 #ifdef GM_DEV_BUILD
 	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
 #endif
@@ -357,6 +358,7 @@ LRESULT CALLBACK CommonEditWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LP
 
 LRESULT CALLBACK ChatWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+	if (uiMessage == WM_SETCURSOR) { ::SetCursor(NULL); return TRUE; } // FOCUS-FIX: hide OS I-beam/arrow over hidden EDITs
 #ifdef GM_DEV_BUILD
 	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
 #endif
@@ -533,6 +535,7 @@ LRESULT CALLBACK ChatWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM l
 
 LRESULT CALLBACK ChatTargetWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+	if (uiMessage == WM_SETCURSOR) { ::SetCursor(NULL); return TRUE; } // FOCUS-FIX: hide OS I-beam/arrow over hidden EDITs
 #ifdef GM_DEV_BUILD
 	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
 #endif
@@ -644,6 +647,7 @@ LRESULT CALLBACK ChatTargetWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LP
 
 LRESULT CALLBACK MailWndProc1( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+	if (uiMessage == WM_SETCURSOR) { ::SetCursor(NULL); return TRUE; } // FOCUS-FIX: hide OS I-beam/arrow over hidden EDITs
 #ifdef GM_DEV_BUILD
 	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
 #endif
@@ -698,6 +702,7 @@ LRESULT CALLBACK MailWndProc1( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 
 LRESULT CALLBACK MailWndProc2( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+	if (uiMessage == WM_SETCURSOR) { ::SetCursor(NULL); return TRUE; } // FOCUS-FIX: hide OS I-beam/arrow over hidden EDITs
 #ifdef GM_DEV_BUILD
 	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
 #endif
@@ -761,6 +766,7 @@ LRESULT CALLBACK MailWndProc2( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 
 LRESULT CALLBACK MailWndProc3( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+	if (uiMessage == WM_SETCURSOR) { ::SetCursor(NULL); return TRUE; } // FOCUS-FIX: hide OS I-beam/arrow over hidden EDITs
 #ifdef GM_DEV_BUILD
 	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
 #endif

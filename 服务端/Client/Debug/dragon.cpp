@@ -1344,6 +1344,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			CheckChineseInput( hWnd, lParam );
 			break;
 		}
+	case WM_SETCURSOR:
+		{
+			// FOCUS-FIX: never let the Windows arrow / EDIT I-beam replace the game-rendered hand cursor.
+			SetCursor(NULL);
+			return TRUE;
+		}
+
 	case WM_COMMAND:
 		{
 #ifdef GM_DEV_BUILD
@@ -1396,27 +1403,30 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			break;
 		}
 #endif
-	case WM_ACTIVATE:		
-	case WM_ACTIVATEAPP:			
+	case WM_ACTIVATE:
+	case WM_ACTIVATEAPP:
 		{
-			{ char abuf[160]; sprintf(abuf, "msg=0x%04X wParam=%d active=%d fg=%d focus=%d", message, (int)wParam, (int)g_bIsActive, (int)(GetForegroundWindow()==g_hwndMain), (int)(GetFocus()==g_hwndMain)); WideTrace("WM_ACTIVATE", abuf); }								
+			{ char abuf[160]; sprintf(abuf, "msg=0x%04X wParam=%d active=%d fg=%d focus=%d", message, (int)wParam, (int)g_bIsActive, (int)(GetForegroundWindow()==g_hwndMain), (int)(GetFocus()==g_hwndMain)); WideTrace("WM_ACTIVATE", abuf); }
+			// FOCUS-FIX: reset frame timebase on every activation path (APP/ACTIVE/CLICKACTIVE).
+			// WA_ACTIVE previously omitted InitTime; a long focus gap then became skipCount=dwTimeGab/60-1.
+			if (message == WM_ACTIVATEAPP && wParam) g_FrameMgr.InitTime();
 			switch (LOWORD(wParam))
-			{							
+			{
 			case WA_CLICKACTIVE:
 				{
 					g_bIsActive = TRUE;
 					g_FrameMgr.InitTime();
-					
+
 					if (g_DirectDrawInfo.lpDirectDraw == NULL)
 					{
 						if (!InitDirectDraw(g_hwndMain, &g_DirectDrawInfo))
 						{
 							return 0;
 						}
-						
+
 						EraseScreen(&g_DirectDrawInfo, RGB(0,0,0));
 					}
-					
+					SetCursor(NULL); // FOCUS-FIX: WA_CLICKACTIVE reinit had no cursor hide
 					break;
 				}
 			case WA_INACTIVE:
@@ -1424,7 +1434,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 					g_bIsActive = FALSE;
 					g_FrameMgr.InitTime();
 
-					if (g_DirectDrawInfo.lpDirectDraw != NULL)
+					// FOCUS-FIX: keep windowed surfaces/clipper while inactive. Recreating them
+					// while WideStartUi is in 800x600 created an 800x600 back buffer (pitch1600)
+					// while the CPU canvas is 1280x720 -> every UploadCanvasToBack/FlipScreen failed.
+					if (g_DirectDrawInfo.lpDirectDraw != NULL && g_DirectDrawInfo.bFullscreen)
 					{
 						CleanupDirectDraw(&g_DirectDrawInfo);
 					}
@@ -1434,6 +1447,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			case WA_ACTIVE:
 				{
 					g_bIsActive = TRUE;
+					// FOCUS-FIX: WA_ACTIVE (Alt-Tab/SetForegroundWindow) must also reset the frame timebase.
+					g_FrameMgr.InitTime();
 
 					if (g_DirectDrawInfo.lpDirectDraw == NULL)
 					{
@@ -1443,10 +1458,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 						}
 
 						EraseScreen(&g_DirectDrawInfo, RGB(0,0,0));
-						
-						SetCursor(NULL);
 					}
-
+					SetCursor(NULL); // FOCUS-FIX: always hide OS cursor after activation
 					break;
 				}
 			}
@@ -1456,8 +1469,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 #ifdef GM_DEV_BUILD
 			if (g_bIsActive) GmDevFocusLoginEditOnMainFocus();
 #endif
-			break;	
-		}								
+			if (g_bIsActive) SetCursor(NULL);
+			break;
+		}
 	case WM_GETMINMAXINFO:
 		{								
 			pMinMax = (MINMAXINFO*)lParam;
