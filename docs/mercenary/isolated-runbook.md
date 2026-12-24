@@ -1,7 +1,7 @@
-# task-79 佣兵第一切片 · 隔离实机 Runbook（可直接执行）
+﻿# task-79 佣兵第一切片 · 隔离实机 Runbook（可直接执行）
 
 状态：**代码/构建/SQL 已完成；实机运行尚未验证**。task-79 保持 in_progress，等 QA 在隔离窗口执行本 runbook。  
-适用：`D:\BuildTools\quick8-test-env` 隔离栈（3300/4200/7200/7201/5400 + MySQL 13306）与 `D:\BuildTools\merc-build\out\MapServer.exe`。  
+适用：`D:\BuildTools\quick8-test-env` 隔离栈（3300/4200/7200/7201/5400 + MySQL 13306）与 **ODBC 版** `D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`（`map-odbc-dsn.patch` 临时构建；clean build 58D9 不能直启 quick8）。  
 **不适用/严禁**：共享服 `D:\DragonRajaServer`、共享 MySQL 3306/1521、真实库、`D:\DragonRajaGM\gm-client`（用户客户端）。本 runbook 的所有脚本都会拒绝非 quick8 路径/非隔离端口。
 
 产物（`D:\BuildTools\merc-evidence\`）：
@@ -29,7 +29,7 @@
    & 'D:\Dragonraja-worktrees\batch-mercenary\tools\mercenary\setup-merc-isolated.ps1' -Action status
    ```
    记下当前 `MapServer.exe` hash、pids、ports、现有 DB（应只有 `dragonraja*`，无 `merc_*`）。
-5. 新 MapServer：`D:\BuildTools\merc-build\out\MapServer.exe` = **1,845,760 B / SHA256 58D9FD42…**（脚本默认校验此 hash）。旧隔离 Map exe 会被复制到 `MapServer.pre-merc-20261225.exe`。
+5. 新 MapServer（quick8 必须用 **ODBC 版**）：`D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe` = **1,846,272 B / SHA256 3E7303148D1BC5CABE92F26381452512E704E642A5CDA9311EAE07F1A3E98715**（`map-odbc-dsn.patch` 仅临时构建，worktree commit 4ca84b5 clean；脚本默认校验此 hash）。旧隔离 Map exe 会被复制到 `MapServer.pre-merc-20261225.exe`。
 
 > **DB 隔离策略**：本 runbook **不修改 quick8 的 `dragonraja`/`dragonraja_log`/`dragonraja_total`**；在 13306 上新建独立 **`merc_tmp_20261225`**，MapServer 用 `mercenary.ini` 的 `DbName=merc_tmp_20261225` 访问 `<DbName>.mercenary`；用 root 给 `drgame@127.0.0.1`/`@localhost` 仅授予该临时库权限；回滚时 `DROP DATABASE merc_tmp_20261225`。共享 3306/1521 不碰。  
 > 若环境被 QA 恢复成“MapServer 用旧 exe、旧 ini”，脚本会按默认路径备份/覆盖；备份文件保留。
@@ -82,7 +82,7 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
 & "$toolDir\setup-merc-isolated.ps1" -Action status
 # 期望 ports: 3300=True 4200=True 7200=True 7201=True 5400=True 13306=True
 #       temp DB merc_tmp_20261225 mercenary_table=1
-#       MapServer.exe=58D9FD42...
+#       MapServer.exe=3E730314...
 #       mercenary.ini=True
 ```
 
@@ -271,3 +271,4 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
 - 回滚： PASS/FAIL（old exe hash、temp DB dropped、ini removed）
 - 未完成/缺陷/需修：
 ```
+

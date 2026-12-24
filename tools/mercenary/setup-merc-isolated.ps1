@@ -26,9 +26,10 @@ param(
     [ValidateSet('status','setup','rollback')]
     [string]$Action = 'status',
     [string]$EnvRoot = 'D:\BuildTools\quick8-test-env',
-    [string]$MercExe = 'D:\BuildTools\merc-build\out\MapServer.exe',
+    # ODBC-enabled build for quick8 (clean 58D9 lacks the local DSN patch).
+    [string]$MercExe = 'D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe',
     [string]$MercDb = 'merc_tmp_20261225',
-    [string]$ExpectedHash = '58D9FD425711127B5C46BDF110E98598C0FDB857179E82D2CA399CB021398330',
+    [string]$ExpectedHash = '3E7303148D1BC5CABE92F26381452512E704E642A5CDA9311EAE07F1A3E98715',
     [string]$EvidenceDir = 'D:\BuildTools\merc-evidence',
     [string]$SqlDir = '',
     [switch]$KeepDb,
@@ -124,15 +125,30 @@ function Stop-EnvMap {
 function Start-EnvMap {
     $logOut = Join-Path $logsDir 'MapServer-scholium2.out.log'
     $logErr = Join-Path $logsDir 'MapServer-scholium2.err.log'
-    $p = Start-Process -FilePath $mapExe -WorkingDirectory $mapDir -RedirectStandardOutput $logOut -RedirectStandardError $logErr -WindowStyle Hidden -PassThru
-    Say "started isolated MapServer pid=$($p.Id)"
-    if (-not (Wait-Port 5400 45)) { throw "isolated MapServer did not listen on 5400; see $mapDir\*.log" }
+    $p = $null
     try {
-        $json = Get-Content $pidsFile -Raw | ConvertFrom-Json
-        $json.MapServer = $p.Id
-        $json | ConvertTo-Json | Set-Content -Path $pidsFile -Encoding UTF8
-    } catch { Say "WARN could not update runtime-pids.json: $_" }
-    return $p.Id
+        $p = Start-Process -FilePath $mapExe -WorkingDirectory $mapDir -RedirectStandardOutput $logOut -RedirectStandardError $logErr -WindowStyle Hidden -PassThru
+        Say "started isolated MapServer pid=$($p.Id)"
+    } catch {
+        # Windows PowerShell 5.1 can throw 'Item has already been added. Key: HTTP_PROXY'
+        # when the ambient environment has both HTTP_PROXY/http_proxy.  Use cmd's
+        # CreateProcess path instead of Start-Process's environment dictionary.
+        Say "Start-Process failed under this shell ($_); falling back to cmd start"
+        & cmd.exe /c start "" /B /D $mapDir $mapExe | Out-Null
+        Start-Sleep -Seconds 2
+        $p = Get-EnvMapProcs | Sort-Object StartTime -Descending | Select-Object -First 1
+        if ($p) { Say "started isolated MapServer pid=$($p.Id) (cmd fallback)" }
+    }
+    if (-not (Wait-Port 5400 45)) { throw "isolated MapServer did not listen on 5400; see $mapDir\*.log" }
+    if ($p) {
+        try {
+            $json = Get-Content $pidsFile -Raw | ConvertFrom-Json
+            $json.MapServer = $p.Id
+            $json | ConvertTo-Json | Set-Content -Path $pidsFile -Encoding UTF8
+        } catch { Say "WARN could not update runtime-pids.json: $_" }
+        return $p.Id
+    }
+    return 0
 }
 function Restart-EnvMap {
     Stop-EnvMap
@@ -233,6 +249,8 @@ if ($Action -eq 'setup') {
     Set-Content -LiteralPath $mercIni -Value ($iniText + "`r`n") -Encoding ASCII
     Say "wrote $mercIni (DbName=$MercDb)"
     Copy-Item $mercIni (Join-Path $backupDir 'mercenary.ini.applied') -Force
+    # Stop the isolated map BEFORE replacing its exe (Windows locks running exe).
+    Stop-EnvMap
     # install new exe (backup preserved) and restart ONLY isolated MapServer
     Copy-Item $MercExe $mapExe -Force
     $installedHash = (Get-FileHash $mapExe -Algorithm SHA256).Hash
