@@ -51,19 +51,6 @@ void EndCapture()
     g_pressed = kHitNone;
 }
 
-unsigned short Rgb565(int r, int g, int b)
-{
-    if (r < 0) r = 0; if (r > 255) r = 255;
-    if (g < 0) g = 0; if (g > 255) g = 255;
-    if (b < 0) b = 0; if (b > 255) b = 255;
-    return (unsigned short)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-}
-
-unsigned short To565(COLORREF c)
-{
-    return Rgb565((int)GetRValue(c), (int)GetGValue(c), (int)GetBValue(c));
-}
-
 void FillL(const drt::RGB565View &v, int lx, int ly, int lw, int lh, COLORREF c)
 {
     if (!v.valid()) return;
@@ -73,12 +60,19 @@ void FillL(const drt::RGB565View &v, int lx, int ly, int lw, int lh, COLORREF c)
     int y1 = (int)((long)(ly + lh) * v.height / 720);
     if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
     if (x1 > v.width) x1 = v.width; if (y1 > v.height) y1 = v.height;
-    unsigned short px = To565(c);
-    for (int y = y0; y < y1; ++y)
-    {
-        unsigned short *row = drt::Row565(v, y);
-        for (int x = x0; x < x1; ++x) row[x] = px;
-    }
+    if (x1 <= x0 || y1 <= y0) return;
+    // M2.1-fix: draw fills through the same GDI DC as TextOutA.  Mixing direct
+    // RGB565 writes with GDI text is not ordered: while chat is active the GDI
+    // batch can flush old panel/chat text after our pixel fill, leaving ghost
+    // text over the new frame.  GDI FillRect + TextOut + GdiFlush is ordered.
+    HDC hdc = DRT_GetGDI();
+    if (!hdc) return;
+    HBRUSH br = CreateSolidBrush(c);
+    if (!br) return;
+    RECT r;
+    r.left = x0; r.top = y0; r.right = x1; r.bottom = y1;
+    FillRect(hdc, &r, br);
+    DeleteObject(br);
 }
 
 void BoxL(const drt::RGB565View &v, int lx, int ly, int lw, int lh, COLORREF fill, COLORREF border)
@@ -291,7 +285,8 @@ bool GmDevPanelOnKeyDown(WPARAM wParam, LPARAM lParam)
     }
     if (wParam == VK_ESCAPE && g_visible)
     {
-        if (IsChatBoxActive()) return false;
+        // M2.1-fix: while panel is visible, Esc always hides it (also when chat is active).
+        // The following Esc key-up may end chat mode normally; the next Esc returns to chat handling.
         g_visible = false;
         EndCapture();
         Trace("hide by ESC");
@@ -318,6 +313,14 @@ void GmDevPanelRender()
     HDC hdc = DRT_GetGDI();
     if (!hdc) return;
     EnsureFonts(view.height);
+    // M2.1-fix: panel fills + text now all go through GDI, in order.  Flush any
+    // pending game/chat GDI batch first, then reset DC state that other draw
+    // code may leave behind (chat can change text alignment/clip/ROP).
+    GdiFlush();
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextAlign(hdc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+    SetROP2(hdc, R2_COPYPEN);
+    SelectClipRgn(hdc, NULL);
     const GmDevConfig &cfg = GmDevGetConfig();
     const GmDevSelfSnapshot &st = GmDevSelfGet();
     const Layout L = BuildLayout(g_panelX, g_panelY);
@@ -451,6 +454,7 @@ void GmDevPanelRender()
              hotH ? cBtnHot : cBtn, cBorder);
         TextL(hdc, view, L.hideBtn.x + 24, L.hideBtn.y + 4, "隐藏（F9）", cGold, true);
     }
+    GdiFlush(); // commit panel pixels before the game flips the back buffer
     DRT_ReleaseGDI(hdc);
 }
 
