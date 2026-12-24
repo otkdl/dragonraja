@@ -31,6 +31,9 @@ unsigned int g_pendingNonce = 0;
 unsigned int g_pendingOp = 0;
 unsigned int g_nonceCounter = 0;
 bool g_timeoutTraced = false;
+bool g_haveSavedCounselor = false;
+int  g_savedCounselor = 0;
+LPCHARACTER g_counselorHero = NULL;
 
 void Trace(const char *fmt, ...)
 {
@@ -48,6 +51,40 @@ void ResetSnapshot()
     g_snap.state = GMDEV_SELF_STATE_UNKNOWN;
     g_snap.lastResult = 0;
     g_snap.gmMode = 0;
+}
+
+// Minimal native integration: the client owns only the local Hero's
+// name_status.counselor bit so the existing native name renderer shows
+// [龙族官方]/[向导]. The server owns armor/accessory (114/1), area broadcast,
+// DB persistence and the actual GM protection rules.
+void SyncHeroCounselor(int on)
+{
+    if (!Hero || !Hero->name[0]) return;
+    if (on)
+    {
+        if (!g_haveSavedCounselor || g_counselorHero != Hero)
+        {
+            g_counselorHero = Hero;
+            g_savedCounselor = Hero->name_status.counselor;
+            g_haveSavedCounselor = true;
+        }
+        Hero->name_status.counselor = 1;
+        Trace("hero counselor ON (saved=%d)", g_savedCounselor);
+    }
+    else
+    {
+        int restore = (g_haveSavedCounselor && g_counselorHero == Hero) ? g_savedCounselor : 0;
+        Hero->name_status.counselor = restore;
+        Trace("hero counselor OFF (restore=%d)", restore);
+        g_haveSavedCounselor = false;
+        g_counselorHero = NULL;
+    }
+}
+
+void ForgetSavedCounselor()
+{
+    g_haveSavedCounselor = false;
+    g_counselorHero = NULL;
 }
 
 bool UsableConfig(const GmDevConfig &cfg)
@@ -155,6 +192,7 @@ void GmDevSelfTick()
             g_heroName[0] = 0;
             g_pending = false;
             ResetSnapshot();
+            ForgetSavedCounselor();
             Trace("leave world");
         }
         return;
@@ -168,6 +206,7 @@ void GmDevSelfTick()
         g_heroName[sizeof(g_heroName) - 1] = 0;
         g_pending = false;
         ResetSnapshot();
+        ForgetSavedCounselor();
         g_snap.lastChange = GetTickCount();
         Trace("enter world hero=%s default_on=%d can_send=%d", g_heroName,
               cfg.gmModeDefault ? 1 : 0, GmDevSelfCanSend() ? 1 : 0);
@@ -248,7 +287,10 @@ void GmDevSelfOnAck(const unsigned char *data, int size)
     else
         g_snap.payload[0] = 0;
     if (ack.result == GMDEV_SELF_OK)
+    {
         g_snap.state = ack.gmMode ? GMDEV_SELF_STATE_ON : GMDEV_SELF_STATE_OFF;
+        SyncHeroCounselor(ack.gmMode ? 1 : 0);
+    }
     else
         g_snap.state = GMDEV_SELF_STATE_ERROR;
     Trace("ack op=%u result=%d gm=%u hidden=%u seq=%u detail=%s", (unsigned)ack.op,
