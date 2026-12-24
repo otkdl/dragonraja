@@ -4,44 +4,41 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "GmDevVisual.h"
 #include "GmDevConfig.h"
 #include "GmDevSelf.h"
 #include "Char.h"
+#include "Hong_Sprite.h"
 #include "dragon.h"
 #include "Hangul.h"
 #include "RGB565Target.h"
 
-// Custom visual layer for GM_DEV_BUILD only (task-55):
-//   * gold [GM] prefix before the native name line (never changes ch->name);
-//   * Seedance Santa full-body replacement per 8 directions x idle/walk.
-// Native counselor label/hat/immunity/aggro/DB logic stays untouched and is
-// shown beside the custom [GM] (coexist mode, user decision 2026-12-24 18:xx).
-//
-// v2 sheets: 768x768 RGBA, 4 columns x 2 rows, cells 192x384.
-// Direction order is row-major 0..7:
-//   row0: 0 down/front, 1 down-left, 2 left, 3 up-left
-//   row1: 4 up/back, 5 up-right, 6 right, 7 down-right
-// idle and walk are two separate sheets with identical layout/order.
+// Custom visual layer for GM_DEV_BUILD (task-55 + task-57 motion polish).
+//  * gold [GM] prefix before native name line; never changes ch->name;
+//  * Seedance Santa full body, 8 directions x [walkA, idle, walkB, idle]
+//    gait cycle (walkB is loaded automatically when gm_santa_v2_walkB.rgba
+//    exists; without it walkA is used for both stride halves);
+//  * stable per-direction anchor from native idle reference frame and fixed
+//    body height, so native per-frame ox/oy/yl variation cannot move/scale it;
+//  * own soft oval ground shadow (native base shadow is suppressed for the
+//    custom-drawn actor so there is no double shadow and no floating).
 static const int kSheetW = 768;
 static const int kSheetH = 768;
 static const int kCellW = 192;
 static const int kCellH = 384;
-static const int kBoundsIdle[8][4] = {
-	{7,46,185,346}, {18,47,175,351}, {32,49,166,351}, {23,52,168,349},
-	{9,52,183,346}, {24,53,168,350}, {26,49,160,352}, {17,47,174,351}
-};
-static const int kBoundsWalk[8][4] = {
-	{7,45,185,354}, {9,47,183,354}, {17,49,171,347}, {12,50,180,353},
-	{7,49,183,353}, {12,50,179,354}, {21,49,175,348}, {9,47,184,354}
-};
-// Fallback v1 (4 columns: front/back/left/right x idle/walk rows).
+static const int kSantaHeight = 65; // fixed logical px, independent of anim frame
 static const int kBoundsV1[2][4][4] = {
 	{{21,41,175,361},{21,44,168,354},{26,41,167,361},{24,41,167,361}},
 	{{10,40,185,354},{13,43,176,355},{15,41,176,354},{16,41,178,354}}
 };
 static unsigned char *g_IdleRGBA = 0;
-static unsigned char *g_WalkRGBA = 0;
+static unsigned char *g_WalkARGBA = 0;
+static unsigned char *g_WalkBRGBA = 0;
+static int g_BoundsIdle[8][4];
+static int g_BoundsWalkA[8][4];
+static int g_BoundsWalkB[8][4];
+static bool g_HasWalkB = false;
 static bool g_SantaTried = false;
 static bool g_UseV2 = false;
 static int g_VisualChoice = -1; // -1=gm_visual default; 0=native; 1=custom
@@ -49,9 +46,11 @@ static int g_VisualChoice = -1; // -1=gm_visual default; 0=native; 1=custom
 void GmDevVisual_Reload()
 {
 	if( g_IdleRGBA ) { free(g_IdleRGBA); g_IdleRGBA = 0; }
-	if( g_WalkRGBA ) { free(g_WalkRGBA); g_WalkRGBA = 0; }
+	if( g_WalkARGBA ) { free(g_WalkARGBA); g_WalkARGBA = 0; }
+	if( g_WalkBRGBA ) { free(g_WalkBRGBA); g_WalkBRGBA = 0; }
 	g_SantaTried = false;
 	g_UseV2 = false;
+	g_HasWalkB = false;
 }
 
 bool GmDevVisual_GetCustomEnabled()
@@ -79,11 +78,10 @@ static unsigned char *LoadRawFile(const char *const *paths, int npaths)
 	{
 		FILE *fp = fopen(paths[i], "rb");
 		if( !fp ) continue;
-		// The delivered v2 .rgba files carry a 512-byte header before the
-		// 768x768 raw RGBA payload (file size = bytes + 512).
 		fseek(fp, 0, SEEK_END);
 		long total = ftell(fp);
 		fseek(fp, 0, SEEK_SET);
+		// Accept both raw 768x768 RGBA and the earlier 512-byte-header SGI-like wrapper.
 		if( total == (long)(bytes + 512) )
 			fseek(fp, 512, SEEK_SET);
 		size_t got = fread(buf, 1, bytes, fp);
@@ -94,33 +92,63 @@ static unsigned char *LoadRawFile(const char *const *paths, int npaths)
 	return 0;
 }
 
+static bool ComputeBounds(const unsigned char *sheet, int bounds[8][4])
+{
+	if( !sheet ) return false;
+	for( int d = 0; d < 8; ++d )
+	{
+		int cx = (d % 4) * kCellW, cy = (d / 4) * kCellH;
+		int minx = kCellW, miny = kCellH, maxx = -1, maxy = -1;
+		for( int y = 0; y < kCellH; ++y )
+		{
+			const unsigned char *p = sheet + ((size_t)(cy + y) * kSheetW + cx) * 4u;
+			for( int x = 0; x < kCellW; ++x, p += 4 )
+			{
+				if( p[3] > 8 )
+				{
+					if( x < minx ) minx = x;
+					if( x > maxx ) maxx = x;
+					if( y < miny ) miny = y;
+					if( y > maxy ) maxy = y;
+				}
+			}
+		}
+		if( maxx < 0 ) return false;
+		bounds[d][0] = minx; bounds[d][1] = miny; bounds[d][2] = maxx + 1; bounds[d][3] = maxy + 1;
+	}
+	return true;
+}
+
 static bool GmDevVisual_Load()
 {
 	if( g_SantaTried ) return g_IdleRGBA != 0;
 	g_SantaTried = true;
 	const char *idlePaths[] = { "./data/gm_santa_v2_idle.rgba", "./gm_santa_v2_idle.rgba", "./data/gm_santa_v2_idle.rgba.bak" };
-	const char *walkPaths[] = { "./data/gm_santa_v2_walk.rgba", "./gm_santa_v2_walk.rgba", "./data/gm_santa_v2_walk.rgba.bak" };
+	const char *walkAPaths[] = { "./data/gm_santa_v2_walk.rgba", "./gm_santa_v2_walk.rgba", "./data/gm_santa_v2_walk.rgba.bak" };
+	const char *walkBPaths[] = { "./data/gm_santa_v2_walkB.rgba", "./gm_santa_v2_walkB.rgba", "./data/gm_santa_v2_walkB.rgba.bak" };
 	g_IdleRGBA = LoadRawFile(idlePaths, 3);
-	g_WalkRGBA = LoadRawFile(walkPaths, 3);
-	if( g_IdleRGBA && g_WalkRGBA )
+	g_WalkARGBA = LoadRawFile(walkAPaths, 3);
+	if( g_IdleRGBA && g_WalkARGBA && ComputeBounds(g_IdleRGBA, g_BoundsIdle) && ComputeBounds(g_WalkARGBA, g_BoundsWalkA) )
 	{
 		g_UseV2 = true;
+		g_WalkBRGBA = LoadRawFile(walkBPaths, 3);
+		g_HasWalkB = g_WalkBRGBA && ComputeBounds(g_WalkBRGBA, g_BoundsWalkB);
+		if( !g_HasWalkB && g_WalkBRGBA ) { free(g_WalkBRGBA); g_WalkBRGBA = 0; }
 		return true;
 	}
-	if( g_WalkRGBA ) { free(g_WalkRGBA); g_WalkRGBA = 0; }
 	if( g_IdleRGBA ) { free(g_IdleRGBA); g_IdleRGBA = 0; }
-	// Fallback: old 4-direction sheet is used for both poses.
+	if( g_WalkARGBA ) { free(g_WalkARGBA); g_WalkARGBA = 0; }
+	if( g_WalkBRGBA ) { free(g_WalkBRGBA); g_WalkBRGBA = 0; }
+	g_UseV2 = false;
+	g_HasWalkB = false;
 	const char *v1Paths[] = { "./data/gm_santa_v1.rgba", "./gm_santa_v1.rgba" };
 	g_IdleRGBA = LoadRawFile(v1Paths, 2);
-	g_WalkRGBA = 0;
-	g_UseV2 = false;
 	return g_IdleRGBA != 0;
 }
 
-// Custom display is enabled per GM_DEV_BUILD client by the F9 toggle (or the
-// gm_visual config default).  Self: only while GM mode is ON.  Other actors:
-// native counselor bit -> custom look in observer GM clients as well.  Native
-// [official] labels are NOT suppressed; [GM] and the official line coexist.
+// Custom display is enabled per GM_DEV_BUILD client by F9 toggle (or gm_visual
+// config default). Self: GM ON only. Other actors: native counselor bit (observer
+// view in GM_DEV_BUILD clients). Native [official] label is NOT suppressed.
 bool GmDevVisual_ActiveFor(CCharacter *ch)
 {
 	if( ch == 0 || !GmDevVisual_GetCustomEnabled() ) return false;
@@ -130,7 +158,6 @@ bool GmDevVisual_ActiveFor(CCharacter *ch)
 
 int GmDevVisual_NamePrefixWidth(CCharacter *ch)
 {
-	// 4 chars "[GM]" at the legacy HprintBold 6px pitch + small gap.
 	return GmDevVisual_ActiveFor(ch) ? 28 : 0;
 }
 
@@ -142,9 +169,8 @@ void GmDevVisual_DrawNamePrefix(int x, int y, CCharacter *ch)
 
 bool GmDevVisual_SuppressNativeCounselorTag(CCharacter *ch)
 {
-	// Coexist mode: native [official] tag is always drawn by the native path.
 	(void)ch;
-	return false;
+	return false; // coexist: native official tag remains visible
 }
 
 bool GmDevVisual_ShouldOverride(CCharacter *ch)
@@ -152,7 +178,8 @@ bool GmDevVisual_ShouldOverride(CCharacter *ch)
 	return GmDevVisual_ActiveFor(ch) && GmDevVisual_Load();
 }
 
-static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, int row, drt::RGB565View &view, int baseCenterX, int baseFootY, int targetH)
+static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, int row,
+	drt::RGB565View &view, int baseCenterX, int baseFootY, int targetH, int footBob)
 {
 	const int bw = b[2] - b[0], bh = b[3] - b[1];
 	if( bw <= 0 || bh <= 0 || !sheet ) return;
@@ -160,7 +187,7 @@ static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, in
 	if( targetH > 110 ) targetH = 110;
 	int targetW = (int)((bw * (double)targetH) / (double)bh + 0.5);
 	int dstX = baseCenterX - targetW / 2;
-	int dstY = baseFootY - targetH + 1;
+	int dstY = baseFootY - targetH + 1 - footBob;
 	if( dstX >= view.width || dstY >= view.height || dstX + targetW <= 0 || dstY + targetH <= 0 ) return;
 	for( int yy = 0; yy < targetH; ++yy )
 	{
@@ -204,6 +231,59 @@ static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, in
 	}
 }
 
+// Soft dark oval on the ground under Santa's boots. Drawn before the body;
+// native base-shape shadow is suppressed for custom-drawn actors to avoid a
+// second (smaller, misaligned) shadow and make contact with the ground clear.
+static void DrawGroundShadow(drt::RGB565View &view, int centerX, int footY, int targetW)
+{
+	int rx = targetW * 3 / 5;
+	if( rx < 11 ) rx = 11;
+	if( rx > 24 ) rx = 24;
+	int ry = 5;
+	int cy = footY - 3;
+	for( int dy = -ry; dy <= ry; ++dy )
+	{
+		int y = cy + dy;
+		if( y < 0 || y >= view.height ) continue;
+		unsigned short *row = drt::Row565(view, y);
+		double v = (double)dy / (double)ry;
+		for( int dx = -rx; dx <= rx; ++dx )
+		{
+			int x = centerX + dx;
+			if( x < 0 || x >= view.width ) continue;
+			double u = (double)dx / (double)rx;
+			double q = u * u + v * v;
+			if( q >= 1.0 ) continue;
+			// alpha 84 at centre fading to 0 at rim; darken/blend a warm black.
+			int a = (int)(84.0 * (1.0 - q) + 0.5);
+			if( a <= 0 ) continue;
+			unsigned short dst = row[x];
+			int dr = ((dst >> 11) & 31) * 255 / 31;
+			int dg = ((dst >> 5) & 63) * 255 / 63;
+			int db = (dst & 31) * 255 / 31;
+			int rr = (12 * a + dr * (255 - a)) / 255;
+			int gg = (10 * a + dg * (255 - a)) / 255;
+			int bb = (8 * a + db * (255 - a)) / 255;
+			row[x] = (unsigned short)(((rr >> 3) << 11) | ((gg >> 2) << 5) | (bb >> 3));
+		}
+	}
+}
+
+// Stable per-direction reference anchor: take the first non-empty native idle
+// frame for this sprno/direction. Unlike ch->sp (which follows the current
+// animation frame and changes ox/oy/yl every few frames), this reference does
+// not vary while walking, so the custom sprite neither rescales nor bobs.
+static const Spr *StableBaseRef(CCharacter *ch, int d)
+{
+	if( !ch || ch->sprno < 0 || ch->sprno >= MAX_CHARACTER_SPRITE_ ) return ch ? ch->sp : 0;
+	for( int j = 0; j < 8; ++j )
+	{
+		const Spr *s = &CharSpr[ch->sprno].sp[d][j];
+		if( s->xl > 0 && s->yl > 0 ) return s;
+	}
+	return ch->sp;
+}
+
 void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 {
 	(void)sprc;
@@ -211,6 +291,9 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	drt::RGB565View view;
 	if( !DRT_GetView(&view) || !view.valid() ) return;
 	if( !ch->sp || ch->sp->xl <= 0 || ch->sp->yl <= 0 ) return;
+	int d = ch->direction;
+	if( d < 0 || d > 7 ) d = 0;
+
 	int walking = 0;
 	switch( ch->nCurrentAction )
 	{
@@ -221,26 +304,67 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 			walking = 1; break;
 		default: walking = 0; break;
 	}
-	// Align the generated full-body sprite feet to the actor base frame bottom,
-	// and the body centre to the current base frame centre.
-	int baseFootY = y - ch->sp->oy + ch->sp->yl;
-	int baseCenterX = x - ch->sp->ox + ch->sp->xl / 2;
-	int targetH = ch->sp->yl;
-	if( g_UseV2 && g_WalkRGBA )
+
+	// Stable baseline/centre from the native idle reference frame for this dir.
+	const Spr *ref = StableBaseRef(ch, d);
+	if( !ref ) return;
+	int baseFootY = y - ref->oy + ref->yl;
+	int baseCenterX = x - ref->ox + ref->xl / 2;
+
+	// Fixed body height: no per-frame rescale with native walk frame yl.
+	int targetH = kSantaHeight;
+
+	// Gait sequence [walkA, idle, walkB, idle] driven by nCurrentFrame / nCount.
+	// Without walkB yet: [walkA, idle, walkA, idle] (still removes the static
+	// sliding look by inserting a feet-together recovery pose each half-cycle).
+	int pose = 0; // 0=idle, 1=walkA, 2=walkB
+	int footBob = 0;
+	if( walking )
 	{
-		int d = ch->direction;
-		if( d < 0 || d > 7 ) d = 0;
-		const int *b = walking ? kBoundsWalk[d] : kBoundsIdle[d];
-		DrawScaledRGBA(walking ? g_WalkRGBA : g_IdleRGBA, b, d % 4, d / 4, view, baseCenterX, baseFootY, targetH);
-		return;
+		int a = (int)ch->nCurrentAction;
+		int cnt = 12;
+		if( a >= 0 && a < MAX_ANIMATION )
+		{
+			int n = ch->AnimationTable[a].nCount;
+			if( n >= 4 ) cnt = n;
+		}
+		int cf = ch->nCurrentFrame;
+		if( cf < 0 ) cf = 0;
+		if( cf >= cnt ) cf = cnt - 1;
+		int phase = (cf * 4) / cnt;
+		if( phase < 0 ) phase = 0;
+		if( phase > 3 ) phase = 3;
+		if( phase == 0 ) pose = 1;
+		else if( phase == 2 ) pose = g_HasWalkB ? 2 : 1;
+		else pose = 0;
+		// 1px lift on stride poses only (feet stay planted on recovery poses).
+		footBob = (pose == 1 || pose == 2) ? 1 : 0;
 	}
-	// Fallback v1: map 8-way facing onto 4 generated views (front/back/left/right).
-	int d = ch->direction;
-	int col;
-	if( d == 2 || d == 1 || d == 3 ) col = 2;
-	else if( d == 6 || d == 5 || d == 7 ) col = 3;
-	else if( d == 4 ) col = 1;
-	else col = 0;
-	DrawScaledRGBA(g_IdleRGBA, kBoundsV1[walking ? 1 : 0][col], col, walking ? 1 : 0, view, baseCenterX, baseFootY, targetH);
+
+	const unsigned char *sheet = 0;
+	const int *bounds = 0;
+	int col = d % 4, row = d / 4;
+	if( g_UseV2 )
+	{
+		if( pose == 0 ) { sheet = g_IdleRGBA; bounds = g_BoundsIdle[d]; }
+		else if( pose == 1 || !g_HasWalkB ) { sheet = g_WalkARGBA; bounds = g_BoundsWalkA[d]; }
+		else { sheet = g_WalkBRGBA; bounds = g_BoundsWalkB[d]; }
+	}
+	else
+	{
+		// v1 fallback: old 4-view mapping and row=walking.
+		int col4 = (d == 2 || d == 1 || d == 3) ? 2 : ((d == 6 || d == 5 || d == 7) ? 3 : (d == 4 ? 1 : 0));
+		int r4 = walking ? 1 : 0;
+		sheet = g_IdleRGBA;
+		bounds = kBoundsV1[r4][col4];
+		col = col4; row = r4; pose = r4; footBob = 0;
+	}
+	if( !sheet || !bounds ) return;
+	int bw = bounds[2] - bounds[0], bh = bounds[3] - bounds[1];
+	int targetW = (bw > 0 && bh > 0) ? (int)((bw * (double)targetH) / (double)bh + 0.5) : 32;
+
+	// Own soft ground shadow + body; native shadow was skipped in shadow pass.
+	DrawGroundShadow(view, baseCenterX, baseFootY, targetW);
+	DrawScaledRGBA(sheet, bounds, col, row, view, baseCenterX, baseFootY, targetH, footBob);
 }
 #endif

@@ -1357,7 +1357,15 @@ void h_DisplayPC( LPCHARACTER ch, int shadow )
 		case VIEWTYPE_FROZEN_:
 		case VIEWTYPE_CURSE_:
 			{
-				if (!DragonAutoPlayClient::HidePlayer(ch)) PutCompressedImageShadow(x - Mapx - 1,y - Mapy - 3, ch->sp);
+				if (!DragonAutoPlayClient::HidePlayer(ch))
+			{
+#ifdef GM_DEV_BUILD
+				// Custom Santa draws its own soft oval shadow in GmDevVisual_DrawSanta;
+				// skip the native base-silhouette shadow to avoid a second/misaligned one.
+				if (!GmDevVisual_ShouldOverride(ch))
+#endif
+					PutCompressedImageShadow(x - Mapx - 1,y - Mapy - 3, ch->sp);
+			}
 				return;
 			}
 		}
