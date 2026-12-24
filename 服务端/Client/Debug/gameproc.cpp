@@ -3827,8 +3827,9 @@ void DisplaySprite_Character(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 					}
 				}
 				// TammingµÈ Character
+				if (ch->nRace == HUMAN)
 				{
-					// task-72: non-player human-type entity (NPC/pet etc): Lv.X + name(HostName)
+					// task-72: human-type non-player (NPC etc) has no species line; Lv.X + name(HostName)
 					char lvPrefix[24];
 					char line[192];
 					HoverLevelPrefix(lvPrefix, sizeof(lvPrefix), ch);
@@ -3837,8 +3838,17 @@ void DisplaySprite_Character(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 					else
 						snprintf(line, sizeof(line), "%s %s", lvPrefix, ch->name);
 					const int dx = HoverClampTextX(x - tttx + 10, (int)strlen(line));
-					const int dy = HoverClampTextY(y - 4 - ch->height + ttty);
+					const int dy = HoverClampTextY(y - 4 - ch->height);
 					HprintBold(dx, dy, ch->HostName[0] ? RGB(100, 100, 0xff) : RGB(0xff, 0xff, 0xff), 0, "%s", line);
+				}
+				else if (ch->HostName[0])
+				{
+					// non-human monster/pet: its sub/owner/HostName line stays exactly as before (no Lv here)
+					HprintBold( x -tttx+ 10, y-4 - ch->height , RGB( 100, 100, 0xff ),0, "%s(%s)", ch->name, ch->HostName );
+				}
+				else
+				{
+					HprintBold( x -tttx+ 10, y-4 - ch->height , RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
 				}
 			}
 		}	//> CSD-031013
