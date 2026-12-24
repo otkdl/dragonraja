@@ -4522,6 +4522,7 @@ void RecvOhMyParty( char *my_name, char *party_name )			// my_nameï¿½ï¿½ ï¿½ï¿½ï
 	QueuePacket(connections, he, &packet, 1);
 }
 
+extern bool GmDevSelfIsGmModeOn(int cn);
 void SetShape( unsigned char *equip, short int cn )
 {
 	memset( equip, 0, 4 ); 
@@ -4535,6 +4536,13 @@ void SetShape( unsigned char *equip, short int cn )
 		if( tt )
 		{
 			equip[i] = tt->GetItemShow( ch->Gender );
+	// M2.2b: native counselor / transient GM mode uses Santa shirt 114 + no helmet.
+	// Prevents CheckAndSendChangeEquip from overwriting the counselor shape with 11.
+	if( ch->IsCounselor() || GmDevSelfIsGmModeOn(cn) )
+	{
+		equip[0] = 114;
+		equip[1] = 1;
+	}
 		}
 	}
 }
