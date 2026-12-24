@@ -60,12 +60,39 @@ public class M21Win {
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h,StringBuilder s,int n);
 }
 '@
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public class M22Edit {
+ delegate bool EnumProc(IntPtr h, IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc cb, IntPtr l);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint msg, IntPtr w, string l);
+ public static string SetLoginFields(IntPtr main, string acct, string pwd) {
+     var list = new List<IntPtr>();
+     EnumChildWindows(main, (h,l) => { var sb=new StringBuilder(64); GetClassNameW(h,sb,64); if(sb.ToString().ToLower()=="edit") list.Add(h); return true; }, IntPtr.Zero);
+     // Creation order (also EnumChildWindows Z-order here): 0=chat input, 1=chat target,
+     // 2=HWND_1 account, 3=HWND_2 password. All are hidden/custom-drawn but WM_SETTEXT
+     // works and EWndMgr.GetTxt reads them; no keyboard focus/SendKeys involved.
+     if(list.Count < 4) return "too_few_edits:"+list.Count;
+     SendMessageW(list[2], 0x000C, IntPtr.Zero, acct);
+     SendMessageW(list[3], 0x000C, IntPtr.Zero, pwd);
+     return "ok edits="+list.Count;
+ }
+}
+'@
+
 $ev=$EvidenceDir; New-Item -ItemType Directory -Force -Path $ev | Out-Null
 $log=New-Object System.Collections.Generic.List[string]
 function Say([string]$s){ $log.Add($s); [Console]::Out.WriteLine($s) }
 function Shot([IntPtr]$h){ $o=[M21Win]::Origin($h); $b=[System.Drawing.Bitmap]::new(1280,720); $g=[System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($o[0],$o[1],0,0,[System.Drawing.Size]::new(1280,720)); $g.Dispose(); return $b }
 function SaveShot([IntPtr]$h,[string]$name){ $b=Shot $h; $b.Save((Join-Path $ev $name),[System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose() }
 function State([IntPtr]$h){ return [M21Win]::State($h) }
+function CloseProc($p){
+    if(-not $p){ return }
+    try { $p.Refresh(); if($p.MainWindowHandle -ne 0){ $p.CloseMainWindow() | Out-Null } } catch {}
+    Start-Sleep -Milliseconds 1200
+    if(Get-Process -Id $p.Id -ErrorAction SilentlyContinue){ Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+}
 function FocusWait([IntPtr]$h){ for($i=0;$i -lt 4;$i++){ [M21Win]::Focus($h); Start-Sleep -Milliseconds 350; if((State $h) -match 'fgIsGame=True'){ return $true } }; return $false }
 
 function LaunchAndLogin([string]$root,[string]$exeName,[string]$account,[string]$password,[string]$tag){
@@ -74,23 +101,28 @@ function LaunchAndLogin([string]$root,[string]$exeName,[string]$account,[string]
     $p=Start-Process -FilePath $exe -ArgumentList '-w' -WorkingDirectory $root -PassThru
     $deadline=(Get-Date).AddSeconds(70); $h=[IntPtr]::Zero
     do { Start-Sleep -Milliseconds 500; $p.Refresh(); if($p.MainWindowHandle -ne 0){ $h=$p.MainWindowHandle } } while($h -eq [IntPtr]::Zero -and (Get-Date) -lt $deadline)
-    if($h -eq [IntPtr]::Zero){ Say "$tag NO_WINDOW pid=$($p.Id)"; return $null }
+    if($h -eq [IntPtr]::Zero){ Say "$tag NO_WINDOW pid=$($p.Id)"; CloseProc $p; return $null }
     Say "$tag pid=$($p.Id) hwnd=$h exe_sha=$((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash)"
     $ok=FocusWait $h; Say "$tag initial_focus ok=$ok $(State $h)"
-    $sw=[Diagnostics.Stopwatch]::StartNew(); $ready=$false
-    while($sw.ElapsedMilliseconds -lt 30000){
+    $sw=[Diagnostics.Stopwatch]::StartNew(); $ready=$false; $nudgeAt=6000
+    while($sw.ElapsedMilliseconds -lt 75000){
         $b=Shot $h; $c=$b.GetPixel(10,10); $s=[M21Probe]::Sum($b,640,200); $b.Dispose()
         if($c.R -lt 120 -and $c.G -lt 120 -and $c.B -lt 120 -and $s -gt 240){ $ready=$true; break }
+        if($nudgeAt -gt 0 -and $sw.ElapsedMilliseconds -gt $nudgeAt){
+            $o0=[M21Win]::Origin($h); [M21Win]::Click($o0[0]+640,$o0[1]+360)
+            Say "$tag splash nudge at $($sw.ElapsedMilliseconds)ms"
+            if($nudgeAt -lt 30000){ $nudgeAt=30000 } else { $nudgeAt=0 }
+        }
         Start-Sleep -Milliseconds 300
     }
     Say "$tag login_ready=$ready ms=$($sw.ElapsedMilliseconds) $(State $h)"
-    if(-not $ready){ SaveShot $h "$tag-notready.png"; return $null }
+    if(-not $ready){ SaveShot $h "$tag-notready.png"; CloseProc $p; return $null }
     $o=[M21Win]::Origin($h)
-    # Account field (two real clicks + SendKeys typing; same reliable path as M2.1 runs).
-    [M21Win]::Click($o[0]+650,$o[1]+390); Start-Sleep -Milliseconds 180; [M21Win]::Click($o[0]+650,$o[1]+390); Start-Sleep -Milliseconds 180
-    [System.Windows.Forms.SendKeys]::SendWait($account); Start-Sleep -Milliseconds 300
-    [M21Win]::Click($o[0]+650,$o[1]+436); Start-Sleep -Milliseconds 180; [M21Win]::Click($o[0]+650,$o[1]+436); Start-Sleep -Milliseconds 180
-    [System.Windows.Forms.SendKeys]::SendWait($password); Start-Sleep -Milliseconds 600
+    # Deterministic field fill: SendKeys on the shared desktop sometimes dropped
+    # characters / put text on the main window. Set WM_SETTEXT on the two visible
+    # login EDIT controls (top = account, bottom = password) instead.
+    $fill=[M22Edit]::SetLoginFields($h,$account,$password); Say "$tag fill_fields=$fill"
+    Start-Sleep -Milliseconds 500
     $base=Shot $h; $base.Save((Join-Path $ev "$tag-login-filled.png"),[System.Drawing.Imaging.ImageFormat]::Png)
     Say "$tag after_fill $(State $h)"
     [M21Win]::Click($o[0]+640,$o[1]+473); Say "$tag clicked login $(Get-Date -Format HH:mm:ss.fff)"
@@ -100,7 +132,7 @@ function LaunchAndLogin([string]$root,[string]$exeName,[string]$account,[string]
         if($d -gt 3000){ $change=$true; break }
     }
     Say "$tag login_change=$change ms=$($sw.ElapsedMilliseconds)"; $base.Dispose()
-    if(-not $change){ SaveShot $h "$tag-login-timeout.png"; return $null }
+    if(-not $change){ SaveShot $h "$tag-login-timeout.png"; CloseProc $p; return $null }
     Start-Sleep -Milliseconds 1200
     $b=Shot $h; $g=[M21Probe]::Green($b); $b.Dispose(); Say "$tag after_login green=$g"
     if([int]$g.Split(',')[0] -lt 30){
@@ -114,7 +146,7 @@ function LaunchAndLogin([string]$root,[string]$exeName,[string]$account,[string]
         if([int]$g.Split(',')[0] -ge 30){ $world=$true; break }
     }
     Say "$tag WORLD_VISIBLE=$world t_ms=$($sw.ElapsedMilliseconds) green=$lastGreen"
-    if(-not $world){ SaveShot $h "$tag-world-timeout.png"; return $null }
+    if(-not $world){ SaveShot $h "$tag-world-timeout.png"; CloseProc $p; return $null }
     Start-Sleep -Milliseconds 900; SaveShot $h "$tag-world.png"
     return @{ Pid=$p.Id; Hwnd=$h; Tag=$tag }
 }
@@ -125,14 +157,14 @@ $gm=$null; $obs=$null
 try {
     Say '=== launch GM client ==='
     $gm=LaunchAndLogin $GmRoot 'dragonraja-gm.exe' $GmAccount $GmPassword 'gm'
-    if(-not $gm){ Say 'GM_LOGIN_FAILED'; exit 1 }
+    if(-not $gm){ Say 'GM_LOGIN_FAILED'; throw 'GM_LOGIN_FAILED' }
     # Let M2.2 auto GM_MODE_ON ACK settle.
     Start-Sleep -Milliseconds 1800
     if(Test-Path $gmLog){ Copy-Item $gmLog (Join-Path $ev 'wide_trace-after-gm-login.log') -Force }
 
     Say '=== launch observer client ==='
     $obs=LaunchAndLogin $ObserverRoot 'dragonraja-observer.exe' $ObsAccount $ObsPassword 'obs'
-    if(-not $obs){ Say 'OBSERVER_LOGIN_FAILED'; exit 2 }
+    if(-not $obs){ Say 'OBSERVER_LOGIN_FAILED'; throw 'OBSERVER_LOGIN_FAILED' }
     Start-Sleep -Milliseconds 800
 
     # Move GM a little away from the observer so both actors are separately visible.

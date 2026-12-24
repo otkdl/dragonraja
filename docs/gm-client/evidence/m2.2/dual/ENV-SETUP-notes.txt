@@ -1,0 +1,29 @@
+M2.2 dual-client validation environment notes (2026-12-24, isolated temp env only)
+
+Env: D:\BuildTools\quick8-test-env, temporarily switched to m22legacy by server-combat:
+- MapServer E126FC99065A185EE86303078D231C7B412DF522DC2CFEF71CD9B25824387B46 (3dd3c0c + MySqlOdbcConnection.h DSN= patch)
+- RajaDB-old 4A5E3C287DD6E08851E19E20F44DF5C8E62901B27FC522D847F1BDAF20344D96, old Agent/MockProxy
+- ports 3300/7200/7201/4200/5400, MySQL 13306; audit D:\BuildTools\quick8-test-env\audit-m22
+- schlodium2 MapServer.ini [GmDev] Enabled=1, TokenFile=D:\DragonRajaGM\gm-client-m22-isolated\gm-token.txt, AuditDir=...\audit-m22, Operator=local-gm, AllowLegacyDebugCmd=0
+
+GM client: D:\DragonRajaGM\gm-client-m22-isolated (exe 148ED4C7..., dragon.ini env, gm_mode_default=1, token copied from user gm-client).
+Observer test exe: D:\DragonRajaGM\gm-client-m22-observer\dragonraja-observer.exe 423ED4FC4F0FCD4E764FCD8C1EB71DDF3F459B8D7DC9CC2F8370AD1257AE925A
+  = main 5c6389b + TEST-ONLY bypass of BOTH single-instance guards:
+    - 服务端/Client/Debug/dragon.cpp InitInstance: FindWindow("DRAGONRAJA_CLASS","DragonRaja Online")
+    - 服务端/Client/Debug/SecuritySystemStub.cpp CSecuritySystem::GetDragonHwnd(): return NULL
+  Built in temp worktree D:\Dragonraja-worktrees\gm-dev-m22-observer (NOT committed / NOT in feature branch / NOT deployed).
+
+Observer temp-DB account (isolated MySQL 127.0.0.1:13306 only):
+- auth row: dragonraja_total.chr_log_info cloned from test01 -> login_id='obs01', passwd='Dragon@2026', id_index='2'
+- character list row: dragonraja.chr_log_info cloned from TEST01 -> login_id='OBS01', id_index='2', name1='Obs', name2..4=NULL
+  (RajaDB-old lists characters via CALL up_get_char_all_name('OBS01') = SELECT name1..4 FROM chr_log_info; chr_info alone is not enough)
+- character rows: dragonraja.chr_info + chr_info2 cloned from Rei -> name='Obs', login_id='OBS01', total_id=320 (same X/Y as Rei)
+- NOTE: temp DB only. If seed is reloaded, recreate; shared DB untouched.
+- Audit file also contains seq1-4 from earlier incomplete attempts (11:41-11:50); valid completed dual run = seq5-11 (11:52:30-11:53:40).
+
+Script: verify-gm-client-m22-dual.ps1 (tools/gm-client + evidence/m2.2).
+- Hidden login EDIT controls are filled via WM_SETTEXT (EnumChildWindows edits[2]=HWND_1 account, edits[3]=HWND_2 password); SendKeys was unreliable on shared desktop.
+- Splash StartLogo occasionally lingers; script clicks window center at 6s/30s as a nudge.
+- F9 / row1 / row4 use PostMessage in this script; real OS F9/Esc in chat=1 was verified for M2.1 B243 and the key path is unchanged.
+- Observer actor trace: wide_trace-observer-final.log, lines "ACTORS chars=51" -> 50 after hide -> 51 after show -> 50 after 2nd hide -> 51 after GM_MODE_OFF.
+  GM moved to (3856,4656), observer at (5264,4944), so GM is outside observer's 1280 screen though still inside AOI; observer screenshots A/D/H do not show the GM sprite. Actor-list count is the client-level evidence; near-field visual should be rechecked by QA.
