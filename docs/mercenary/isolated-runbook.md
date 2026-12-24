@@ -1,6 +1,11 @@
 ﻿# task-79 佣兵第一切片 · 隔离实机 Runbook（可直接执行）
 
-状态：**代码/构建/SQL 已完成；实机运行尚未验证**。task-79 保持 in_progress，等 QA 在隔离窗口执行本 runbook。  
+状态：**代码/构建/SQL 已完成；实机运行尚未验证**。task-79 保持 in_progress，等 QA 在隔离窗口执行本 runbook。  > **2026-12-25 03:10 更新（QA task-81 已通过 + 脚本/构建修正）**
+> - quick8 必须用 **ODBC 版** `3E730314…`（`D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`）；clean `58D9FD42…` 缺本机 DSN patch，在 quick8 会 `SQLDriverConnect FAILED ... IM002`，仅留档，不可直启 quick8。
+> - `setup-merc-isolated.ps1` 已修：① 复制 exe **前先停隔离 Map**（避免 access denied）；② 启动前清理大小写重复的代理变量，`Start-Process` 失败时用 ShellExecute 回退（避免 HTTP_PROXY 重复键报错）；③ rollback 不再用会挂起的 `cmd /c start`；④ 默认 `-MercExe` 指向 ODBC 版、`-ExpectedHash` 改为 `3E730314…`。
+> - runbook 中 Warrior Lv1 HP 已由 160 更正为 **190**（120+30+40）；Mage Lv1=140，Lv20=710。
+> - QA task-81 验收已通过（核心纵切），结果/非阻断观察见 `first-slice-report.md` §8；环境已还原 C4D1。**脚本修正是 post-QA 工具改进，未改已验收的 ODBC 3E73 候选代码/构建。**
+
 适用：`D:\BuildTools\quick8-test-env` 隔离栈（3300/4200/7200/7201/5400 + MySQL 13306）与 **ODBC 版** `D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`（`map-odbc-dsn.patch` 临时构建；clean build 58D9 不能直启 quick8）。  
 **不适用/严禁**：共享服 `D:\DragonRajaServer`、共享 MySQL 3306/1521、真实库、`D:\DragonRajaGM\gm-client`（用户客户端）。本 runbook 的所有脚本都会拒绝非 quick8 路径/非隔离端口。
 
@@ -140,9 +145,9 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
    & "$toolDir\merc-admin.ps1" -Action HIRE -Owner Rei -Class warrior -Force
    # 期望: OK hired Merc-Warrior Lv.1 ...（若用聊天：/merc hire warrior 或 BarNpcNo=0）
    ```
-2. 期望：Rei 身旁出现人形实体，头顶名 **Merc-Warrior**（`CMD_TAME_NAME_CHANGE`），主人名 Rei；日志 `Mercenary: spawned owner=Rei ... npc=... name=Merc-Warrior class=Warrior lv=1 hp=160`。  
+2. 期望：Rei 身旁出现人形实体，头顶名 **Merc-Warrior**（`CMD_TAME_NAME_CHANGE`），主人名 Rei；日志 `Mercenary: spawned owner=Rei ... npc=... name=Merc-Warrior class=Warrior lv=1 hp=190`。  
    **截图**：`-Action snapshot -Name s1-hire`（GM 窗口前景，能看到 Merc-Warrior）。  
-   **DB**：`& "$toolDir\merc-evidence.ps1" -Action db` 或 snapshot 中包含：`Rei 1 Merc-Warrior 1 0 1 0 160`（`state=1` active,`mode=0` follow,`hp=160`）。  
+   **DB**：`& "$toolDir\merc-evidence.ps1" -Action db` 或 snapshot 中包含：`Rei 1 Merc-Warrior 1 0 1 0 190`（`state=1` active,`mode=0` follow,`hp=190`；Warrior Lv1 = 120+30+40）。  
    **audit**：`MERC_HIRE`、`MERC_SPAWN`（`merc-audit-scholium2.jsonl`）。
 3. 二次雇佣（唯一限制）：
    ```powershell
@@ -172,7 +177,7 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
 > 需要普通怪（Cow/Sheep/Rat/Guard? 只接受 Race ANIMAL/NORM_MON；Cow/Sheep/Hens/Rat 都行）在 Rei/Merc 12 格内且 **Merc 比主人更靠近怪**。初始 Merc 生成在主人旁 +1 tile，通常满足；不满足就稍微靠近一只怪再把 Rei 往后站/移动一下。
 ```powershell
 & "$toolDir\merc-admin.ps1" -Action AGGRO -Owner Rei
-# 期望 OK monster=<idx> npc_nearest=10000+<mercIdx> attack_sent=1 merc_hp_before=160 merc_hp_after=<小于160或同值(未命中)>
+# 期望 OK monster=<idx> npc_nearest=10000+<mercIdx> attack_sent=1 merc_hp_before=190 merc_hp_after=<小于190或同值(未命中)>
 ```
 - 该命令先用 **`NPC_IsWhoNearPC(monster,20)` 真实返回佣兵 id+10000**（证明怪物目标选择纳入佣兵），再设置其 targetid 并用正常 `BattleManager::SendNpcAttack(monsterId)` 发起一次攻击；这是确定性测试，不依赖 SCHOLIUM2 是否有主动 AI 怪。可重复多次直到 HP 降低/死亡（每次看 `merc_hp_after`）。
 - 截图 `-Name s4-aggro`；DB hp 会更新（死亡时 `state=2,hp=0`）；audit `MERC_TEST_AGGRO`（每次），死亡时 `MERC_DEATH`。
@@ -199,7 +204,7 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
 2. 复活（admin force，绕开医院距离；若想测聊天 `/merc revive`，临时 `HospitalNpcNo=0` 或在 NPC 附近）：
 ```powershell
 & "$toolDir\merc-admin.ps1" -Action REVIVE -Owner Rei -Force
-# 期望 OK revived Merc-Warrior Lv.<同> ...；实体重新出现；DB state=1,hp=160(满)、level/exp 与死亡前完全一致；audit MERC_REVIVE + MERC_SPAWN
+# 期望 OK revived Merc-Warrior Lv.<同> ...；实体重新出现；DB state=1,hp=190(满)、level/exp 与死亡前完全一致；audit MERC_REVIVE + MERC_SPAWN
 ```
    截图 `-Name s6-revived`；`STATUS` 显示同等级/exp/技能。核对死亡前后 DB 行：`level/exp/merc_class` 相同，`hp=MaxHp`。  
    - 玩家聊天 `/merc revive` 不带 force：若在 hospital 附近或 `HospitalNpcNo=0` 应成功；否则提示 `too far from hospital NPC`（记录）。  
@@ -271,4 +276,6 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
 - 回滚： PASS/FAIL（old exe hash、temp DB dropped、ini removed）
 - 未完成/缺陷/需修：
 ```
+
+
 

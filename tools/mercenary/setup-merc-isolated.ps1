@@ -36,6 +36,14 @@ param(
     [switch]$AllowOtherHash
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 Start-Process can fail with
+# "Item has already been added. Key: HTTP_PROXY" when the ambient environment
+# has both HTTP_PROXY and http_proxy.  Start-EnvMap below also has a
+# ShellExecute fallback; clearing these proxy vars in this helper process only
+# (it talks to 127.0.0.1 exclusively) avoids the duplicate-key path entirely.
+foreach ($pn in @('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NO_PROXY','http_proxy','https_proxy','all_proxy','no_proxy')) {
+    try { Remove-Item -LiteralPath ("Env:" + $pn) -ErrorAction SilentlyContinue } catch { }
+}
 $mysql = 'D:\MySQL\mysql\bin\mysql.exe'
 $mapDir = Join-Path $EnvRoot 'server\runtime\maps\scholium2'
 $mapExe = Join-Path $mapDir 'MapServer.exe'
@@ -131,13 +139,18 @@ function Start-EnvMap {
         Say "started isolated MapServer pid=$($p.Id)"
     } catch {
         # Windows PowerShell 5.1 can throw 'Item has already been added. Key: HTTP_PROXY'
-        # when the ambient environment has both HTTP_PROXY/http_proxy.  Use cmd's
-        # CreateProcess path instead of Start-Process's environment dictionary.
-        Say "Start-Process failed under this shell ($_); falling back to cmd start"
-        & cmd.exe /c start "" /B /D $mapDir $mapExe | Out-Null
-        Start-Sleep -Seconds 2
-        $p = Get-EnvMapProcs | Sort-Object StartTime -Descending | Select-Object -First 1
-        if ($p) { Say "started isolated MapServer pid=$($p.Id) (cmd fallback)" }
+        # when the ambient environment has both HTTP_PROXY/http_proxy.  Fall back
+        # to ShellExecute (UseShellExecute=true does not pass an environment
+        # dictionary and does not keep the parent's stdout/stderr pipes open, so
+        # a redirected wrapper script will not hang waiting for MapServer).
+        Say "Start-Process failed under this shell ($_); falling back to ShellExecute"
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $mapExe
+        $psi.WorkingDirectory = $mapDir
+        $psi.UseShellExecute = $true
+        $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+        $p = [System.Diagnostics.Process]::Start($psi)
+        if ($p) { Say "started isolated MapServer pid=$($p.Id) (ShellExecute fallback)" }
     }
     if (-not (Wait-Port 5400 45)) { throw "isolated MapServer did not listen on 5400; see $mapDir\*.log" }
     if ($p) {

@@ -144,3 +144,27 @@ mysql --no-defaults --host=127.0.0.1 --port=13306 --user=root <隔离库> < 服�
 1. 找隔离窗口：部署 `D:\BuildTools\merc-build\out\MapServer.exe` 到**隔离**地图目录（备份原 exe），在隔离 DB 运行 schema，加 `mercenary.ini`（可先默认）；QA 跑 §5 清单。
 2. 通过后 M1：客户端佣兵面板/酒吧/医院、装备查看、职业技能、独立外观；再做偷取 M2。
 
+
+---
+
+## 8. QA task-81 隔离实机验收（2026-12-25 03:00–03:06）— **通过（核心纵切）**
+
+- 验收报告：`D:\BuildTools\qa-batch\REPORT-task81-merc.md`；证据：`D:\BuildTools\merc-evidence\collect-run1-20261225-030402\`、`collect-final-20261225-030419\`、`shots\merc-*.png`、`admin-calls.log`。
+- 候选：**ODBC 版** `D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`（1,846,272 B，SHA256 `3E7303148D1BC5CABE92F26381452512E704E642A5CDA9311EAE07F1A3E98715`；当前 worktree `4ca84b5` + 临时 `map-odbc-dsn.patch`，ODBC 改动未提交、worktree clean）。**clean 58D9 在 quick8 的 `driver=DSN=` 环境报 `SQLDriverConnect FAILED alias='DragonRajaDB' IM002`，仅 quick8 不可用/留档**；不影响普通构建或候选逻辑。
+- 隔离：仅 quick8 3300/4200/7200/7201/5400 + 13306；临时库 **`merc_tmp_20261225`**（独立建表，`DbName` 配置）；`server\resources\mercenary.ini`；旧 `dragonraja*` 未改、共享/真实 DB/用户 gm-client(160484) 未动。测试后已回滚：C4D1 pid170100、MapServer.ini 原 hash、`mercenary.ini` 移除、`merc_tmp_20261225` dropped、QA 客户端退出。
+- 已实机验证（PASS）：
+  - **HIRE**：`Merc-Warrior` Lv1 npc332 HP190；DB `Rei/1/Merc-Warrior/1/0/state1/mode0/hp190`；audit `MERC_HIRE`+`MERC_SPAWN`；截图实体 `Lv.? Merc-Warrior (Rei)`；重复 HIRE 拒绝 `already hired`，DB 仍 1 行。
+  - **follow/hold**：默认 follow 跟随、`MODE hold` 后主人移开佣兵留原地、`MODE follow` 恢复；DB mode/audit `MERC_MODE` 对应；截图。
+  - **AGGRO（怪选佣兵/受击）**：4 次 `monster=328 npc_nearest=10332`；HP `190→190(首击 miss)→150→117→85`；佣兵战斗独立经验 `+1`×8；主人 HUD exp `+19`（登出 DB `chr_info.exp +133` 含后续）；audit `MERC_TEST_AGGRO`×4。
+  - **EXP/技能**：Warrior `EXP 19000`→Lv20 exp8/2000 `Taunt`（audit `MERC_LEVEL_UP`+`MERC_SKILL_UNLOCK`）；Mage 同→Lv20 `MagicMissile`；`STATUS`/DB/日志一致。
+  - **KILL→REVIVE**：`state=dead hp=0/760`、Lv20/exp8 保留、audit `MERC_DEATH`；`REVIVE -Force`→active hp760、Lv20/exp8/Taunt、audit `MERC_REVIVE`+`MERC_SPAWN`、实体重生；截图。
+  - **DISMISS/重雇/换职业**：DISMISS→not hired、DB state0 保留 Lv20/exp23；同职业 HIRE 恢复 Lv20/exp23/Taunt；DISMISS+HIRE mage→`Merc-Mage` Lv1、`MERC_CLASS_RESET`。
+  - **重启/重登持久化**：Mage Lv20 exp9/2000 登出→停止/重启 merc Map→重登：`owner online Rei row=... Merc-Mage class=Mage level=20 exp=9/2000 state=active ...` + `spawned ... lv=20 hp=710`；`STATUS` hp710/710 MagicMissile；DB owner_char_id=319。
+  - **审计/DB**：merc audit 23 行（HIRE/SPAWN/TEST_AGGRO×4/LEVEL_UP/SKILL_UNLOCK/DEATH/REVIVE/DISMISS/CLASS_RESET/MODE 等）；gm-server-audit 记录每次 GM MERC（含 ERR）；两目录 collect+截图。
+- **非阻断观察（按 lead“不扩展代码”，保留为第一切片残余/M1 修复项，不冒充已修）**：
+  1. 首次 hire `owner_char_id=0`、`created_at=NULL`；重登后 `owner_char_id=319`；`dismissed_at` 一直 NULL（dismiss 未写）。（建议 M1：tick 同步 owner id、INSERT 设 created_at、dismiss/重雇写 dismissed_at。）
+  2. DB `hp` 不随受伤实时同步：AGGRO 实体 85/DB190、Mage 实体 140/710 DB140；KILL→0、REVIVE→满 正常；当前复活/重登恢复用 MaxHp，但 DB hp 不能作为真实当前 HP 依据。（M1：tick 同步 row.hp。）
+  3. admin `KILL` 路径 audit `killer=unknown`（无 killer 参数）；真实怪物击杀归属未单独验。
+  4. 未手测：真实聊天 `/merc help|status|follow|hold|stop|dismiss|revive` 输入（admin 同逻辑覆盖，部分 `/merc` 未手测）、observer 可见性、自然主动 AI 怪、ReviveCost>0、满级 100、真实击杀 KillerName/任务计数；S3 以 AGGRO + 战斗独立经验 + 主人 HUD/DB 经验代替；首击 miss 属正常。
+- **工具/脚本修正（post-QA，不改已验收候选）**：`setup-merc-isolated.ps1` 修 4 点——① 复制 exe 前先 `Stop-EnvMap`（避免运行中文件占用）；② 清理大小写重复代理变量 + `Start-Process` 失败改用 ShellExecute 回退（避免 PS5.1 HTTP_PROXY 重复键；不再用挂起的 cmd start）；③ rollback 走同一启动路径；④ `-MercExe`/`-ExpectedHash` 切到 ODBC `3E7303…`。runbook 已更新 ODBC 说明/ExpectedHash/HP190 并记 QA 结果。**以上为脚本/文档 commit（`09d3a74`+docs），未改 C++/未重编 3E73**。
+- **后续**：M1（客户端 UI/酒吧/医院/装备查看更换/职业技能/中文名/外观/DB 字段与 hp 同步/真实聊天与任务归属实测）；M2（盗贼偷取/平衡/副本队伍/满级）。task-79 第一切片范围完成，M1/M2 另立任务。
