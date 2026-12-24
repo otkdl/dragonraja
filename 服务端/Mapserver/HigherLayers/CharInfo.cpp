@@ -5,6 +5,8 @@
 #include "..\stdafx.h"
 #include "CharInfo.h"
 #include "../../Library/Shared/OperationsRates.h"
+#include "CharList.h"
+extern bool isLevelUp(CHARLIST *chr);
 
 #include "CItem.h"
 #include "Ability.h"
@@ -886,15 +888,39 @@ bool CCharInfo::ChangeUpAddExp(int nExp, bool useCombatRate)
 	case PRIEST:  fPlusRate = NPC_Lev_Ref[nLevel].nPriestExpRate/100.0;  break;
 	}
 
-	if (useCombatRate && CurrentOperationsRates().experiencePercent != 100) {
-        int awarded = 0;
-        if (!ScaleOperationsExperience(nExp*fPlusRate, CurrentOperationsRates().experiencePercent, awarded) ||
-            static_cast<unsigned __int64>(Exp) + static_cast<unsigned int>(awarded) > MAXDWORD) {
-            MyLog(LOG_FATAL, "Combat experience multiplier rejected: gain overflow (base=%d, rate=%d)",
-                  nExp, CurrentOperationsRates().experiencePercent);
+    if (useCombatRate && CurrentOperationsRates().experiencePercent != 100) {
+        const int rate = CurrentOperationsRates().experiencePercent;
+        if (rate <= OPERATIONS_RATES_WORK_MAX_PERCENT) {
+            // Legacy 10..1000 behavior stays byte-for-byte equivalent to the old path.
+            int awarded = 0;
+            if (!ScaleOperationsExperience(nExp*fPlusRate, rate, awarded) ||
+                static_cast<unsigned __int64>(Exp) + static_cast<unsigned int>(awarded) > MAXDWORD) {
+                MyLog(LOG_FATAL, "Combat experience multiplier rejected: gain overflow (base=%d, rate=%d)",
+                      nExp, rate);
+                return false;
+            }
+            return IncExperience(awarded);
+        }
+        // New 1001..10000 range: split large awards level-by-level (R-15).
+        unsigned long long total = 0;
+        unsigned long long overMaxDword = 0;
+        if (!ScaleOperationsExperienceTotal(static_cast<double>(nExp) * fPlusRate, rate, total, overMaxDword)) {
+            MyLog(LOG_FATAL, "Combat experience multiplier rejected: gain overflow/invalid (base=%d, rate=%d)",
+                  nExp, rate);
             return false;
         }
-        return IncExperience(awarded);
+        if (total == 0) return false;
+        CHARLIST *self = static_cast<CHARLIST*>(this);
+        const OperationsExperienceAwardResult award = ApplyOperationsExperienceChunks(
+            total, Exp, m_nLevel, MAX_EXP_LEVEL, NPC_Lev_Ref,
+            [self]() -> bool { return isLevelUp(self); });
+        const unsigned long long discarded = award.discarded + overMaxDword;
+        if (award.chunks > 1 || award.levelUps > 0 || discarded > 0 || overMaxDword > 0) {
+            MyLog(LOG_NORMAL,
+                  "Combat experience rate applied: base=%d rate=%d total=%llu chunks=%d awarded=%llu discarded=%llu over_maxdword=%llu levelups=%d",
+                  nExp, rate, total, award.chunks, award.awarded, award.discarded, overMaxDword, award.levelUps);
+        }
+        return true;
     }
     IncExperience(nExp*fPlusRate);
 	return true;
