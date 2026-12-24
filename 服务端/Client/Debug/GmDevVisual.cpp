@@ -14,8 +14,10 @@
 #include "Hangul.h"
 #include "RGB565Target.h"
 
-// Custom visual layer for GM_DEV_BUILD (task-55 + task-57 motion polish).
+// Custom visual layer for GM_DEV_BUILD (task-55/57 + task-59 battle/candy cane).
 //  * gold [GM] prefix before native name line; never changes ch->name;
+//  * battle stance (BATTLE_NONE actions) and candy-cane attack sequence
+//    (ATTACK_*/THROW/MAGIC_*: windup->strike->recover) from 8-dir sheets;
 //  * Seedance Santa full body, 8 directions x [walkA, idle, walkB, idle]
 //    gait cycle (walkB is loaded automatically when gm_santa_v2_walkB.rgba
 //    exists; without it walkA is used for both stride halves);
@@ -35,10 +37,22 @@ static const int kBoundsV1[2][4][4] = {
 static unsigned char *g_IdleRGBA = 0;
 static unsigned char *g_WalkARGBA = 0;
 static unsigned char *g_WalkBRGBA = 0;
+static unsigned char *g_BattleRGBA = 0;
+static unsigned char *g_Attack1RGBA = 0;
+static unsigned char *g_Attack2RGBA = 0;
+static unsigned char *g_Attack3RGBA = 0;
 static int g_BoundsIdle[8][4];
 static int g_BoundsWalkA[8][4];
 static int g_BoundsWalkB[8][4];
+static int g_BoundsBattle[8][4];
+static int g_BoundsAttack1[8][4];
+static int g_BoundsAttack2[8][4];
+static int g_BoundsAttack3[8][4];
 static bool g_HasWalkB = false;
+static bool g_HasBattle = false;
+static bool g_HasAttack1 = false;
+static bool g_HasAttack2 = false;
+static bool g_HasAttack3 = false;
 static bool g_SantaTried = false;
 static bool g_UseV2 = false;
 static int g_VisualChoice = -1; // -1=gm_visual default; 0=native; 1=custom
@@ -48,9 +62,14 @@ void GmDevVisual_Reload()
 	if( g_IdleRGBA ) { free(g_IdleRGBA); g_IdleRGBA = 0; }
 	if( g_WalkARGBA ) { free(g_WalkARGBA); g_WalkARGBA = 0; }
 	if( g_WalkBRGBA ) { free(g_WalkBRGBA); g_WalkBRGBA = 0; }
+	if( g_BattleRGBA ) { free(g_BattleRGBA); g_BattleRGBA = 0; }
+	if( g_Attack1RGBA ) { free(g_Attack1RGBA); g_Attack1RGBA = 0; }
+	if( g_Attack2RGBA ) { free(g_Attack2RGBA); g_Attack2RGBA = 0; }
+	if( g_Attack3RGBA ) { free(g_Attack3RGBA); g_Attack3RGBA = 0; }
 	g_SantaTried = false;
 	g_UseV2 = false;
 	g_HasWalkB = false;
+	g_HasBattle = false; g_HasAttack1 = false; g_HasAttack2 = false; g_HasAttack3 = false;
 }
 
 bool GmDevVisual_GetCustomEnabled()
@@ -119,6 +138,18 @@ static bool ComputeBounds(const unsigned char *sheet, int bounds[8][4])
 	return true;
 }
 
+static bool LoadOptionalSheet(const char *suffix, unsigned char **sheet, int bounds[8][4])
+{
+	char p1[128], p2[128];
+	snprintf(p1, sizeof(p1), "./data/gm_santa_v2_%s.rgba", suffix);
+	snprintf(p2, sizeof(p2), "./gm_santa_v2_%s.rgba", suffix);
+	const char *paths[] = { p1, p2 };
+	*sheet = LoadRawFile(paths, 2);
+	if( !*sheet ) return false;
+	if( !ComputeBounds(*sheet, bounds) ) { free(*sheet); *sheet = 0; return false; }
+	return true;
+}
+
 static bool GmDevVisual_Load()
 {
 	if( g_SantaTried ) return g_IdleRGBA != 0;
@@ -134,6 +165,11 @@ static bool GmDevVisual_Load()
 		g_WalkBRGBA = LoadRawFile(walkBPaths, 3);
 		g_HasWalkB = g_WalkBRGBA && ComputeBounds(g_WalkBRGBA, g_BoundsWalkB);
 		if( !g_HasWalkB && g_WalkBRGBA ) { free(g_WalkBRGBA); g_WalkBRGBA = 0; }
+		// Optional battle/attack sheets (task-59); missing items fall back safely.
+		g_HasBattle = LoadOptionalSheet("battle", &g_BattleRGBA, g_BoundsBattle);
+		g_HasAttack1 = LoadOptionalSheet("attack1", &g_Attack1RGBA, g_BoundsAttack1);
+		g_HasAttack2 = LoadOptionalSheet("attack2", &g_Attack2RGBA, g_BoundsAttack2);
+		g_HasAttack3 = LoadOptionalSheet("attack3", &g_Attack3RGBA, g_BoundsAttack3);
 		return true;
 	}
 	if( g_IdleRGBA ) { free(g_IdleRGBA); g_IdleRGBA = 0; }
@@ -141,6 +177,7 @@ static bool GmDevVisual_Load()
 	if( g_WalkBRGBA ) { free(g_WalkBRGBA); g_WalkBRGBA = 0; }
 	g_UseV2 = false;
 	g_HasWalkB = false;
+	g_HasBattle = false; g_HasAttack1 = false; g_HasAttack2 = false; g_HasAttack3 = false;
 	const char *v1Paths[] = { "./data/gm_santa_v1.rgba", "./gm_santa_v1.rgba" };
 	g_IdleRGBA = LoadRawFile(v1Paths, 2);
 	return g_IdleRGBA != 0;
@@ -179,14 +216,14 @@ bool GmDevVisual_ShouldOverride(CCharacter *ch)
 }
 
 static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, int row,
-	drt::RGB565View &view, int baseCenterX, int baseFootY, int targetH, int footBob)
+	drt::RGB565View &view, int baseCenterX, int baseFootY, int targetH, int footBob, double anchorFrac)
 {
 	const int bw = b[2] - b[0], bh = b[3] - b[1];
 	if( bw <= 0 || bh <= 0 || !sheet ) return;
 	if( targetH < 40 ) targetH = 40;
 	if( targetH > 110 ) targetH = 110;
 	int targetW = (int)((bw * (double)targetH) / (double)bh + 0.5);
-	int dstX = baseCenterX - targetW / 2;
+	int dstX = baseCenterX - (int)(anchorFrac * targetW + 0.5);
 	int dstY = baseFootY - targetH + 1 - footBob;
 	if( dstX >= view.width || dstY >= view.height || dstX + targetW <= 0 || dstY + targetH <= 0 ) return;
 	for( int yy = 0; yy < targetH; ++yy )
@@ -229,6 +266,32 @@ static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, in
 			outRow[dx] = (unsigned short)(((orr >> 3) << 11) | ((og >> 2) << 5) | (ob >> 3));
 		}
 	}
+}
+
+// Weighted x-centre of the bottom ~15% alpha rows, relative to bbox width.
+// For battle/attack sheets the bbox may be widened by the cane; aligning this
+// foot centroid to the native body centre keeps Santa's stance from sliding
+// sideways when the cane extends left/right.
+static double FootCenterFrac(const unsigned char *sheet, const int *b, int col, int row)
+{
+	int bw = b[2] - b[0], bh = b[3] - b[1];
+	if( !sheet || bw <= 0 || bh <= 0 ) return 0.5;
+	int y0 = b[1] + (bh * 85) / 100;
+	int y1 = b[3];
+	double sum = 0.0, wsum = 0.0;
+	for( int y = y0; y < y1; ++y )
+	{
+		const unsigned char *p = sheet + ((size_t)(row * kCellH + y) * kSheetW + (size_t)(col * kCellW)) * 4u;
+		for( int x = b[0]; x < b[2]; ++x, p += 4 )
+		{
+			if( p[3] > 8 ) { double w = p[3]; sum += w * (x + 0.5); wsum += w; }
+		}
+	}
+	if( wsum <= 0.0 ) return 0.5;
+	double frac = (sum / wsum - b[0]) / (double)bw;
+	if( frac < 0.25 ) frac = 0.25;
+	if( frac > 0.75 ) frac = 0.75;
+	return frac;
 }
 
 // Soft dark oval on the ground under Santa's boots. Drawn before the body;
@@ -294,8 +357,9 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	int d = ch->direction;
 	if( d < 0 || d > 7 ) d = 0;
 
+	int action = (int)ch->nCurrentAction;
 	int walking = 0;
-	switch( ch->nCurrentAction )
+	switch( action )
 	{
 		case ACTION_BASIC_WALK:
 		case ACTION_BATTLE_WALK_OWNHAND:
@@ -303,6 +367,28 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 		case ACTION_BATTLE_WALK_TWOHAND:
 			walking = 1; break;
 		default: walking = 0; break;
+	}
+	// Battle stance actions -> battle sheet.
+	const bool battleIdle = (action == ACTION_BATTLE_NONE || action == ACTION_BATTLE_NONE_TWOHAND);
+	// All attack/ranged/magic actions -> shared candy-cane windup/strike/recover.
+	bool attacking = false;
+	switch( action )
+	{
+		case ACTION_ATTACK_ONESWORD1:
+		case ACTION_ATTACK_ONESWORD2:
+		case ACTION_ATTACK_BONG_DOWN:
+		case ACTION_ATTACK_BONG_JJIRKI:
+		case ACTION_ATTACK_BONG_ROUND:
+		case ACTION_ATTACK_BOW:
+		case ACTION_ATTACK_PENSWORD2:
+		case ACTION_ATTACK_PENSING1:
+		case ACTION_ATTACK_PENSING2:
+		case ACTION_THROW:
+		case ACTION_MAGIC_BEFORE:
+		case ACTION_MAGIC_CASTING:
+		case ACTION_MAGIC_CASTING2:
+			attacking = true; break;
+		default: attacking = false; break;
 	}
 
 	// Stable baseline/centre from the native idle reference frame for this dir.
@@ -317,11 +403,11 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	// Gait sequence [walkA, idle, walkB, idle] driven by nCurrentFrame / nCount.
 	// Without walkB yet: [walkA, idle, walkA, idle] (still removes the static
 	// sliding look by inserting a feet-together recovery pose each half-cycle).
-	int pose = 0; // 0=idle, 1=walkA, 2=walkB
+	int pose = 0; // 0=idle, 1=walkA, 2=walkB, 3=battle, 4=attack1, 5=attack2, 6=attack3
 	int footBob = 0;
 	if( walking )
 	{
-		int a = (int)ch->nCurrentAction;
+		int a = action;
 		int cnt = 12;
 		if( a >= 0 && a < MAX_ANIMATION )
 		{
@@ -340,6 +426,37 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 		// 1px lift on stride poses only (feet stay planted on recovery poses).
 		footBob = (pose == 1 || pose == 2) ? 1 : 0;
 	}
+	else if( attacking && (g_HasAttack1 || g_HasAttack2 || g_HasAttack3) )
+	{
+		// Windup -> strike -> recover over the action's frame count.
+		// Real trace (task-59): ACTION_THROW=18 has nCount=8 in the table but
+		// only cf=0..2 are actually rendered before returning to battle stance.
+		// A cf*3/cnt mapping therefore stayed on attack1 (raised cane) for all
+		// visible frames. Keep windup to the first frame only, let attack2
+		// (downward strike) own the rest, and use optional attack3/battle only
+		// on the last frame.
+		int cnt = 8;
+		if( action >= 0 && action < MAX_ANIMATION )
+		{
+			int n = ch->AnimationTable[action].nCount;
+			if( n >= 3 ) cnt = n;
+		}
+		int cf = ch->nCurrentFrame;
+		if( cf < 0 ) cf = 0;
+		if( cf >= cnt ) cf = cnt - 1;
+		if( cf <= 0 )
+			pose = g_HasAttack1 ? 4 : (g_HasAttack2 ? 5 : (g_HasBattle ? 3 : 0));
+		else if( g_HasAttack3 && cf >= cnt - 1 )
+			pose = 6;
+		else
+			pose = g_HasAttack2 ? 5 : (g_HasAttack1 ? 4 : (g_HasBattle ? 3 : 0));
+		footBob = 0;
+	}
+	else if( battleIdle && g_HasBattle )
+	{
+		pose = 3;
+		footBob = 0;
+	}
 
 	const unsigned char *sheet = 0;
 	const int *bounds = 0;
@@ -348,7 +465,11 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	{
 		if( pose == 0 ) { sheet = g_IdleRGBA; bounds = g_BoundsIdle[d]; }
 		else if( pose == 1 || !g_HasWalkB ) { sheet = g_WalkARGBA; bounds = g_BoundsWalkA[d]; }
-		else { sheet = g_WalkBRGBA; bounds = g_BoundsWalkB[d]; }
+		else if( pose == 2 ) { sheet = g_WalkBRGBA; bounds = g_BoundsWalkB[d]; }
+		else if( pose == 3 ) { sheet = g_BattleRGBA; bounds = g_BoundsBattle[d]; }
+		else if( pose == 4 ) { sheet = g_Attack1RGBA; bounds = g_BoundsAttack1[d]; }
+		else if( pose == 5 ) { sheet = g_Attack2RGBA; bounds = g_BoundsAttack2[d]; }
+		else { sheet = g_Attack3RGBA; bounds = g_BoundsAttack3[d]; }
 	}
 	else
 	{
@@ -361,10 +482,33 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	}
 	if( !sheet || !bounds ) return;
 	int bw = bounds[2] - bounds[0], bh = bounds[3] - bounds[1];
-	int targetW = (bw > 0 && bh > 0) ? (int)((bw * (double)targetH) / (double)bh + 0.5) : 32;
+	// Battle/attack sheets may include a raised candy cane inside bbox. Keep the
+	// same source->screen scale as idle (fit idle body to 65px) instead of
+	// shrinking the whole Santa into the taller bbox.
+	// Per-sheet calibration measured from the art: idle body~300px at65;
+	// battle body~242/bbox247 -> 67; attack1 body229 inside a 303 bbox with
+	// the raised cane -> 86; attack2 lunge body208/bbox208 -> 66.
+	int drawH = targetH;
+	if( g_UseV2 )
+	{
+		switch( pose )
+		{
+			case 3: drawH = 67; break;
+			case 4: drawH = 86; break;
+			case 5: drawH = 66; break;
+			case 6: drawH = 66; break;
+			default: drawH = 65; break;
+		}
+	}
+	if( drawH < 40 ) drawH = 40;
+	if( drawH > 130 ) drawH = 130;
+	int targetW = (bw > 0 && bh > 0) ? (int)((bw * (double)drawH) / (double)bh + 0.5) : 32;
+	double anchorFrac = 0.5;
+	if( g_UseV2 && pose >= 3 && sheet )
+		anchorFrac = FootCenterFrac(sheet, bounds, col, row);
 
 	// Own soft ground shadow + body; native shadow was skipped in shadow pass.
 	DrawGroundShadow(view, baseCenterX, baseFootY, targetW);
-	DrawScaledRGBA(sheet, bounds, col, row, view, baseCenterX, baseFootY, targetH, footBob);
+	DrawScaledRGBA(sheet, bounds, col, row, view, baseCenterX, baseFootY, drawH, footBob, anchorFrac);
 }
 #endif
