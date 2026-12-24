@@ -1,6 +1,19 @@
-# Dragon Raja Windows / MySQL
+<p align="center">
+  <img src="docs/images/dragonraja-mark.svg" width="112" height="112" alt="Dragon Raja 文档图标"/>
+</p>
 
-![Dragon Raja · 龙族 Windows / MySQL](docs/images/dragonraja-hero.png)
+<h1 align="center">Dragon Raja · 龙族 Windows / MySQL</h1>
+
+<p align="center"><b>把 2000 年的龙族网游，带到 Windows 与 MySQL。</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/release-v1.0.2-344ec7" alt="release: v1.0.2"/>
+  <img src="https://img.shields.io/badge/stage-Active%20Development-0e7490" alt="stage: Active Development"/>
+  <img src="https://img.shields.io/badge/interface-Win32%20%C2%B7%20MySQL-315ab0" alt="interface: Win32 · MySQL"/>
+  <img src="https://img.shields.io/badge/repo%20access-Public-4b5563" alt="repo access: Public"/>
+</p>
+
+<img src="docs/images/dragonraja-game-home.png" alt="真实 DragonRaja 游戏画面：自绘圣诞老人、[GM] 与原生 [龙族官方] 并存" width="100%"/>
 
 更新日期：2026-12-24。本仓库提供游戏客户端、服务端源码和MySQL数据库安装文件。
 

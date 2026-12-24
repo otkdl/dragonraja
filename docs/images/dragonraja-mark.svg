@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 128 128" role="img" aria-label="Dragon Raja 龙族">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d2482f"/>
+      <stop offset="0.55" stop-color="#a82723"/>
+      <stop offset="1" stop-color="#7e1618"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#bg)" stroke="#ffce54" stroke-width="3"/>
+  <rect x="4" y="4" width="120" height="60" rx="26" fill="url(#shine)"/>
+  <text x="64" y="89" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Noto Sans SC',sans-serif" font-weight="700" font-size="76" fill="#fff3d6">龍</text>
+</svg>
