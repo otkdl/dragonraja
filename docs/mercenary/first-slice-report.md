@@ -98,6 +98,7 @@ GM\t<token>\tMERC\t<base64("MODE Rei follow|hold|stop")>
 GM\t<token>\tMERC\t<base64("KILL Rei")>                        # 测试死亡链路
 GM\t<token>\tMERC\t<base64("EXP Rei 500")>                     # 测试升级/技能解锁
 GM\t<token>\tMERC\t<base64("SAVE Rei")>
+GM\t<token>\tMERC\t<base64("AGGRO Rei")>                     # 隔离 QA：找一只 NPC_IsWhoNearPC 会选佣兵的普通怪，令其用正常战斗路径攻击佣兵一次（测“怪可选佣兵/受击”；可重复）
 ```
 （实际行格式为 `MERC\t<base64(args)>`，`opRaw` 是第 3 个字段，args 第 4 字段；见 AdminControl ExecGmLine。）
 
@@ -106,12 +107,12 @@ GM\t<token>\tMERC\t<base64("SAVE Rei")>
 隔离构建根：`D:\BuildTools\merc-build`（脚本 `build-gm-server.ps1`，root 改为 batch-mercenary；未动其他构建目录）。
 - 源：118 个 MapServer cpp（含新 MercenaryManager.cpp）
 - 结果：**compile OK (118 objects)**，link OK
-- 输出：`D:\BuildTools\merc-build\out\MapServer.exe`，1,843,712 B
-- SHA256：**F9B1585FF4F5A1461FB44220BA231FA6A9BDF56E94740312272626B17425D48F**（最终构建 build5；build4 61739331 之后补 `DbName` 独立临时库支持、DB 失败不残留、MaxPerMap 硬上限、主人死亡停手、玩家不可攻击佣兵守卫）
+- 输出：`D:\BuildTools\merc-build\out\MapServer.exe`，1,845,760 B
+- SHA256：**58D9FD425711127B5C46BDF110E98598C0FDB857179E82D2CA399CB021398330**（最终构建 build6；build5 F9B1585F 之后加 `MERC AGGRO` 隔离 QA 辅助命令）
 
 ## 4. 已做的验证
 
-1. **编译/链接**：`D:\BuildTools\merc-build\build5.log`（最终；build2–4 为前一版），exit=0，118 objects；本报告 SHA256 即 build5 输出。
+1. **编译/链接**：`D:\BuildTools\merc-build\build6.log`（最终；build2–5 为前一版），exit=0，118 objects；本报告 SHA256 即 build6 输出。
 2. **SQL 迁移/回滚（独立 scratch 库 `merc_selftest_20261225`，13306）**：执行 `mercenary-schema.sql` → 插入 `Rei/Merc-Warrior` → SELECT 成功、owner_name 主键存在；执行回滚 → 表删除成功；最后 DROP scratch 库。**未触碰任何运行库/共享库**。
 3. 静态检查：改动文件 diff 审阅（见 git commit）；TargetMove NPC 分支、GM 过滤保留、addEXP 早退（a 为 NPC 非佣兵时仍 return 0）确认。
 

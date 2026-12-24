@@ -1047,7 +1047,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS <owner> | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | MODE <owner> follow|hold|stop | KILL <owner> | EXP <owner> <amount>";
+        return "OK commands: MERC HELP | STATUS [owner] | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -1125,6 +1125,40 @@ std::string MercenaryAdminCommand(const char *args)
         GrantExp(*st, amt, "admin");
         PersistOwner(*st, true);
         return "OK " + RowSummary(st->row);
+    }
+    if (cmd == "aggro")
+    {
+        // Isolated-QA helper: find an ordinary monster for which NPC_IsWhoNearPC
+        // actually selects this mercenary (proves the new target path), then let
+        // that monster attack the mercenary via the normal BattleManager path.
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE || st->npcId < 0) return "ERR no active mercenary entity";
+        CHARLIST *owner = OwnerChar(*st);
+        CHARLIST *merc = &NPCList[st->npcId];
+        if (!owner || merc->bAlive != ALIVE_) return "ERR owner/merc not alive";
+        int best = -1, selReturn = -1;
+        long long bestD = (long long)(12 * TILE_SIZE) * (12 * TILE_SIZE);
+        for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+        {
+            CHARLIST *m = &NPCList[i];
+            if (!IsMonsterForMerc(m)) continue;
+            long long dx = m->X - owner->X, dy = m->Y - owner->Y;
+            long long d2 = dx * dx + dy * dy;
+            if (d2 > bestD) continue;
+            int ret = NPC_IsWhoNearPC(m, 20);
+            if (ret == merc->GetServerID() + 10000)
+            {
+                best = i; selReturn = ret; break;
+            }
+        }
+        if (best < 0) return "ERR no nearby monster selects merc (need an ordinary monster within ~12 tiles, merc closer than owner; move closer to a Cow/Rat)";
+        int hpBefore = merc->Hp;
+        int monsterId = NPCList[best].GetServerID();
+        NPCList[best].targetid = merc->GetServerID() + 10000;
+        g_pBattleManager->SendNpcAttack(monsterId);
+        Audit("TEST_AGGRO", st->ownerName, "monster=" + std::to_string(monsterId) + " npc_nearest=" + std::to_string(selReturn) +
+              " hp_before=" + std::to_string(hpBefore) + " hp_after=" + std::to_string(merc->Hp));
+        return "OK monster=" + std::to_string(monsterId) + " npc_nearest=" + std::to_string(selReturn) +
+               " attack_sent=1 merc_hp_before=" + std::to_string(hpBefore) + " merc_hp_after=" + std::to_string(merc->Hp);
     }
     if (cmd == "save")
     {
