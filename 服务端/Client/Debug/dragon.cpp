@@ -1285,34 +1285,47 @@ bool	YouCanNogadaFlag;
 bool chinese_input;
 void CheckChineseInput( HWND hwnd, LPARAM lParam )
 {
-	if( ( lParam & 0x00ff ) == 0x0004 )
-	{	
-		HRESULT hResult;
-
-		chinese_input = true;
-
+	const bool bChinese = ((lParam & 0x00ff) == 0x0004);
+	chinese_input = bChinese;
+	// Windowed clients keep the HWND clipper that InitDirectDraw bound to the
+	// primary surface. Releasing it on a non-Chinese IME switch left the
+	// primary surface with a dangling clipper; the next windowed Blt hung or
+	// crashed. IME switching only updates chinese_input in windowed mode.
+	if( !g_DirectDrawInfo.bFullscreen )
+		return;
+	HRESULT hResult;
+	if( bChinese )
+	{
+		if( g_DirectDrawInfo.lpDirectDrawSurfacePrimary )
+			g_DirectDrawInfo.lpDirectDrawSurfacePrimary->SetClipper( NULL );
 		if( g_DirectDrawInfo.lpClipper )
 		{
-			g_DirectDrawInfo.lpClipper->Release();	
+			g_DirectDrawInfo.lpClipper->Release();
 			g_DirectDrawInfo.lpClipper = NULL;
 		}
-
 		hResult = g_DirectDrawInfo.lpDirectDraw->CreateClipper( 0, &g_DirectDrawInfo.lpClipper, NULL );
-		if( hResult == DD_OK ) 
+		if( hResult == DD_OK )
+		{
 			g_DirectDrawInfo.lpClipper->SetHWnd( 0, g_hwndMain );
-	}	
+			if( g_DirectDrawInfo.lpDirectDrawSurfacePrimary )
+				g_DirectDrawInfo.lpDirectDrawSurfacePrimary->SetClipper( g_DirectDrawInfo.lpClipper );
+		}
+		else
+			chinese_input = false;
+	}
 	else
-	{	
-		chinese_input = false;
-
+	{
+		// Detach before Release so primary never retains a dangling pointer.
+		if( g_DirectDrawInfo.lpDirectDrawSurfacePrimary )
+			g_DirectDrawInfo.lpDirectDrawSurfacePrimary->SetClipper( NULL );
 		if( g_DirectDrawInfo.lpClipper )
 		{
-			g_DirectDrawInfo.lpClipper->Release();	
+			g_DirectDrawInfo.lpClipper->Release();
 			g_DirectDrawInfo.lpClipper = NULL;
 		}
-	}	
+	}
 }
-														
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	PAINTSTRUCT ps;
