@@ -62,6 +62,7 @@ extern void JustMessage( char *txt, ... );
 extern int Zip(BYTE * pbIn, int iSize,BYTE *pbOut,int iMax);
 
 extern int GetConnectionAreaHighWater(int cn);
+extern int GmDevAreaSetHidden(int cn, int hidden); // M2.2 gm_hidden area apply
 extern void ResetConnectionAreaState(int cn);
 extern int PC_COUNT;
 extern int NPC_COUNT;

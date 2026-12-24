@@ -7,6 +7,9 @@
 #include "UserManager.h"
 #include "BattleManager.h"
 
+// M2.2: independent GM self-visibility state (AdminControl.cpp).
+extern bool GmDevSelfIsHidden(int cn);
+
 extern void	SendCharacterCondition( CHARLIST*, int);
 extern void UserAddBasicData(  t_connection c[], int from, int to, t_server_user_add *p );
 
@@ -31,6 +34,8 @@ static int NpcAreaHigh(int npc) { return g_npcAreaHigh[npc]; }
 // 2000/11/09, chan78 :: New CastMe2Other()
 void CastMe2Other(int cn, t_packet *packet)
 {
+	// M2.2: a hidden GM sends no area broadcasts (moves/actions/chat).
+	if (GmDevSelfIsHidden(cn)) return;
 	t_packet* a = packet;
 	
 	if (connections[cn].dwAgentConnectionIndex)
@@ -419,6 +424,8 @@ int SendAddArea(t_connection c[], int cn, int type, int id)
 	
 	if (type == 1)
 	{
+		// M2.2 defensive filter: never add a hidden GM to another player.
+		if (id != cn && GmDevSelfIsHidden(id)) return 0;
 		if (c[id].chrlst.bAlive == REMOVE_)
 		{
 			return 0;
@@ -710,6 +717,10 @@ int AddAreaTable(t_connection c[], int cn, int type, int id)
 // either edge; roll back a newly sent edge if the opposite add still fails.
 static int EnsurePlayerAreaPair(t_connection c[], int cn, int other)
 {
+	// M2.2: while either side is gm_hidden no PC<->PC area edge may exist.
+	// GmDevAreaSetHidden() removed existing edges; the same gate prevents
+	// movement/area ticks from re-adding them until visibility is restored.
+	if (GmDevSelfIsHidden(cn) || GmDevSelfIsHidden(other)) return 1;
 	const int forward = DragonWideArea::FindAreaEntryIndex(
 		c[cn].area_tbl, g_connectionAreaHigh[cn], 1, other);
 	const int reverse = DragonWideArea::FindAreaEntryIndex(
@@ -748,6 +759,42 @@ static int EnsurePlayerAreaPair(t_connection c[], int cn, int other)
 	return 1;
 }
 
+// M2.2: apply the independent gm_hidden state to the area graph.
+// hidden=1: remove every PC<->PC edge between cn and other connected players
+// (both directions) and notify each side with CMD_USER_REMOVE; no other area
+// type (NPC/item) is touched and Hp/bAlive/viewtype are never modified.
+// hidden=0: for every connected player in ADD_AREA range, rebuild the symmetric
+// player pair (sends CMD_USER_ADD back to both sides).  Safe/idempotent.
+int GmDevAreaSetHidden(int cn, int hidden)
+{
+	if (cn < DRAGON_CONNECTIONS_START || cn >= DRAGON_MAX_CONNECTIONS_) return -1;
+	int affected = 0;
+	for (int other = DRAGON_CONNECTIONS_START; other < DRAGON_MAX_CONNECTIONS_; ++other)
+	{
+		if (other == cn) continue;
+		if (connections[other].dwAgentConnectionIndex == 0) continue;
+		if (connections[other].chrlst.Name[0] == '\0') continue;
+		if (hidden)
+		{
+			affected += EraseConnectionAreaEntry(connections, other, 1, cn, true);
+			affected += EraseConnectionAreaEntry(connections, cn, 1, other, true);
+		}
+		else
+		{
+			const int x = connections[other].chrlst.X;
+			const int y = connections[other].chrlst.Y;
+			if (x < connections[cn].chrlst.X - ADD_AREA_X || x > connections[cn].chrlst.X + ADD_AREA_X ||
+			    y < connections[cn].chrlst.Y - ADD_AREA_Y || y > connections[cn].chrlst.Y + ADD_AREA_Y)
+				continue;
+			const bool hadReverse = DragonWideArea::FindAreaEntryIndex(
+				connections[other].area_tbl, g_connectionAreaHigh[other], 1, cn) >= 0;
+			if (EnsurePlayerAreaPair(connections, cn, other) < 0) continue;
+			if (hadReverse) SendAddArea(connections, other, 1, cn);
+			++affected;
+		}
+	}
+	return affected;
+}
 int CheckAreaPC(t_connection c[], int cn, int ID)
 {
 	if (c[ID].chrlst.X >= c[cn].chrlst.X-ADD_AREA_X &&

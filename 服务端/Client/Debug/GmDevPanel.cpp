@@ -145,6 +145,113 @@ void ModeButtonText(char *out, size_t outSize, const GmDevSelfSnapshot &st, bool
         snprintf(out, outSize, "GM 模式未确认 — 点击开启");
 }
 
+// ---- M2.2 WHO/WHERE payload -> three footer lines ---------------------------
+static void CopyField(char *dst, size_t n, const char *src)
+{
+    if (!n) return;
+    if (!src) src = "";
+    strncpy(dst, src, n - 1);
+    dst[n - 1] = 0;
+}
+
+static int SplitTabs(char *line, char *fields[], int maxFields)
+{
+    int n = 0;
+    char *p = line;
+    while (n < maxFields)
+    {
+        fields[n++] = p;
+        char *tab = strchr(p, '\t');
+        if (!tab) break;
+        *tab = 0;
+        p = tab + 1;
+    }
+    return n;
+}
+
+static void AppendOther(char *dst, size_t n, const char *name, const char *x, const char *y)
+{
+    size_t used = strlen(dst);
+    if (used >= n - 1) return;
+    char item[96];
+    snprintf(item, sizeof(item), "%s%s(%s,%s)", used ? " · " : "", name, x, y);
+    if (used + strlen(item) >= n - 1)
+    {
+        snprintf(dst + used, n - used, used ? " …" : "…");
+        return;
+    }
+    CopyField(dst + used, n - used, item);
+}
+
+static bool BuildWhoFooter(const char *payload, char *l1, size_t n1, char *l2, size_t n2, char *l3, size_t n3)
+{
+    if (!payload || !payload[0]) return false;
+    char buf[1024];
+    CopyField(buf, sizeof(buf), payload);
+    char map[64] = "-", count[16] = "-", selfName[64] = "-", selfX[16] = "-", selfY[16] = "-", selfHidden[4] = "0";
+    char others[220] = "";
+    int otherCount = 0;
+    for (char *line = strtok(buf, "\n"); line; line = strtok(NULL, "\n"))
+    {
+        char *f[8];
+        int nf = SplitTabs(line, f, 8);
+        if (nf < 2) continue;
+        if (!strcmp(f[0], "map")) CopyField(map, sizeof(map), f[1]);
+        else if (!strcmp(f[0], "count")) CopyField(count, sizeof(count), f[1]);
+        else if (!strcmp(f[0], "self") && nf >= 5)
+        {
+            CopyField(selfName, sizeof(selfName), f[1]);
+            CopyField(selfX, sizeof(selfX), f[2]);
+            CopyField(selfY, sizeof(selfY), f[3]);
+            CopyField(selfHidden, sizeof(selfHidden), f[4]);
+        }
+        else if (!strcmp(f[0], "player") && nf >= 6 && f[4][0] != '1')
+        {
+            AppendOther(others, sizeof(others), f[1], f[2], f[3]);
+            ++otherCount;
+        }
+    }
+    snprintf(l1, n1, "WHO 地图 %s · 在线 %s 人", map, count);
+    snprintf(l2, n2, "自己 %s（%s,%s）%s", selfName, selfX, selfY, selfHidden[0] == '1' ? " · 隐身" : "");
+    if (otherCount == 0)
+        snprintf(l3, n3, "其他：无（当前只有自己在线）");
+    else
+        snprintf(l3, n3, "其他：%s", others);
+    return true;
+}
+
+static bool BuildWhereFooter(const char *payload, char *l1, size_t n1, char *l2, size_t n2, char *l3, size_t n3)
+{
+    if (!payload || !payload[0]) return false;
+    char buf[1024];
+    CopyField(buf, sizeof(buf), payload);
+    char map[64] = "-", mapfile[64] = "-", selfName[64] = "-";
+    char xs[16] = "?", ys[16] = "?", gm[4] = "0", hidden[4] = "0", nearby[16] = "0", players[16] = "0";
+    bool any = false;
+    for (char *line = strtok(buf, "\n"); line; line = strtok(NULL, "\n"))
+    {
+        char *f[4];
+        int nf = SplitTabs(line, f, 4);
+        if (nf < 2) continue;
+        any = true;
+        if (!strcmp(f[0], "map")) CopyField(map, sizeof(map), f[1]);
+        else if (!strcmp(f[0], "mapfile")) CopyField(mapfile, sizeof(mapfile), f[1]);
+        else if (!strcmp(f[0], "self")) CopyField(selfName, sizeof(selfName), f[1]);
+        else if (!strcmp(f[0], "x")) CopyField(xs, sizeof(xs), f[1]);
+        else if (!strcmp(f[0], "y")) CopyField(ys, sizeof(ys), f[1]);
+        else if (!strcmp(f[0], "gm")) CopyField(gm, sizeof(gm), f[1]);
+        else if (!strcmp(f[0], "hidden")) CopyField(hidden, sizeof(hidden), f[1]);
+        else if (!strcmp(f[0], "nearby")) CopyField(nearby, sizeof(nearby), f[1]);
+        else if (!strcmp(f[0], "players")) CopyField(players, sizeof(players), f[1]);
+    }
+    if (!any) return false;
+    snprintf(l1, n1, "Where 地图 %s（%s）", map, mapfile);
+    snprintf(l2, n2, "自己 %s（%s,%s）", selfName, xs, ys);
+    snprintf(l3, n3, "GM %s · 隐身 %s · 附近 %s / 在线 %s",
+             gm[0] == '1' ? "开" : "关", hidden[0] == '1' ? "开" : "关", nearby, players);
+    return true;
+}
+
 } // namespace
 
 void GmDevPanelToggle()
@@ -243,6 +350,44 @@ bool GmDevPanelMouse(UINT message, int lx, int ly)
             {
                 const bool sent = GmDevSelfQuery();
                 Trace("refresh click sent=%d", sent ? 1 : 0);
+            }
+            break;
+        case kHitVisibility:
+            if (GmDevSelfPending())
+            {
+                Trace("visibility click ignored: pending");
+            }
+            else if (GmDevSelfGet().state != GMDEV_SELF_STATE_ON)
+            {
+                Trace("visibility click ignored: gm mode not on");
+            }
+            else
+            {
+                const bool wantHidden = !GmDevSelfHidden();
+                const bool sent = GmDevSelfRequestVisibility(wantHidden);
+                Trace("visibility click want_hidden=%d sent=%d", wantHidden ? 1 : 0, sent ? 1 : 0);
+            }
+            break;
+        case kHitWho:
+            if (!GmDevSelfPending())
+            {
+                const bool sent = GmDevSelfRequestWho();
+                Trace("who click sent=%d", sent ? 1 : 0);
+            }
+            else
+            {
+                Trace("who click ignored: pending");
+            }
+            break;
+        case kHitWhere:
+            if (!GmDevSelfPending())
+            {
+                const bool sent = GmDevSelfRequestWhere();
+                Trace("where click sent=%d", sent ? 1 : 0);
+            }
+            else
+            {
+                Trace("where click ignored: pending");
             }
             break;
         default:
@@ -423,25 +568,95 @@ void GmDevPanelRender()
         TextL(hdc, view, L.modeBtn.x + 16, L.modeBtn.y + 25, detail, cDim);
     }
 
-    // M2.1 placeholder rows (disabled; later milestones).
+    // M2.2 row 1: independent self-visibility toggle (gm_hidden; not GHOST).
+    {
+        const bool pendingVis = (st.state == GMDEV_SELF_STATE_PENDING &&
+            (st.pendingOp == GMDEV_OP_GM_VISIBILITY_HIDE || st.pendingOp == GMDEV_OP_GM_VISIBILITY_SHOW));
+        const bool hotV = (g_hover == kHitVisibility || g_pressed == kHitVisibility);
+        TextL(hdc, view, L.x + 24, L.visibilityRow.y + 4, "可见性", cText);
+        BoxL(view, L.visibilityRow.x, L.visibilityRow.y, L.visibilityRow.w, L.visibilityRow.h,
+             hotV ? cBtnHot : cRow, cBorder);
+        char vis[96];
+        COLORREF vc = cDim;
+        if (pendingVis)
+        {
+            snprintf(vis, sizeof(vis), "请求中… 等待服务端回执");
+            vc = cAmber;
+        }
+        else if (st.state != GMDEV_SELF_STATE_ON)
+        {
+            snprintf(vis, sizeof(vis), "需先开启 GM 模式");
+            vc = cDim;
+        }
+        else if (st.hidden)
+        {
+            snprintf(vis, sizeof(vis), "其他玩家不可见（已隐身）");
+            vc = cAmber;
+        }
+        else
+        {
+            snprintf(vis, sizeof(vis), "其他玩家可见");
+            vc = cGreen;
+        }
+        TextL(hdc, view, L.visibilityRow.x + 12, L.visibilityRow.y + 4, vis, vc, st.hidden != 0);
+    }
+
+    // M2.3/M2.4 placeholder rows (disabled; later milestones).
     struct Row { Rect r; const char *label; const char *tag; };
-    const Row rows[4] = {
-        { L.visibilityRow, "可见性/装备外观", "M2.2 占位" },
-        { L.soulRow,       "灵魂/技能状态",  "M2.3 占位" },
-        { L.speedRow,      "移动速度",        "M2.4 占位" },
-        { L.whoRow,        "Who/Where 查询", "M2.2 占位" }
+    const Row rows[2] = {
+        { L.soulRow,  "灵魂/技能状态", "M2.3 占位" },
+        { L.speedRow, "移动速度",     "M2.4 占位" }
     };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 2; ++i)
     {
         TextL(hdc, view, L.x + 24, rows[i].r.y + 4, rows[i].label, cDim);
         BoxL(view, rows[i].r.x, rows[i].r.y, rows[i].r.w, rows[i].r.h, cRow, RGB(78, 72, 58));
         TextL(hdc, view, rows[i].r.x + 12, rows[i].r.y + 4, rows[i].tag, RGB(148, 144, 130));
     }
 
-    // Footer notes.
-    TextL(hdc, view, L.x + 24, L.y + 282, "M2.1：GM 模式开关（token-HMAC 自操作通道）。", cGold);
-    TextL(hdc, view, L.x + 24, L.y + 300, "提示：F9 呼出/隐藏 · 拖动标题栏移动 · Esc 隐藏。", cDim);
-    TextL(hdc, view, L.x + 24, L.y + 318, "后续里程碑占位（M2.2–M2.4）；当前不发送旧版 CMD。", cDim);
+    // M2.2 row 4: WHO / WHERE read-only buttons.
+    TextL(hdc, view, L.x + 24, L.whoRow.y + 4, "Who / Where", cText);
+    {
+        const bool pendingWho = (st.state == GMDEV_SELF_STATE_PENDING && st.pendingOp == GMDEV_OP_GM_WHO);
+        const bool pendingWhere = (st.state == GMDEV_SELF_STATE_PENDING && st.pendingOp == GMDEV_OP_GM_WHERE);
+        const bool hotW = (g_hover == kHitWho || g_pressed == kHitWho);
+        const bool hotP = (g_hover == kHitWhere || g_pressed == kHitWhere);
+        BoxL(view, L.whoBtn.x, L.whoBtn.y, L.whoBtn.w, L.whoBtn.h,
+             hotW ? cBtnHot : cRow, cBorder);
+        TextL(hdc, view, L.whoBtn.x + 48, L.whoBtn.y + 4,
+              pendingWho ? "查询中…" : "Who 在线", pendingWho ? cAmber : cGold, true);
+        BoxL(view, L.whereBtn.x, L.whereBtn.y, L.whereBtn.w, L.whereBtn.h,
+             hotP ? cBtnHot : cRow, cBorder);
+        TextL(hdc, view, L.whereBtn.x + 40, L.whereBtn.y + 4,
+              pendingWhere ? "查询中…" : "Where 自身", pendingWhere ? cAmber : cGold, true);
+    }
+
+    // Footer: last WHO/WHERE result (3 lines) or M2.2 hints.
+    {
+        char f1[160], f2[160], f3[220];
+        bool haveResult = false;
+        if (st.lastOp == GMDEV_OP_GM_WHO)
+            haveResult = BuildWhoFooter(st.payload, f1, sizeof(f1), f2, sizeof(f2), f3, sizeof(f3));
+        else if (st.lastOp == GMDEV_OP_GM_WHERE)
+            haveResult = BuildWhereFooter(st.payload, f1, sizeof(f1), f2, sizeof(f2), f3, sizeof(f3));
+        if (!haveResult && st.state == GMDEV_SELF_STATE_PENDING &&
+            (st.pendingOp == GMDEV_OP_GM_WHO || st.pendingOp == GMDEV_OP_GM_WHERE))
+        {
+            snprintf(f1, sizeof(f1), "%s 查询中…", st.pendingOp == GMDEV_OP_GM_WHO ? "WHO" : "Where");
+            snprintf(f2, sizeof(f2), "只读查询已发送（审计），等待服务端回执…");
+            snprintf(f3, sizeof(f3), "提示：F9 呼出/隐藏 · 拖动标题栏 · Esc 隐藏。");
+            haveResult = true;
+        }
+        if (!haveResult)
+        {
+            snprintf(f1, sizeof(f1), "M2.2：自身可见性切换 + Who/Where 只读查询（已审计）。");
+            snprintf(f2, sizeof(f2), "行1 点击切换可见性；行4 Who/Where 查看在线/位置。");
+            snprintf(f3, sizeof(f3), "F9 呼出/隐藏 · 拖动标题栏 · Esc 隐藏；隐身不改 HP/存活。");
+        }
+        TextL(hdc, view, L.x + 24, L.y + 282, f1, cGold);
+        TextL(hdc, view, L.x + 24, L.y + 300, f2, cText);
+        TextL(hdc, view, L.x + 24, L.y + 318, f3, cDim);
+    }
 
     // Footer buttons.
     {
@@ -461,7 +676,8 @@ void GmDevPanelRender()
 const char *GmDevPanelMenuLabel()
 {
     static char buf[160];
-    snprintf(buf, sizeof(buf), "GM 面板（F9） · GM 模式：%s", GmDevSelfStateShort());
+    snprintf(buf, sizeof(buf), "GM 面板（F9） · GM 模式：%s%s", GmDevSelfStateShort(),
+             GmDevSelfHidden() ? " · 已隐身" : "");
     return buf;
 }
 

@@ -169,9 +169,10 @@ unsigned int g_gmAuditSeq = 0;
 struct GmDevSelfSession
 {
     bool gmMode;
+    bool hidden;                  // M2.2 independent gm_hidden (not GHOST/HP)
     std::string charName;
     std::set<unsigned int> nonces;
-    GmDevSelfSession() : gmMode(false) {}
+    GmDevSelfSession() : gmMode(false), hidden(false) {}
 };
 std::map<int, GmDevSelfSession> g_gmSelfSessions;
 
@@ -581,6 +582,10 @@ static const char *GmDevSelfOpName(unsigned short op)
     case GMDEV_OP_GM_MODE_ON: return "GM_MODE_ON";
     case GMDEV_OP_GM_MODE_OFF: return "GM_MODE_OFF";
     case GMDEV_OP_GM_MODE_QUERY: return "GM_MODE_QUERY";
+    case GMDEV_OP_GM_VISIBILITY_HIDE: return "GM_VISIBILITY_HIDE";
+    case GMDEV_OP_GM_VISIBILITY_SHOW: return "GM_VISIBILITY_SHOW";
+    case GMDEV_OP_GM_WHO: return "GM_WHO";
+    case GMDEV_OP_GM_WHERE: return "GM_WHERE";
     default: return "GM_SELF";
     }
 }
@@ -629,6 +634,101 @@ bool GmDevSelfIsGmModeOn(int cn)
 {
     std::map<int, GmDevSelfSession>::const_iterator it = g_gmSelfSessions.find(cn);
     return it != g_gmSelfSessions.end() && it->second.gmMode;
+}
+
+bool GmDevSelfIsHidden(int cn)
+{
+    std::map<int, GmDevSelfSession>::const_iterator it = g_gmSelfSessions.find(cn);
+    return it != g_gmSelfSessions.end() && it->second.gmMode && it->second.hidden;
+}
+
+// M2.2: area helpers implemented in HigherLayers/Area.cpp; nearby count uses
+// the same area table that drives entity visibility (PC entries only).
+extern int GmDevAreaSetHidden(int cn, int hidden);
+extern int GetConnectionAreaHighWater(int cn);
+
+static int GmDevSelfNearbyCount(int cn)
+{
+    if (cn < 0 || cn > DRAGON_MAX_CONNECTIONS_) return 0;
+    int n = 0;
+    const int hi = GetConnectionAreaHighWater(cn);
+    for (int i = 0; i < hi; ++i)
+    {
+        if (connections[cn].area_tbl[i].bAlive == TRUE && connections[cn].area_tbl[i].Type == 1)
+            ++n;
+    }
+    return n;
+}
+
+static std::string GmDevSelfSanitizeText(const std::string &s)
+{
+    std::string out;
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        unsigned char c = (unsigned char)s[i];
+        out += (c == '\t' || c == '\n' || c == '\r' || c < 32) ? ' ' : (char)c;
+    }
+    return out;
+}
+
+static std::string GmDevSelfNameUtf8(CHARLIST *ch)
+{
+    if (!ch) return std::string();
+    int len = 0;
+    while (len < 20 && ch->Name[len] != '\0') len++;
+    if (len <= 0) return std::string();
+    return GmDevSelfSanitizeText(GbkToUtf8(ch->Name, len));
+}
+
+// Tab/newline text payload for GM_WHO.  Only the requesting GM (own game
+// connection) receives this ACK; it never contains IP/password/token and the
+// full list is not copied into the audit log (audit stores only counts).
+static std::string GmDevSelfBuildWhoPayload(int cn, CHARLIST *self)
+{
+    char line[512];
+    std::string p;
+    int total = 0, shown = 0;
+    const int MAX_SHOWN = 12;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || ch->Name[0] == '\0') continue;
+        total++;
+        if (shown >= MAX_SHOWN) continue;
+        std::string nm = GmDevSelfNameUtf8(ch);
+        snprintf(line, sizeof(line), "player\t%s\t%d\t%d\t%d\t%d\n",
+                 nm.c_str(), (int)ch->X, (int)ch->Y, i == cn ? 1 : 0,
+                 GmDevSelfIsHidden(i) ? 1 : 0);
+        p += line;
+        shown++;
+    }
+    std::string out;
+    snprintf(line, sizeof(line), "map\t%s\ncount\t%d\nshown\t%d\nself\t%s\t%d\t%d\t%d\n",
+             GmDevSelfSanitizeText(MapName).c_str(), total, shown,
+             GmDevSelfNameUtf8(self).c_str(), (int)self->X, (int)self->Y,
+             GmDevSelfIsHidden(cn) ? 1 : 0);
+    out += line;
+    out += p;
+    return out;
+}
+
+static std::string GmDevSelfBuildWherePayload(int cn, CHARLIST *self, const GmDevSelfSession &st)
+{
+    char line[512];
+    std::string p;
+    int total = 0;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (ch && ch->Name[0] != '\0') total++;
+    }
+    snprintf(line, sizeof(line),
+             "map\t%s\nmapfile\t%s\nself\t%s\nx\t%d\ny\t%d\ngm\t%d\nhidden\t%d\nnearby\t%d\nplayers\t%d\n",
+             GmDevSelfSanitizeText(MapName).c_str(), GmDevSelfSanitizeText(g_gmMapKey).c_str(),
+             GmDevSelfNameUtf8(self).c_str(), (int)self->X, (int)self->Y,
+             st.gmMode ? 1 : 0, st.hidden ? 1 : 0, GmDevSelfNearbyCount(cn), total);
+    p = line;
+    return p;
 }
 
 // M2.2 (visibility), M2.3 (soul) and M2.4 (speed/attributes) attach their
@@ -718,6 +818,7 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
     {
         // cn was reused by another character/session: drop old mode + nonces.
         st.gmMode = false;
+        st.hidden = false;
         st.charName = rawName;
         st.nonces.clear();
     }
@@ -735,14 +836,16 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
     if (req.op == GMDEV_OP_GM_MODE_QUERY)
     {
         char detail[64];
-        snprintf(detail, sizeof(detail), "gm_mode=%d", st.gmMode ? 1 : 0);
+        snprintf(detail, sizeof(detail), "gm_mode=%d hidden=%d", st.gmMode ? 1 : 0, st.hidden ? 1 : 0);
         if (!AppendGmAudit(opName, charName, args, true, detail))
         {
             gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+            ack.hidden = st.hidden ? 1u : 0u;
             GmDevSelfSendAck(cn, ack);
             return;
         }
         gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, detail);
+        ack.hidden = st.hidden ? 1u : 0u;
         GmDevSelfSendAck(cn, ack);
         return;
     }
@@ -750,25 +853,124 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
     if (req.op == GMDEV_OP_GM_MODE_ON || req.op == GMDEV_OP_GM_MODE_OFF)
     {
         const bool want = (req.op == GMDEV_OP_GM_MODE_ON);
-        char detail[80];
-        snprintf(detail, sizeof(detail), "gm_mode=%d reason=%s", want ? 1 : 0, reason);
+        const bool wasHidden = st.hidden;
+        char detail[96];
+        snprintf(detail, sizeof(detail), "gm_mode=%d reason=%s hidden_cleared=%d",
+                 want ? 1 : 0, reason, (!want && wasHidden) ? 1 : 0);
         // Audit first; if the audit append fails the state does not change.
         if (!AppendGmAudit(opName, charName, args, true, detail))
         {
             gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+            ack.hidden = st.hidden ? 1u : 0u;
             GmDevSelfSendAck(cn, ack);
             return;
+        }
+        if (!want && wasHidden)
+        {
+            // M2.1-fix/M2.2: closing GM mode always restores visibility first.
+            st.hidden = false;
+            GmDevAreaSetHidden(cn, 0);
         }
         st.gmMode = want;
         GmDevSelfApplyGmModeHook(cn, ch, want);
         MyLog(LOG_IMPORTANT, "GmDev: %s %s char=%s cn=%d audit_seq=%u", opName, want ? "ok" : "ok", charName.c_str(), cn, g_gmAuditSeq);
         gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, detail);
+        ack.hidden = st.hidden ? 1u : 0u;
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    // ---- M2.2: independent self visibility (gm_hidden) ------------------------
+    // Only the character bound to cn can be affected; no target name/id is sent.
+    // gm_hidden does not touch Hp/bAlive/viewtype and never uses GHOST paths.
+    if (req.op == GMDEV_OP_GM_VISIBILITY_HIDE || req.op == GMDEV_OP_GM_VISIBILITY_SHOW)
+    {
+        const bool wantHidden = (req.op == GMDEV_OP_GM_VISIBILITY_HIDE);
+        if (!st.gmMode)
+        {
+            AppendGmAudit(opName, charName, args, false, "NOT_IN_GM_MODE");
+            gmdev::InitAck(ack, req.op, GMDEV_SELF_NOT_IN_GM_MODE, req.nonce, 0, g_gmAuditSeq, "gm mode is off");
+            ack.hidden = 0;
+            GmDevSelfSendAck(cn, ack);
+            return;
+        }
+        if (st.hidden == wantHidden)
+        {
+            char d[64];
+            snprintf(d, sizeof(d), "hidden=%d already", st.hidden ? 1 : 0);
+            if (!AppendGmAudit(opName, charName, args, true, d))
+            {
+                gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+                ack.hidden = st.hidden ? 1u : 0u;
+                GmDevSelfSendAck(cn, ack);
+                return;
+            }
+            gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, d);
+            ack.hidden = st.hidden ? 1u : 0u;
+            GmDevSelfSendAck(cn, ack);
+            return;
+        }
+        int nearby = GmDevSelfNearbyCount(cn);
+        char detail[80];
+        if (wantHidden)
+            snprintf(detail, sizeof(detail), "hidden=1 nearby=%d", nearby);
+        else
+            snprintf(detail, sizeof(detail), "hidden=0 restoring=1 nearby_before=%d", nearby);
+        // Audit first: if the audit append fails the visibility state does not change.
+        if (!AppendGmAudit(opName, charName, args, true, detail))
+        {
+            gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+            ack.hidden = st.hidden ? 1u : 0u;
+            GmDevSelfSendAck(cn, ack);
+            return;
+        }
+        st.hidden = wantHidden;
+        const int affected = GmDevAreaSetHidden(cn, wantHidden ? 1 : 0);
+        if (!wantHidden) nearby = GmDevSelfNearbyCount(cn);
+        MyLog(LOG_IMPORTANT, "GmDev: %s char=%s cn=%d hidden=%d nearby=%d area=%d audit_seq=%u",
+              opName, charName.c_str(), cn, st.hidden ? 1 : 0, nearby, affected, g_gmAuditSeq);
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, detail);
+        ack.hidden = st.hidden ? 1u : 0u;
+        GmDevSelfSendAck(cn, ack);
+        return;
+    }
+
+    // ---- M2.2: read-only self-channel WHO / WHERE (audited, no secrets) --------
+    if (req.op == GMDEV_OP_GM_WHO || req.op == GMDEV_OP_GM_WHERE)
+    {
+        const bool who = (req.op == GMDEV_OP_GM_WHO);
+        std::string payload = who ? GmDevSelfBuildWhoPayload(cn, ch)
+                                  : GmDevSelfBuildWherePayload(cn, ch, st);
+        if (payload.size() >= GMDEV_SELF_MAX_PAYLOAD) payload.resize(GMDEV_SELF_MAX_PAYLOAD - 1);
+        char detail[96];
+        int total = 0;
+        for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+        {
+            CHARLIST *c2 = CheckServerId((WORD)i);
+            if (c2 && c2->Name[0] != '\0') total++;
+        }
+        if (who)
+            snprintf(detail, sizeof(detail), "who count=%d shown=%d", total, total > 12 ? 12 : total);
+        else
+            snprintf(detail, sizeof(detail), "where x=%d y=%d hidden=%d", (int)ch->X, (int)ch->Y, st.hidden ? 1 : 0);
+        if (!AppendGmAudit(opName, charName, args, true, detail))
+        {
+            gmdev::InitAck(ack, req.op, GMDEV_SELF_AUDIT_FAILED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "audit failed");
+            ack.hidden = st.hidden ? 1u : 0u;
+            GmDevSelfSendAck(cn, ack);
+            return;
+        }
+        gmdev::InitAck(ack, req.op, GMDEV_SELF_OK, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, detail);
+        ack.hidden = st.hidden ? 1u : 0u;
+        if (!payload.empty())
+            memcpy(ack.payload, payload.data(), payload.size());
         GmDevSelfSendAck(cn, ack);
         return;
     }
 
     AppendGmAudit(opName, charName, args, false, "UNSUPPORTED_OP");
     gmdev::InitAck(ack, req.op, GMDEV_SELF_UNSUPPORTED, req.nonce, st.gmMode ? 1u : 0u, g_gmAuditSeq, "unsupported op");
+    ack.hidden = st.hidden ? 1u : 0u;
     GmDevSelfSendAck(cn, ack);
 }
 

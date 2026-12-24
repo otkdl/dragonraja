@@ -34,6 +34,8 @@ struct Layout
     Rect soulRow;
     Rect speedRow;
     Rect whoRow;
+    Rect whoBtn;          // M2.2 WHO half-button (row 4)
+    Rect whereBtn;        // M2.2 WHERE half-button (row 4)
 };
 
 enum Hit
@@ -44,7 +46,10 @@ enum Hit
     kHitClose = 3,
     kHitMode = 4,
     kHitRefresh = 5,
-    kHitHide = 6
+    kHitHide = 6,
+    kHitVisibility = 7,   // M2.2 visible/hidden toggle (row 1)
+    kHitWho = 8,          // M2.2 read-only WHO (row 4 left)
+    kHitWhere = 9         // M2.2 read-only WHERE (row 4 right)
 };
 
 inline bool Contains(const Rect &r, int x, int y)
@@ -76,6 +81,8 @@ inline Layout BuildLayout(int px, int py)
     L.soulRow.x = px + 150; L.soulRow.y = py + 186; L.soulRow.w = 346; L.soulRow.h = 26;
     L.speedRow.x = px + 150; L.speedRow.y = py + 218; L.speedRow.w = 346; L.speedRow.h = 26;
     L.whoRow.x = px + 150; L.whoRow.y = py + 250; L.whoRow.w = 346; L.whoRow.h = 26;
+    L.whoBtn.x = px + 150; L.whoBtn.y = py + 250; L.whoBtn.w = 170; L.whoBtn.h = 26;
+    L.whereBtn.x = px + 326; L.whereBtn.y = py + 250; L.whereBtn.w = 170; L.whereBtn.h = 26;
     return L;
 }
 
@@ -85,6 +92,9 @@ inline int HitTest(const Layout &L, int lx, int ly)
     if (Contains(L.modeBtn, lx, ly)) return kHitMode;
     if (Contains(L.refreshBtn, lx, ly)) return kHitRefresh;
     if (Contains(L.hideBtn, lx, ly)) return kHitHide;
+    if (Contains(L.visibilityRow, lx, ly)) return kHitVisibility;
+    if (Contains(L.whoBtn, lx, ly)) return kHitWho;
+    if (Contains(L.whereBtn, lx, ly)) return kHitWhere;
     if (Contains(L.title, lx, ly)) return kHitTitle;
     Rect panel = { L.x, L.y, L.w, L.h };
     if (Contains(panel, lx, ly)) return kHitBody;

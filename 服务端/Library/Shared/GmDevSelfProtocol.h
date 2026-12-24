@@ -20,7 +20,11 @@ enum GmDevSelfOp
 {
     GMDEV_OP_GM_MODE_ON = 1,
     GMDEV_OP_GM_MODE_OFF = 2,
-    GMDEV_OP_GM_MODE_QUERY = 3
+    GMDEV_OP_GM_MODE_QUERY = 3,
+    GMDEV_OP_GM_VISIBILITY_HIDE = 4,
+    GMDEV_OP_GM_VISIBILITY_SHOW = 5,
+    GMDEV_OP_GM_WHO = 6,
+    GMDEV_OP_GM_WHERE = 7
 };
 
 enum GmDevSelfReason
@@ -42,13 +46,15 @@ enum GmDevSelfResult
     GMDEV_SELF_NO_CHAR = -6,
     GMDEV_SELF_AUDIT_FAILED = -7,
     GMDEV_SELF_UNSUPPORTED = -8,
-    GMDEV_SELF_TOKEN_MISSING = -9
+    GMDEV_SELF_TOKEN_MISSING = -9,
+    GMDEV_SELF_NOT_IN_GM_MODE = -10
 };
 
 #define GMDEV_SELF_VERSION 1u
 #define GMDEV_SELF_REQ_MAGIC 0x53324D47u /* bytes "GM2S" */
 #define GMDEV_SELF_ACK_MAGIC 0x41324D47u /* bytes "GM2A" */
 #define GMDEV_SELF_MAX_DETAIL 64
+#define GMDEV_SELF_MAX_PAYLOAD 1024
 
 struct GmDevSelfRequest
 {
@@ -72,6 +78,12 @@ struct GmDevSelfAck
     unsigned int auditSeq;
     unsigned int serverTime;
     char detail[GMDEV_SELF_MAX_DETAIL];
+    // M2.2 append-only extension.  oldSize = offsetof(hidden): M2.1 peers simply
+    // read the prefix; M2.2 peers zero-fill when an M2.1-sized ACK arrives.
+    // layout stays pack(1), so no field ever moves and no silent misalignment is
+    // possible in either direction.
+    unsigned int hidden;              // session gm_hidden state (0/1)
+    char payload[GMDEV_SELF_MAX_PAYLOAD]; // tab/newline text for WHO/WHERE
 };
 
 #pragma pack(pop)
