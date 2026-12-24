@@ -22,8 +22,22 @@
 #include "SmallMenuSet.h"
 #include "smallmenu.h"
 #include "EditWndMgr.h"
+#ifdef GM_DEV_BUILD
+#include "GmDevPanel.h"
+#endif
 
 bool g_ControlKeyOn;
+
+#ifdef GM_DEV_BUILD
+// M2.1-fix: while chat (or another edit child) owns keyboard focus, real F9/Esc
+// WM_KEYDOWN messages go to the child edit WndProc, not the main window.  Route
+// them through the GM panel hotkey handler first (Esc hides a visible panel).
+static bool GmDevPanelHandleEditKey(UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) return GmDevPanelOnKeyDown(wParam, lParam);
+    return false;
+}
+#endif
 
 extern void DoButtonCheckOfMenu( int i, int j );
 extern void DoQuickmemoryByKeyInput(const int iInputKey,bool bIsDikCheck);
@@ -247,6 +261,9 @@ void CEditWndMgr::Clear()
 //에디트 박스에 연결될 프로시져
 LRESULT CALLBACK CommonEditWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+#ifdef GM_DEV_BUILD
+	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
+#endif
 	if( EWndMgr.CheckSysKey( uiMessage, wParam ) == 0 ) return 0;
 
 	switch ( uiMessage )
@@ -340,6 +357,9 @@ LRESULT CALLBACK CommonEditWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LP
 
 LRESULT CALLBACK ChatWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+#ifdef GM_DEV_BUILD
+	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
+#endif
 	if( EWndMgr.CheckSysKey( uiMessage, wParam ) == 0 ) return 0;
 
 	switch ( uiMessage )
@@ -513,6 +533,9 @@ LRESULT CALLBACK ChatWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM l
 
 LRESULT CALLBACK ChatTargetWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+#ifdef GM_DEV_BUILD
+	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
+#endif
 	if( EWndMgr.CheckSysKey( uiMessage, wParam ) == 0 ) return 0;
 
 	switch ( uiMessage )
@@ -621,6 +644,9 @@ LRESULT CALLBACK ChatTargetWndProc( HWND hWnd, UINT uiMessage, WPARAM wParam, LP
 
 LRESULT CALLBACK MailWndProc1( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+#ifdef GM_DEV_BUILD
+	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
+#endif
 	if( EWndMgr.CheckSysKey( uiMessage, wParam ) == 0 ) return 0;
 
 	switch ( uiMessage )
@@ -672,6 +698,9 @@ LRESULT CALLBACK MailWndProc1( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 
 LRESULT CALLBACK MailWndProc2( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+#ifdef GM_DEV_BUILD
+	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
+#endif
 	if( EWndMgr.CheckSysKey( uiMessage, wParam ) == 0 ) return 0;
 
 	switch ( uiMessage )
@@ -732,6 +761,9 @@ LRESULT CALLBACK MailWndProc2( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM 
 
 LRESULT CALLBACK MailWndProc3( HWND hWnd, UINT uiMessage, WPARAM wParam, LPARAM lParam )
 {
+#ifdef GM_DEV_BUILD
+	if (GmDevPanelHandleEditKey(uiMessage, wParam, lParam)) return 0;
+#endif
 	if( EWndMgr.CheckSysKey( uiMessage, wParam ) == 0 ) return 0;
 
 	switch ( uiMessage )
