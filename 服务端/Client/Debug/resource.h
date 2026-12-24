@@ -765,6 +765,8 @@
 #define ID_GM_MAP_OBJECT                33041
 #define ID_GM_MAP_WARP                  33042
 #define ID_GM_MAP_REVERT                33043
+#define ID_GM_MAP_GROUND                33044
+#define ID_GM_MAP_SPAWN                 33049
 #define ID_GM_OPEN_MAP                  33045
 #define ID_GM_MAP_UNDO                  33046
 #define ID_GM_MAP_RESET                 33047

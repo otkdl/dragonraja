@@ -41,7 +41,11 @@ enum GmDevMapOp
     GMDEV_MAP_OP_OBJ  = 4,   // data: opaque visual-object overlay command (client-owned)
     GMDEV_MAP_OP_WARP = 5,   // data: "add x y w h map tx ty name" / "move id x y" / "del id"
     GMDEV_MAP_OP_REVERT = 6, // data: "last" or "all"
-    GMDEV_MAP_OP_PING = 7
+    GMDEV_MAP_OP_PING = 7,
+    GMDEV_MAP_OP_GROUND = 8, // data: "x0,y0,x1,y1,back" (paint ground/back layer only)
+    GMDEV_MAP_OP_SPAWN = 9,  // M4b: spawn point mutation (see GmSpawnEditor)
+    GMDEV_MAP_OP_SPAWN_SYNC = 10, // M4b: chunked spawn sync (seq=byte offset)
+    GMDEV_MAP_OP_SPAWN_GLOBAL = 11 // M4b: global spawn defaults
 };
 
 enum GmDevMapResult

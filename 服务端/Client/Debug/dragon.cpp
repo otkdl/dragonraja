@@ -1519,6 +1519,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		}
 	case WM_ERASEBKGND:
 		return 1;
+	case WM_MOUSEWHEEL:
+#ifdef GM_DEV_BUILD
+		if (GmDevMapOnWheel((short)HIWORD(wParam))) return 0;
+#endif
+		break;
 	case WM_SYSKEYDOWN:
 		{
 #ifdef GM_DEV_BUILD

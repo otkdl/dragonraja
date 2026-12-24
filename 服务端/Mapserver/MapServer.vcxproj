@@ -167,6 +167,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AdminControl.cpp" />
     <ClCompile Include="HigherLayers\GmMapEditor.cpp" />
+    <ClCompile Include="HigherLayers\GmSpawnEditor.cpp" />
     <ClCompile Include="MapServer.cpp" />
     <ClCompile Include="StdAfx.cpp" />
     <ClCompile Include="GameDefine.cpp" />

@@ -18,6 +18,7 @@
 #include <ctype.h>
 #include <map>
 #include <vector>
+#include <algorithm>
 #include <string>
 #include "GmDevMap.h"
 #include "GmDevConfig.h"
@@ -27,6 +28,7 @@
 #include "map.h"
 #include "char.h"
 #include "object.h"
+extern int LoadMapObjectCSP(int id, LPMAPOBJECTIMAGE mi);
 #include "Network2.h"
 #include "Menu.h"
 #include "WideStartUi.h"
@@ -39,8 +41,8 @@ namespace {
 const int kMaxDim = 720;
 const int kAttrDont = 1, kAttrNoBattle = 2, kAttrCanMatch = 4, kAttrNoAttack = 8, kAttrNoMagic = 16;
 
-enum MapMode { MODE_ATTR = 0, MODE_TILE = 1, MODE_OBJ = 2, MODE_WARP = 3, MODE_COUNT = 4 };
-static const char *kModeName[MODE_COUNT] = { "属性", "地块", "物件", "传送点" };
+enum MapMode { MODE_ATTR = 0, MODE_TILE = 1, MODE_OBJ = 2, MODE_WARP = 3, MODE_GROUND = 4, MODE_SPAWN = 5, MODE_COUNT = 6 };
+static const char *kModeName[MODE_COUNT] = { "属性", "地块", "物件", "传送点", "地表纹理", "刷怪点" };
 
 // editable attribute groups (bits in server overlay mask)
 static const unsigned char kLayerBit[5] = { 1, 8, 16, 2, 4 };
@@ -77,11 +79,57 @@ LPCHARACTER g_enterHero = NULL;
 int g_enterMapEpoch = 0;
 DWORD g_hotkeyGuardUntil = 0;
 static int g_menuPendingRevert = 0;
+static int g_camPanX = 0, g_camPanY = 0;
 
 std::map<int, unsigned char> g_attr;
 std::map<int, unsigned long long> g_tiles;
+std::map<int, unsigned short> g_ground;
 std::vector<WarpRec> g_warps;
 std::vector<std::string> g_objLines;
+
+// ---- M4b catalogs, modal picker and ground brush ----
+enum PickerKind { PK_NONE = 0, PK_OBJECT = 1, PK_TILE = 2, PK_MONSTER = 3 };
+struct PickerItem { int id; std::string zh, en, sub; bool selectable; };
+struct PickerState { int kind; int ctx; char query[48]; int scroll; int sel; int hover; bool onlyUsed; };
+static PickerState g_picker = { PK_NONE, 0, {0}, 0, 0, -1, true };
+static std::vector<PickerItem> g_pickItems;
+static std::vector<PickerItem> g_objCatalog, g_tileCatalog, g_monsterCatalog;
+static bool g_objCatLoaded = false, g_tileCatLoaded = false, g_monCatLoaded = false;
+static std::map<int, HBITMAP> g_thumbCache;
+static int g_groundSel = -1;
+static int g_spawnNpcPick = 30;
+struct SpawnPoint { int id, npc, x, y, count, range, respawn, enabled, editable, origin, edited; };
+struct SpawnGlobal { int enabled, defCount, defRange, defRespawn, maxCount, maxRange, maxTotal; };
+static std::vector<SpawnPoint> g_spawn;
+static SpawnGlobal g_spawnGlobal = { 1, 1, 0, 60, 20, 10, 480 };
+static int g_spawnBaseCount = 0, g_spawnCustomCount = 0, g_spawnNextId = 100001;
+static bool g_spawnLoaded = false, g_spawnWantResync = false;
+static std::string g_spawnSyncBuf;
+static unsigned g_spawnSyncTotal = 0;
+static int g_selSpawn = -1; // selected spawn point id (not index)
+static int g_spawnScroll = 0;
+static bool g_spawnGlobalOpen = false;
+static SpawnGlobal g_gsDraft = { 1, 1, 0, 60, 20, 10, 480 };
+bool SpawnOnAck(unsigned short op, const GmDevMapAckHeader &ack, const std::string &body);
+bool SpawnPanelMouse(UINT message, int lx, int ly);
+bool SpawnOnWheel(short delta);
+void RenderSpawnPanel(HDC hdc, const drt::RGB565View &v);
+void RenderSpawnWorld();
+void SpawnSyncStart(bool initial);
+void SpawnSendMutation(const char *payload);
+bool SpawnOnKeyDown(WPARAM wParam, LPARAM lParam);
+void SpawnSelectAt(int lx, int ly);
+SpawnPoint *SpawnSelected();
+bool PKInRect(int x, int y, int rx, int ry, int rw, int rh);
+void PickerOpen(int kind, int ctx);
+void PickerClose();
+void PickerEnsureVisible();
+bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam);
+bool PickerOnMouse(UINT message, int lx, int ly);
+bool PickerOnWheel(short delta);
+void RenderPicker(HDC hdc, const drt::RGB565View &v);
+void SpawnApplyMonster(int npc);
+void SpawnApplyNewMonster(int npc);
 unsigned char g_noAttack[kMaxDim][kMaxDim];
 unsigned char g_noMagic[kMaxDim][kMaxDim];
 
@@ -295,6 +343,7 @@ void ClearOverlayState()
 {
     g_attr.clear();
     g_tiles.clear();
+    g_ground.clear();
     g_warps.clear();
     g_objLines.clear();
     ResetMasks();
@@ -304,6 +353,7 @@ void ClearOverlayState()
     g_syncTotal = 0;
     g_syncing = false;
     g_syncComplete = false;
+    PickerClose();
 }
 
 void CaptureBaseObjects()
@@ -355,6 +405,37 @@ void ReplayObjectOps()
         const std::string &line = g_objLines[k];
         char cmd = line.empty() ? '?' : line[0];
         int a = 0, b = 0, c = 0;
+        if (cmd == 'R' || cmd == 'F')
+        {
+            int idx = 0, val = 0;
+            if (sscanf(line.c_str(), "%*c %d %d", &idx, &val) != 2) continue;
+            if (idx < 0 || idx >= (int)TotalMapObject) continue;
+            if (cmd == 'R')
+            {
+                int nid = val;
+                if (nid <= 0 || nid > MAX_MAPOBJECTIMAGE * 10) continue;
+                if (MoImage[nid - 1].spr[0].img == NULL)
+                {
+                    int fr = LoadMapObjectCSP(nid, &MoImage[nid - 1]);
+                    if (fr) MoImage[nid - 1].nFrameCount = fr;
+                }
+                Mo[idx].id = (WORD)nid;
+                Mo[idx].curframe = 0;
+                Mo[idx].anidir = 0;
+            }
+            else
+            {
+                int total = MoImage[Mo[idx].id - 1].nFrameCount;
+                if (total > 0)
+                {
+                    if (val < 0) val = 0;
+                    if (val >= total) val = total - 1;
+                    Mo[idx].curframe = (char)val;
+                    Mo[idx].animationType = 0; // freeze so the chosen frame stays visible
+                }
+            }
+            continue;
+        }
         if (cmd == 'D')
         {
             if (sscanf(line.c_str(), "%*c %d", &a) != 1) continue;
@@ -408,6 +489,12 @@ bool ResetRuntimeFromBase()
         if (idx < 0 || idx >= w * h) continue;
         TileMap[idx % w][idx / w] = TileFromBits(it->second);
     }
+    for (std::map<int, unsigned short>::const_iterator it = g_ground.begin(); it != g_ground.end(); ++it)
+    {
+        int idx = it->first;
+        if (idx < 0 || idx >= w * h) continue;
+        TileMap[idx % w][idx / w].back = it->second;
+    }
     for (std::map<int, unsigned char>::const_iterator it = g_attr.begin(); it != g_attr.end(); ++it)
     {
         int idx = it->first;
@@ -428,7 +515,7 @@ bool ResetRuntimeFromBase()
 
 bool ParseSyncText(const std::string &text)
 {
-    g_attr.clear(); g_tiles.clear(); g_warps.clear(); g_objLines.clear();
+    g_attr.clear(); g_tiles.clear(); g_ground.clear(); g_warps.clear(); g_objLines.clear();
     const char *p = text.c_str();
     while (*p)
     {
@@ -453,6 +540,12 @@ bool ParseSyncText(const std::string &text)
                 unsigned long long bits = 0;
                 if (ParseHex16(hx, bits)) g_tiles[idx] = bits;
             }
+        }
+        else if (line[0] == 'G' && line.size() > 2)
+        {
+            int idx = 0, back = 0;
+            if (sscanf(line.c_str(), "G %d %d", &idx, &back) == 2 && idx >= 0 && idx < kMaxDim * kMaxDim && back >= 0 && back < 4096)
+                g_ground[idx] = (unsigned short)back;
         }
         else if (line[0] == 'W' && line.size() > 2)
         {
@@ -543,6 +636,7 @@ bool EnsureEnter()
         return false;
     }
     g_active = true;
+    g_camPanX = g_camPanY = 0;
     if (GmDevPanelVisible()) GmDevPanelToggle();
     g_mode = MODE_ATTR;
     g_layer = 0;
@@ -577,6 +671,9 @@ void ExitEditor()
     g_syncing = false;
     g_wantResync = false;
     g_menuPendingRevert = 0;
+    g_camPanX = g_camPanY = 0;
+    PickerClose();
+    if (Hero) StartSetView(Hero);
     ReleaseCapture();
     SetStatus("已退出地图编辑");
     WideTrace("GM_MAP", "editor exit");
@@ -595,6 +692,13 @@ void SendTile(int sx, int sy, int x0, int y0, int x1, int y1)
     char b[128];
     snprintf(b, sizeof(b), "%d,%d,%d,%d,%d,%d", sx, sy, x0, y0, x1, y1);
     SendMutation(GMDEV_MAP_OP_TILE, b);
+}
+
+void SendGround(int x0, int y0, int x1, int y1, int back)
+{
+    char b[96];
+    snprintf(b, sizeof(b), "%d,%d,%d,%d,%d", x0, y0, x1, y1, back);
+    SendMutation(GMDEV_MAP_OP_GROUND, b);
 }
 
 void SendObjectCmd(const char *cmd)
@@ -698,7 +802,11 @@ void OnMouseDown(bool left, int tx, int ty)
     }
     if (left)
     {
-        if (g_mode == MODE_ATTR)
+        if (g_mode == MODE_SPAWN)
+        {
+            SpawnSelectAt((int)g_pointMouseX, (int)g_pointMouseY);
+        }
+        else if (g_mode == MODE_ATTR)
         {
             g_dragBtn = 1; g_dragSx = g_dragEx = tx; g_dragSy = g_dragEy = ty;
             SetCapture(g_hwndMain);
@@ -711,6 +819,14 @@ void OnMouseDown(bool left, int tx, int ty)
         }
         else if (g_mode == MODE_OBJ) DoObjectSelect((int)g_pointMouseX, (int)g_pointMouseY);
         else if (g_mode == MODE_WARP) DoWarpSelect((int)g_pointMouseX, (int)g_pointMouseY);
+        else if (g_mode == MODE_GROUND)
+        {
+            if (InMap(tx, ty))
+            {
+                if (g_groundSel < 0) { g_groundSel = (int)TileMap[tx][ty].back; SetStatus("地表纹理 = #%d（按 E 打开纹理列表）", g_groundSel); }
+                else { g_dragBtn = 1; g_dragSx = g_dragEx = tx; g_dragSy = g_dragEy = ty; SetCapture(g_hwndMain); }
+            }
+        }
     }
     else
     {
@@ -720,6 +836,10 @@ void OnMouseDown(bool left, int tx, int ty)
             SetCapture(g_hwndMain);
         }
         else if (g_mode == MODE_TILE) PickTile(tx, ty);
+        else if (g_mode == MODE_GROUND)
+        {
+            if (InMap(tx, ty)) { g_groundSel = (int)TileMap[tx][ty].back; SetStatus("吸取地表纹理 = #%d", g_groundSel); }
+        }
         else if (g_mode == MODE_OBJ)
         {
             if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
@@ -755,6 +875,11 @@ void OnMouseUp(bool left, int tx, int ty)
     else if (g_mode == MODE_TILE && btn == 1)
     {
         if (InMap(g_tileSrcX, g_tileSrcY)) SendTile(g_tileSrcX, g_tileSrcY, x0, y0, x1, y1);
+    }
+    else if (g_mode == MODE_GROUND && btn == 1)
+    {
+        if (g_groundSel >= 0) SendGround(x0, y0, x1, y1, g_groundSel);
+        else SetStatus("先按 E 选择地表纹理，或右键吸取当前格");
     }
 }
 
@@ -802,15 +927,15 @@ void RenderWorldOverlay()
         int sy = g_tileSrcY * TILE_SIZE - Mapy;
         FrameWorld(sx, sy, TILE_SIZE, TILE_SIZE, 2, RGB(255, 245, 170));
     }
-    if ((g_mode == MODE_ATTR || g_mode == MODE_TILE) && g_dragBtn != 0)
+    if ((g_mode == MODE_ATTR || g_mode == MODE_TILE || g_mode == MODE_GROUND) && g_dragBtn != 0)
     {
         int x0, y0, x1, y1; ComputeRectFromDrag(x0, y0, x1, y1);
         int sx = x0 * TILE_SIZE - Mapx, sy = y0 * TILE_SIZE - Mapy;
         int sw = (x1 - x0 + 1) * TILE_SIZE, sh = (y1 - y0 + 1) * TILE_SIZE;
-        COLORREF c = g_mode == MODE_TILE ? RGB(255, 245, 170) : kLayerColor[g_layer];
+        COLORREF c = g_mode == MODE_TILE ? RGB(255, 245, 170) : (g_mode == MODE_GROUND ? RGB(140, 240, 190) : kLayerColor[g_layer]);
         FrameWorld(sx, sy, sw, sh, 2, c);
     }
-    if (InMap(g_cursorX, g_cursorY) && (g_mode == MODE_ATTR || g_mode == MODE_TILE) && g_dragBtn == 0)
+    if (InMap(g_cursorX, g_cursorY) && (g_mode == MODE_ATTR || g_mode == MODE_TILE || g_mode == MODE_GROUND) && g_dragBtn == 0)
     {
         int r = (g_brush - 1) / 2;
         int x0 = ClampInt(g_cursorX - r, 0, w - 1), y0 = ClampInt(g_cursorY - r, 0, h - 1);
@@ -830,10 +955,13 @@ void RenderWorldOverlay()
             if (px < -20 || py < -20 || px > v.width + 20 || py > v.height + 20) continue;
             bool sel = (i == g_selObj);
             COLORREF c = sel ? RGB(255, 90, 90) : RGB(255, 205, 80);
+            FrameWorld(px - 9, py - 9, 18, 18, 2, RGB(20, 16, 10));
             FrameWorld(px - 7, py - 7, 14, 14, sel ? 2 : 1, c);
             FrameWorld(px - 2, py - 2, 4, 4, 1, c);
         }
     }
+
+    if (g_mode == MODE_SPAWN) RenderSpawnWorld();
 
     // GM warp trigger rectangles.
     if (g_mode == MODE_WARP)
@@ -864,6 +992,7 @@ void RenderHudOverlay()
     SetTextAlign(hdc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
     SelectClipRgn(hdc, NULL);
 
+    if (g_picker.kind != PK_NONE) { RenderPicker(hdc, v); return; }
     const COLORREF cBg = RGB(18, 22, 28), cBorder = RGB(196, 160, 92);
     const COLORREF cGold = RGB(236, 208, 144), cText = RGB(234, 234, 226), cDim = RGB(160, 166, 174);
     const COLORREF cRed = RGB(244, 140, 126), cGreen = RGB(130, 226, 150);
@@ -872,7 +1001,7 @@ void RenderHudOverlay()
     FillHud(4, 122, 1272, 1, cBorder);
 
     char line[512];
-    snprintf(line, sizeof(line), "GM 地图编辑  —  F10 / Esc 退出    Tab 切换模式: [%s]  地图 %s %dx%d  光标 (%d,%d)",
+    snprintf(line, sizeof(line), "GM 地图编辑  —  方向键移动镜头  ·  F10 / Esc 退出  ·  Tab 切换模式: [%s]  地图 %s %dx%d  光标 (%d,%d)",
              kModeName[g_mode], MapName, MapW(), MapH(), g_cursorX, g_cursorY);
     TextHud(hdc, v, 18, 10, line, cGold, true);
 
@@ -898,17 +1027,57 @@ void RenderHudOverlay()
         TextHud(hdc, v, 18, 80, "属性请切到模式 1 编辑；地块绘制后 TileMap 下一帧立即重绘。", cDim, false);
         TextHud(hdc, v, 18, 100, "左键拖动=复制  右键=吸取   Tab=切模式   Esc/F10=退出", cDim, false);
     }
+    else if (g_mode == MODE_GROUND)
+    {
+        const char *nm = "（未选择）";
+        char tmp[96] = "（未选择）";
+        for (size_t i = 0; i < g_tileCatalog.size(); ++i) if (g_tileCatalog[i].id == g_groundSel) { snprintf(tmp, sizeof(tmp), "%s / %s", g_tileCatalog[i].zh.c_str(), g_tileCatalog[i].en.c_str()); break; }
+        nm = tmp;
+        snprintf(line, sizeof(line), "地表纹理绘制: 当前 #%d %s   笔刷大小=%d   左键拖涂 back 地面层（保留 front/roof/属性）", g_groundSel, nm, g_brush);
+        TextHud(hdc, v, 18, 36, line, cText, false);
+        TextHud(hdc, v, 18, 58, "E = 打开纹理素材列表（缩略图/搜索）   右键 = 吸取光标处地表   [ ] = 笔刷大小   Tab = 切模式", cGold, false);
+        TextHud(hdc, v, 18, 80, "说明：只改 overlay 的 G 行（TILE.back），不改原 .map、不破坏 front/roof/属性。", cDim, false);
+        TextHud(hdc, v, 18, 100, "本图已用 435 种地表纹理，全部提供缩略图与来源包；按 E 选择后左键拖动绘制。", cDim, false);
+        FillHud(1108, 34, 158, 26, RGB(34, 48, 60)); FrameWorld(1108, 34, 158, 26, 1, cBorder);
+        TextHud(hdc, v, 1118, 38, "选择纹理 E", cGold, true);
+        FillHud(1108, 64, 76, 24, RGB(34, 48, 60)); FrameWorld(1108, 64, 76, 24, 1, cBorder);
+        TextHud(hdc, v, 1118, 67, "撤销 Z", cText, false);
+        FillHud(1188, 64, 80, 24, RGB(34, 48, 60)); FrameWorld(1188, 64, 80, 24, 1, cBorder);
+        TextHud(hdc, v, 1196, 67, "恢复全部", cText, false);
+        FillHud(1108, 92, 158, 24, RGB(34, 48, 60)); FrameWorld(1108, 92, 158, 24, 1, cBorder);
+        TextHud(hdc, v, 1118, 95, "重新同步 R", cText, false);
+    }
     else if (g_mode == MODE_OBJ)
     {
-        snprintf(line, sizeof(line), "MapObject（仅 objectoritem=0 视觉物件，服务端碰撞/门/箱不改）: 左键选择  右键移动到此  C 复制到此  Delete 删除");
+        snprintf(line, sizeof(line), "视觉物件: 左键选择  右键移动  C 复制  Delete 删除  E 替换（缩略图列表）  F 切换帧（多帧物件）");
         TextHud(hdc, v, 18, 36, line, cText, false);
         if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
             snprintf(line, sizeof(line), "已选 #%d  id=%d  x=%d y=%d  当前 Mo 总数=%u", g_selObj, Mo[g_selObj].id, Mo[g_selObj].x, Mo[g_selObj].y, (unsigned)TotalMapObject);
         else
             snprintf(line, sizeof(line), "未选物件；当前 Mo 总数=%u。标记仅在物件模式显示，移动/复制/删除后服务端 overlay 立即重放。", (unsigned)TotalMapObject);
         TextHud(hdc, v, 18, 58, line, cGold, false);
-        TextHud(hdc, v, 18, 80, "注意: 只编辑客户端视觉物件；新增=复制现有可见物件；服务端门/箱等物体仍需后续 M4a-2 支持。", cDim, false);
-        TextHud(hdc, v, 18, 100, "左键=选择  右键=移动  C=复制到光标  Delete=删除  Tab=切模式", cDim, false);
+        TextHud(hdc, v, 18, 80, "替换 E：列表带缩略图、中文+英文名、可搜索；替换/删除只写 overlay O 行，不改原 .toi2 与服务端碰撞。", cDim, false);
+        TextHud(hdc, v, 18, 100, "E=替换物件  F=切换帧  左键=选择  右键=移动  C=复制  Delete=删除  Tab=切模式", cDim, false);
+        FillHud(1000, 62, 78, 24, RGB(34, 48, 60)); FrameWorld(1000, 62, 78, 24, 1, cBorder);
+        TextHud(hdc, v, 1008, 65, "替换 E", cGold, false);
+        FillHud(1082, 62, 78, 24, RGB(34, 48, 60)); FrameWorld(1082, 62, 78, 24, 1, cBorder);
+        TextHud(hdc, v, 1090, 65, "换帧 F", cText, false);
+        FillHud(1164, 62, 100, 24, RGB(34, 48, 60)); FrameWorld(1164, 62, 100, 24, 1, cBorder);
+        TextHud(hdc, v, 1172, 65, "删除 Del", cText, false);
+        FillHud(1000, 90, 78, 24, RGB(34, 48, 60)); FrameWorld(1000, 90, 78, 24, 1, cBorder);
+        TextHud(hdc, v, 1008, 93, "撤销 Z", cText, false);
+        FillHud(1082, 90, 78, 24, RGB(34, 48, 60)); FrameWorld(1082, 90, 78, 24, 1, cBorder);
+        TextHud(hdc, v, 1090, 93, "恢复全部", cText, false);
+        FillHud(1164, 90, 100, 24, RGB(34, 48, 60)); FrameWorld(1164, 90, 100, 24, 1, cBorder);
+        TextHud(hdc, v, 1172, 93, "重新同步 R", cText, false);
+    }
+    else if (g_mode == MODE_SPAWN)
+    {
+        snprintf(line, sizeof(line), "刷怪点编辑: 地图/清单左键选点  E 换怪物  A 光标新增  X 启停  Delete 重置/删除  G 全局设置  Z 撤销  Shift+Z 恢复原始  R 重同步");
+        TextHud(hdc, v, 18, 36, line, cText, false);
+        TextHud(hdc, v, 18, 58, "共 326 个 SKB 生成点（266 可编辑野生怪 + 60 只读守卫/假人/功能 NPC）；新点可自定义怪物、数量、范围、刷新秒", cGold, false);
+        TextHud(hdc, v, 18, 80, "保护点只读；修改即生效（清该点活体并按新值补位）；新增点/新增怪物遵守全局总数上限。", cDim, false);
+        TextHud(hdc, v, 18, 100, "方向键=移动镜头   Tab=切模式   Esc/F10=退出。右侧面板可点选清单、按钮与滑块。", cDim, false);
     }
     else
     {
@@ -934,7 +1103,1045 @@ void RenderHudOverlay()
     snprintf(line, sizeof(line), "状态: %s   |   %s   |   Z 还原上次 / Shift+Z 恢复原始", g_status.c_str(),
              g_pending ? "等待服务端回执…" : (g_syncComplete ? "已同步" : "同步中"));
     TextHud(hdc, v, 14, 695, line, sc, false);
+    if (g_mode == MODE_SPAWN) RenderSpawnPanel(hdc, v);
     GdiFlush();
+}
+
+
+// ===================== M4b modal catalog picker =====================
+const int PK_X = 60, PK_Y = 64, PK_W = 1160, PK_H = 606;
+const int PK_LIST_Y = 150, PK_ROW_H = 46, PK_ROWS = 9;
+const int PK_SEARCH_X = 80, PK_SEARCH_Y = 102, PK_SEARCH_W = 640, PK_SEARCH_H = 30;
+const int PK_TOGGLE_X = 740, PK_TOGGLE_Y = 102, PK_TOGGLE_W = 250, PK_TOGGLE_H = 30;
+const int PK_CLOSE_X = PK_X + PK_W - 100, PK_CLOSE_Y = PK_Y + 12, PK_CLOSE_W = 76, PK_CLOSE_H = 26;
+
+bool PKInRect(int x, int y, int rx, int ry, int rw, int rh)
+{
+    return x >= rx && y >= ry && x < rx + rw && y < ry + rh;
+}
+
+std::string LowerStr(const std::string &in)
+{
+    std::string out;
+    out.reserve(in.size());
+    for (size_t i = 0; i < in.size(); ++i) out.push_back((char)tolower((unsigned char)in[i]));
+    out.push_back(' ');
+    return out;
+}
+
+bool ReadGbkLines(const char *rel, std::vector<std::string> &out)
+{
+    char path[FILENAME_MAX];
+    snprintf(path, sizeof(path), "%s/%s", GetCurrentWorkingDirectory(), rel);
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    char line[1024];
+    while (fgets(line, sizeof(line), fp))
+    {
+        int n = (int)strlen(line);
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+        if (n > 0) out.push_back(std::string(line));
+    }
+    fclose(fp);
+    return true;
+}
+
+std::vector<std::string> SplitTab(const std::string &line)
+{
+    std::vector<std::string> out;
+    size_t s = 0;
+    for (;;)
+    {
+        size_t p = line.find('\t', s);
+        if (p == std::string::npos) { out.push_back(line.substr(s)); break; }
+        out.push_back(line.substr(s, p - s));
+        s = p + 1;
+    }
+    return out;
+}
+
+bool EnsureObjectCatalog()
+{
+    if (g_objCatLoaded) return !g_objCatalog.empty();
+    g_objCatLoaded = true;
+    std::vector<std::string> lines;
+    if (!ReadGbkLines("data/gm-objects.tsv", lines)) return false;
+    for (size_t i = 1; i < lines.size(); ++i)
+    {
+        std::vector<std::string> t = SplitTab(lines[i]);
+        if (t.size() < 6) continue;
+        PickerItem it;
+        it.id = atoi(t[0].c_str());
+        if (it.id <= 0) continue;
+        it.zh = t[1]; it.en = t[2];
+        char sub[160];
+        snprintf(sub, sizeof(sub), "#%d · 帧 %s · %sx%s", it.id, t[3].c_str(), t[4].c_str(), t[5].c_str());
+        it.sub = sub;
+        g_objCatalog.push_back(it);
+    }
+    return !g_objCatalog.empty();
+}
+
+bool EnsureTileCatalog()
+{
+    if (g_tileCatLoaded) return !g_tileCatalog.empty();
+    g_tileCatLoaded = true;
+    std::vector<std::string> lines;
+    if (!ReadGbkLines("data/gm-thumbs/gm-ground-tiles.tsv", lines)) return false;
+    for (size_t i = 1; i < lines.size(); ++i)
+    {
+        std::vector<std::string> t = SplitTab(lines[i]);
+        if (t.size() < 6) continue;
+        PickerItem it;
+        it.id = atoi(t[0].c_str());
+        if (it.id <= 0) continue;
+        it.zh = t[1]; it.en = t[2];
+        char sub[160];
+        snprintf(sub, sizeof(sub), "#%d · 源包 %s · 本图使用 %s 格", it.id, t[4].c_str(), t[3].c_str());
+        it.sub = sub;
+        g_tileCatalog.push_back(it);
+    }
+    return !g_tileCatalog.empty();
+}
+
+bool EnsureMonsterCatalog()
+{
+    if (g_monCatLoaded) return !g_monsterCatalog.empty();
+    g_monCatLoaded = true;
+    std::vector<std::string> lines;
+    if (!ReadGbkLines("data/gm-monsters.tsv", lines)) return false;
+    for (size_t i = 1; i < lines.size(); ++i)
+    {
+        std::vector<std::string> t = SplitTab(lines[i]);
+        if (t.size() < 5) continue;
+        PickerItem it;
+        it.id = atoi(t[0].c_str());
+        if (it.id <= 0) continue;
+        it.zh = t[1]; it.en = t[2];
+        it.selectable = (t[4] == "monster");
+        char sub[160];
+        snprintf(sub, sizeof(sub), "Lv.%s · 模板 #%d · %s", t[3].c_str(), it.id, it.selectable ? "怪物" : "NPC");
+        it.sub = sub;
+        g_monsterCatalog.push_back(it);
+    }
+    return !g_monsterCatalog.empty();
+}
+
+void BuildPickerItems()
+{
+    g_pickItems.clear();
+    const int kind = g_picker.kind;
+    const std::string q = LowerStr(g_picker.query);
+    std::map<int, int> used;
+    for (int i = 0; i < (int)TotalMapObject; ++i) used[Mo[i].id]++;
+    auto matches = [&](const PickerItem &it) -> bool {
+        if (q.size() <= 1) return true;
+        std::string hay = LowerStr(it.zh + " " + it.en + " " + it.sub);
+        return hay.find(q) != std::string::npos;
+    };
+    if (kind == PK_OBJECT)
+    {
+        std::vector<PickerItem> list;
+        for (size_t i = 0; i < g_objCatalog.size(); ++i)
+        {
+            const PickerItem &it = g_objCatalog[i];
+            if (g_picker.onlyUsed && used.find(it.id) == used.end()) continue;
+            if (!matches(it)) continue;
+            list.push_back(it);
+        }
+        if (g_picker.onlyUsed)
+            std::stable_sort(list.begin(), list.end(), [&](const PickerItem &a, const PickerItem &b) {
+                int ca = used[a.id], cb = used[b.id];
+                if (ca != cb) return ca > cb;
+                return a.id < b.id;
+            });
+        g_pickItems.swap(list);
+    }
+    else if (kind == PK_TILE)
+    {
+        for (size_t i = 0; i < g_tileCatalog.size(); ++i)
+            if (matches(g_tileCatalog[i])) g_pickItems.push_back(g_tileCatalog[i]);
+    }
+    else if (kind == PK_MONSTER)
+    {
+        for (size_t i = 0; i < g_monsterCatalog.size(); ++i)
+            if (g_monsterCatalog[i].selectable && matches(g_monsterCatalog[i])) g_pickItems.push_back(g_monsterCatalog[i]);
+    }
+    int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
+    if (g_picker.scroll < 0) g_picker.scroll = 0;
+    if (g_picker.sel >= (int)g_pickItems.size()) g_picker.sel = (int)g_pickItems.size() - 1;
+    if (g_picker.sel < 0) g_picker.sel = 0;
+}
+
+void PickerClose()
+{
+    g_picker.kind = PK_NONE;
+    g_picker.query[0] = 0;
+    g_picker.scroll = 0;
+    g_picker.sel = 0;
+    g_picker.hover = -1;
+    g_pickItems.clear();
+}
+
+void PickerOpen(int kind, int ctx)
+{
+    bool ok = false;
+    if (kind == PK_OBJECT) ok = EnsureObjectCatalog();
+    else if (kind == PK_TILE) ok = EnsureTileCatalog();
+    else if (kind == PK_MONSTER) ok = EnsureMonsterCatalog();
+    if (!ok)
+    {
+        SetStatus("缺少 data/gm-* 目录文件；请检查 gm-client/data 下的 gm-objects.tsv / gm-ground-tiles.tsv / gm-monsters.tsv");
+        return;
+    }
+    g_picker.kind = kind;
+    g_picker.ctx = ctx;
+    g_picker.query[0] = 0;
+    g_picker.scroll = 0;
+    g_picker.sel = 0;
+    g_picker.hover = -1;
+    g_picker.onlyUsed = (kind == PK_OBJECT);
+    BuildPickerItems();
+    // Put the currently relevant entry under the cursor so opening a picker
+    // starts at the current object / texture / monster instead of the top.
+    int wantId = -1;
+    if (kind == PK_OBJECT)
+    {
+        if (g_selObj >= 0 && g_selObj < (int)TotalMapObject) wantId = Mo[g_selObj].id;
+    }
+    else if (kind == PK_TILE) wantId = g_groundSel;
+    else if (kind == PK_MONSTER)
+    {
+        if (ctx == 1)
+        {
+            SpawnPoint *sp = SpawnSelected();
+            if (sp) wantId = sp->npc;
+        }
+        else wantId = g_spawnNpcPick;
+    }
+    if (wantId > 0)
+    {
+        for (size_t i = 0; i < g_pickItems.size(); ++i)
+            if (g_pickItems[i].id == wantId) { g_picker.sel = (int)i; break; }
+        PickerEnsureVisible();
+    }
+}
+
+void ApplyPickerSelection(int id)
+{
+    const int kind = g_picker.kind;
+    const int ctx = g_picker.ctx;
+    PickerClose();
+    if (kind == PK_OBJECT)
+    {
+        if (g_selObj < 0 || g_selObj >= (int)TotalMapObject) { SetStatus("先左键选择一个物件再替换"); return; }
+        char b[64]; snprintf(b, sizeof(b), "R %d %d", g_selObj, id);
+        SendObjectCmd(b);
+    }
+    else if (kind == PK_TILE)
+    {
+        g_groundSel = id;
+        SetStatus("已选地表纹理 #%d；左键拖动绘制，右键吸取", id);
+    }
+    else if (kind == PK_MONSTER)
+    {
+        g_spawnNpcPick = id;
+        if (ctx == 1) SpawnApplyMonster(id);
+        else if (ctx == 2) SpawnApplyNewMonster(id);
+        else SetStatus("已选怪物模板 #%d", id);
+    }
+}
+
+void PickerEnsureVisible()
+{
+    if (g_picker.sel < g_picker.scroll) g_picker.scroll = g_picker.sel;
+    if (g_picker.sel >= g_picker.scroll + PK_ROWS) g_picker.scroll = g_picker.sel - PK_ROWS + 1;
+    int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
+    if (g_picker.scroll < 0) g_picker.scroll = 0;
+}
+
+bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam)
+{
+    (void)lParam;
+    if (g_picker.kind == PK_NONE) return false;
+    if (wParam == VK_ESCAPE || wParam == VK_F10) { PickerClose(); SetStatus("已取消选择"); return true; }
+    if (wParam == VK_RETURN)
+    {
+        if (g_picker.sel >= 0 && g_picker.sel < (int)g_pickItems.size()) ApplyPickerSelection(g_pickItems[g_picker.sel].id);
+        return true;
+    }
+    if (wParam == VK_UP) { if (g_picker.sel > 0) g_picker.sel--; PickerEnsureVisible(); return true; }
+    if (wParam == VK_DOWN) { if (g_picker.sel + 1 < (int)g_pickItems.size()) g_picker.sel++; PickerEnsureVisible(); return true; }
+    if (wParam == VK_PRIOR) { g_picker.sel -= PK_ROWS; if (g_picker.sel < 0) g_picker.sel = 0; PickerEnsureVisible(); return true; }
+    if (wParam == VK_NEXT) { g_picker.sel += PK_ROWS; if (g_picker.sel >= (int)g_pickItems.size()) g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
+    if (wParam == VK_HOME) { g_picker.sel = 0; g_picker.scroll = 0; return true; }
+    if (wParam == VK_END) { g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
+    if (wParam == VK_TAB)
+    {
+        if (g_picker.kind == PK_OBJECT) { g_picker.onlyUsed = !g_picker.onlyUsed; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
+        return true;
+    }
+    if (wParam == VK_BACK)
+    {
+        size_t n = strlen(g_picker.query);
+        if (n > 0) { g_picker.query[n - 1] = 0; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
+        return true;
+    }
+    char add = 0;
+    if ((wParam >= 'A' && wParam <= 'Z') || (wParam >= '0' && wParam <= '9')) add = (char)tolower((int)wParam);
+    else if (wParam == VK_SPACE) add = ' ';
+    else if (wParam == VK_OEM_MINUS) add = '-';
+    else if (wParam == VK_OEM_PERIOD || wParam == VK_DECIMAL) add = '.';
+    if (add)
+    {
+        size_t n = strlen(g_picker.query);
+        if (n + 1 < sizeof(g_picker.query)) { g_picker.query[n] = add; g_picker.query[n + 1] = 0; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
+    }
+    return true;
+}
+
+bool PickerOnWheel(short delta)
+{
+    if (g_picker.kind == PK_NONE) return false;
+    g_picker.scroll -= (delta > 0) ? 3 : -3;
+    int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
+    if (g_picker.scroll < 0) g_picker.scroll = 0;
+    return true;
+}
+
+int PickerRowAt(int lx, int ly)
+{
+    if (lx < PK_X + 8 || lx >= PK_X + PK_W - 34) return -1;
+    if (ly < PK_LIST_Y || ly >= PK_LIST_Y + PK_ROWS * PK_ROW_H) return -1;
+    int r = (ly - PK_LIST_Y) / PK_ROW_H + g_picker.scroll;
+    if (r < 0 || r >= (int)g_pickItems.size()) return -1;
+    return r;
+}
+
+bool PickerOnMouse(UINT message, int lx, int ly)
+{
+    if (g_picker.kind == PK_NONE) return false;
+    if (message == WM_MOUSEMOVE) { g_picker.hover = PickerRowAt(lx, ly); return true; }
+    if (message == WM_RBUTTONDOWN) { PickerClose(); SetStatus("已取消选择"); return true; }
+    if (message == WM_LBUTTONDOWN)
+    {
+        if (PKInRect(lx, ly, PK_CLOSE_X, PK_CLOSE_Y, PK_CLOSE_W, PK_CLOSE_H)) { PickerClose(); return true; }
+        if (PKInRect(lx, ly, PK_TOGGLE_X, PK_TOGGLE_Y, PK_TOGGLE_W, PK_TOGGLE_H))
+        {
+            if (g_picker.kind == PK_OBJECT) { g_picker.onlyUsed = !g_picker.onlyUsed; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
+            return true;
+        }
+        int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+        if (maxScroll < 0) maxScroll = 0;
+        if (lx >= PK_X + PK_W - 40 && lx <= PK_X + PK_W - 14 && ly >= PK_LIST_Y && ly <= PK_LIST_Y + PK_ROWS * PK_ROW_H)
+        {
+            if (ly < PK_LIST_Y + (PK_ROWS * PK_ROW_H) / 2) g_picker.scroll -= PK_ROWS;
+            else g_picker.scroll += PK_ROWS;
+            if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
+            if (g_picker.scroll < 0) g_picker.scroll = 0;
+            return true;
+        }
+        int r = PickerRowAt(lx, ly);
+        if (r >= 0) { g_picker.sel = r; ApplyPickerSelection(g_pickItems[r].id); return true; }
+        return true;
+    }
+    return true;
+}
+
+HBITMAP PickerThumb(int kind, int id)
+{
+    int key = kind * 1000000 + id;
+    std::map<int, HBITMAP>::iterator it = g_thumbCache.find(key);
+    if (it != g_thumbCache.end()) return it->second;
+    if (g_thumbCache.size() > 500)
+    {
+        for (std::map<int, HBITMAP>::iterator i = g_thumbCache.begin(); i != g_thumbCache.end(); ++i)
+            if (i->second) DeleteObject(i->second);
+        g_thumbCache.clear();
+    }
+    char path[FILENAME_MAX];
+    snprintf(path, sizeof(path), "%s/data/gm-thumbs/%s/%d.bmp", GetCurrentWorkingDirectory(),
+             kind == PK_OBJECT ? "obj" : "tile", id);
+    HBITMAP bmp = (HBITMAP)LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
+    g_thumbCache[key] = bmp;
+    return bmp;
+}
+
+void PickerDrawThumb(HDC hdc, const drt::RGB565View &v, int kind, int id, int lx, int ly, int size)
+{
+    int x = (int)((long)lx * v.width / 1280), y = (int)((long)ly * v.height / 720);
+    int w = (int)((long)size * v.width / 1280), h = (int)((long)size * v.height / 720);
+    if (kind == PK_MONSTER)
+    {
+        FillHud(lx, ly, size, size, RGB(28, 34, 44));
+        char lb[32]; snprintf(lb, sizeof(lb), "#%d", id);
+        TextHud(hdc, v, lx + 6, ly + 12, lb, RGB(190, 200, 210), false);
+        return;
+    }
+    HBITMAP bmp = PickerThumb(kind, id);
+    if (!bmp) { FillHud(lx, ly, size, size, RGB(30, 33, 38)); return; }
+    HDC mem = CreateCompatibleDC(hdc);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    SetStretchBltMode(hdc, COLORONCOLOR);
+    StretchBlt(hdc, x, y, w, h, mem, 0, 0, 64, 64, SRCCOPY);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+}
+
+void RenderPicker(HDC hdc, const drt::RGB565View &v)
+{
+    const COLORREF bg = RGB(12, 16, 22), border = RGB(196, 160, 92), gold = RGB(240, 214, 150);
+    const COLORREF text = RGB(232, 232, 224), dim = RGB(150, 158, 168), selbg = RGB(42, 66, 86), hoverbg = RGB(28, 40, 52);
+    FillHud(PK_X, PK_Y, PK_W, PK_H, bg);
+    FrameWorld(PK_X, PK_Y, PK_W, PK_H, 2, border);
+    const char *title = "选择物件（替换当前物件）";
+    if (g_picker.kind == PK_TILE) title = "选择地表纹理（缩略图素材）";
+    else if (g_picker.kind == PK_MONSTER) title = g_picker.ctx == 2 ? "选择怪物（新增刷怪点）" : "选择怪物（替换该刷怪点模板）";
+    char head[256];
+    snprintf(head, sizeof(head), "%s   共 %u 项", title, (unsigned)g_pickItems.size());
+    TextHud(hdc, v, PK_X + 20, PK_Y + 14, head, gold, true);
+    FillHud(PK_CLOSE_X, PK_CLOSE_Y, PK_CLOSE_W, PK_CLOSE_H, RGB(40, 46, 56));
+    FrameWorld(PK_CLOSE_X, PK_CLOSE_Y, PK_CLOSE_W, PK_CLOSE_H, 1, border);
+    TextHud(hdc, v, PK_CLOSE_X + 14, PK_CLOSE_Y + 5, "关闭 Esc", text, false);
+
+    // search box
+    FillHud(PK_SEARCH_X, PK_SEARCH_Y, PK_SEARCH_W, PK_SEARCH_H, RGB(24, 30, 40));
+    FrameWorld(PK_SEARCH_X, PK_SEARCH_Y, PK_SEARCH_W, PK_SEARCH_H, 1, RGB(120, 140, 160));
+    char sch[128];
+    snprintf(sch, sizeof(sch), "搜索: %s_", g_picker.query);
+    TextHud(hdc, v, PK_SEARCH_X + 10, PK_SEARCH_Y + 6, sch, text, false);
+
+    // filter toggle / info
+    FillHud(PK_TOGGLE_X, PK_TOGGLE_Y, PK_TOGGLE_W, PK_TOGGLE_H, RGB(30, 38, 48));
+    FrameWorld(PK_TOGGLE_X, PK_TOGGLE_Y, PK_TOGGLE_W, PK_TOGGLE_H, 1, border);
+    char tg[128];
+    if (g_picker.kind == PK_OBJECT)
+        snprintf(tg, sizeof(tg), "范围: %s（Tab 切换）", g_picker.onlyUsed ? "本图已用" : "全部物件");
+    else if (g_picker.kind == PK_TILE)
+        snprintf(tg, sizeof(tg), "本图已用 435 种地表（全部带缩略图）");
+    else
+        snprintf(tg, sizeof(tg), "仅显示可作刷怪模板的怪物（293 项，含狂暴/附魔变体）");
+    TextHud(hdc, v, PK_TOGGLE_X + 10, PK_TOGGLE_Y + 7, tg, text, false);
+
+    // rows
+    for (int row = 0; row < PK_ROWS; ++row)
+    {
+        int idx = g_picker.scroll + row;
+        if (idx < 0 || idx >= (int)g_pickItems.size()) break;
+        int y = PK_LIST_Y + row * PK_ROW_H;
+        const PickerItem &it = g_pickItems[idx];
+        COLORREF rc = (idx == g_picker.sel) ? selbg : ((idx == g_picker.hover) ? hoverbg : bg);
+        if (rc != bg) FillHud(PK_X + 12, y, PK_W - 54, PK_ROW_H - 2, rc);
+        if (idx == g_picker.sel) FrameWorld(PK_X + 12, y, PK_W - 54, PK_ROW_H - 2, 1, gold);
+        PickerDrawThumb(hdc, v, g_picker.kind, it.id, PK_X + 22, y + 3, 40);
+        char line[512];
+        snprintf(line, sizeof(line), "%s  /  %s", it.zh.c_str(), it.en.c_str());
+        TextHud(hdc, v, PK_X + 74, y + 4, line, text, idx == g_picker.sel);
+        TextHud(hdc, v, PK_X + 74, y + 24, it.sub.c_str(), dim, false);
+    }
+    if (g_pickItems.empty())
+        TextHud(hdc, v, PK_X + 40, PK_LIST_Y + 30, "无匹配结果：Backspace 删除搜索字，或 Tab 切换「全部物件」范围。", dim, false);
+
+    // scrollbar
+    FillHud(PK_X + PK_W - 30, PK_LIST_Y, 12, PK_ROWS * PK_ROW_H, RGB(26, 32, 40));
+    int total = (int)g_pickItems.size();
+    if (total > PK_ROWS)
+    {
+        int trackH = PK_ROWS * PK_ROW_H;
+        int thumbH = trackH * PK_ROWS / total;
+        if (thumbH < 24) thumbH = 24;
+        int maxScroll = total - PK_ROWS;
+        int ty = PK_LIST_Y + (trackH - thumbH) * g_picker.scroll / (maxScroll > 0 ? maxScroll : 1);
+        FillHud(PK_X + PK_W - 29, ty, 10, thumbH, gold);
+    }
+
+    // footer
+    TextHud(hdc, v, PK_X + 20, PK_Y + PK_H - 32,
+            "输入英文/数字/ID 搜索（不支持中文输入）；↑↓ 选择 · PgUp/PgDn · 滚轮 · 单击行/Enter 应用 · Esc 取消 · Tab 本图/全部",
+            dim, false);
+}
+
+
+// ===================== M4b spawn point editor =====================
+const int SP_X = 858, SP_Y = 128, SP_W = 414, SP_H = 540;
+const int SP_LIST_Y = 384, SP_ROW_H = 27, SP_ROWS = 9;
+const int SP_BTN_GLOBAL_X = SP_X + SP_W - 96, SP_BTN_GLOBAL_Y = SP_Y + 6;
+const int SP_BTN_ADD_X = SP_X + SP_W - 170, SP_BTN_ADD_Y = SP_Y + 6;
+const int SP_BTN_MON_X = SP_X + 330, SP_BTN_MON_Y = SP_Y + 52;
+const int SP_BTN_CNT_M_X = SP_X + 248, SP_BTN_CNT_M_Y = SP_Y + 84;
+const int SP_BTN_CNT_P_X = SP_X + 282, SP_BTN_CNT_P_Y = SP_Y + 84;
+const int SP_BTN_RNG_M_X = SP_X + 248, SP_BTN_RNG_M_Y = SP_Y + 112;
+const int SP_BTN_RNG_P_X = SP_X + 282, SP_BTN_RNG_P_Y = SP_Y + 112;
+const int SP_BTN_RES_M_X = SP_X + 248, SP_BTN_RES_M_Y = SP_Y + 140;
+const int SP_BTN_RES_P_X = SP_X + 282, SP_BTN_RES_P_Y = SP_Y + 140;
+const int SP_BTN_TOG_X = SP_X + 18, SP_BTN_TOG_Y = SP_Y + 178;
+const int SP_BTN_RST_X = SP_X + 128, SP_BTN_RST_Y = SP_Y + 178;
+const int SP_SCROLL_UP_Y = SP_LIST_Y - 24;
+const int SP_SCROLL_DN_Y = SP_LIST_Y + SP_ROWS * SP_ROW_H;
+const int SP_BTN_W = 28, SP_BTN_H = 22;
+
+int SpawnFind(int id)
+{
+    for (size_t i = 0; i < g_spawn.size(); ++i) if (g_spawn[i].id == id) return (int)i;
+    return -1;
+}
+
+SpawnPoint *SpawnSelected()
+{
+    int i = SpawnFind(g_selSpawn);
+    if (i < 0) return NULL;
+    return &g_spawn[i];
+}
+
+std::string SpawnNpcName(int npc)
+{
+    EnsureMonsterCatalog();
+    for (size_t i = 0; i < g_monsterCatalog.size(); ++i)
+        if (g_monsterCatalog[i].id == npc) return g_monsterCatalog[i].zh + " / " + g_monsterCatalog[i].en;
+    char b[48]; snprintf(b, sizeof(b), "未知模板 #%d", npc);
+    return b;
+}
+
+std::string SpawnStatus(const SpawnPoint &p)
+{
+    if (!p.enabled) return p.origin == 0 ? "已禁用" : "已禁用";
+    if (p.origin == 1) return "新增";
+    return p.edited ? "已定制" : "默认";
+}
+
+void SpawnEnsureVisible()
+{
+    int i = SpawnFind(g_selSpawn);
+    if (i < 0) return;
+    if (i < g_spawnScroll) g_spawnScroll = i;
+    if (i >= g_spawnScroll + SP_ROWS) g_spawnScroll = i - SP_ROWS + 1;
+    int maxScroll = (int)g_spawn.size() - SP_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_spawnScroll > maxScroll) g_spawnScroll = maxScroll;
+    if (g_spawnScroll < 0) g_spawnScroll = 0;
+}
+
+bool SpawnParseSync(const std::string &text)
+{
+    g_spawn.clear();
+    g_spawnBaseCount = 0; g_spawnCustomCount = 0; g_spawnNextId = 100001;
+    bool sawEnd = false;
+    const char *p = text.c_str();
+    while (*p)
+    {
+        const char *e = p;
+        while (*e && *e != '\n') ++e;
+        std::string line(p, (size_t)(e - p));
+        if (!line.empty() && line[line.size() - 1] == '\r') line.resize(line.size() - 1);
+        p = *e ? e + 1 : e;
+        if (line.empty()) continue;
+        if (line[0] == 'G')
+        {
+            SpawnGlobal g = g_spawnGlobal;
+            if (sscanf(line.c_str(), "G %d %d %d %d %d %d %d", &g.enabled, &g.defCount, &g.defRange, &g.defRespawn, &g.maxCount, &g.maxRange, &g.maxTotal) == 7)
+                g_spawnGlobal = g;
+        }
+        else if (line[0] == 'C')
+        {
+            sscanf(line.c_str(), "C %d %d %d", &g_spawnBaseCount, &g_spawnCustomCount, &g_spawnNextId);
+        }
+        else if (line[0] == 'P')
+        {
+            SpawnPoint q;
+            memset(&q, 0, sizeof(q));
+            if (sscanf(line.c_str(), "P %d %d %d %d %d %d %d %d %d %d %d", &q.id, &q.npc, &q.x, &q.y, &q.count, &q.range, &q.respawn, &q.enabled, &q.editable, &q.origin, &q.edited) == 11)
+                g_spawn.push_back(q);
+        }
+        else if (line[0] == 'E') { sawEnd = true; break; }
+    }
+    g_spawnLoaded = sawEnd || !g_spawn.empty();
+    g_spawnWantResync = false;
+    if (SpawnFind(g_selSpawn) < 0) g_selSpawn = -1;
+    SpawnEnsureVisible();
+    int maxScroll = (int)g_spawn.size() - SP_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_spawnScroll > maxScroll) g_spawnScroll = maxScroll;
+    if (g_spawnScroll < 0) g_spawnScroll = 0;
+    int editable = 0, edited = 0;
+    for (size_t i = 0; i < g_spawn.size(); ++i) { if (g_spawn[i].editable) editable++; if (g_spawn[i].edited) edited++; }
+    Trace("spawn sync points=%u base=%d custom=%d editable=%d edited=%d", (unsigned)g_spawn.size(), g_spawnBaseCount, g_spawnCustomCount, editable, edited);
+    if (g_spawn.empty()) SetStatus("刷怪点同步返回为空");
+    else SetStatus("刷怪点已同步：共 %u 点，可编辑 %d，已定制 %d", (unsigned)g_spawn.size(), editable, edited);
+    return g_spawnLoaded;
+}
+
+void SendSpawnSyncChunk(unsigned int offset)
+{
+    if (g_pending) return;
+    if (!TokenReady()) { SetStatus("请先开启 GM 模式"); return; }
+    const GmDevConfig &cfg = GmDevGetConfig();
+    unsigned char buf[sizeof(GmDevMapReqHeader) + GMDEV_MAP_HMAC_SIZE + 8];
+    unsigned int nonce = NextNonce();
+    unsigned int ts = (unsigned int)time(NULL);
+    size_t n = gmdevmap::BuildPacket(GMDEV_MAP_OP_SPAWN_SYNC, nonce, ts, offset, 0, NULL, 0, cfg.token.c_str(), buf, sizeof(buf));
+    if (!n) { SetStatus("刷怪同步组包失败"); return; }
+    CallServer(CMD_GM_DEV_MAP, buf, (int)n);
+    g_pending = true;
+    g_pendingNonce = nonce; g_pendingOp = GMDEV_MAP_OP_SPAWN_SYNC; g_pendingSeq = offset; g_pendingAt = GetTickCount();
+    g_pendingSeq = offset;
+}
+
+void SpawnSyncStart(bool initial)
+{
+    if (!TokenReady()) { SetStatus("请先开启 GM 模式"); return; }
+    if (g_pending) { g_spawnWantResync = true; return; }
+    if (initial) { g_spawnSyncBuf.clear(); g_spawnSyncTotal = 0; g_spawnLoaded = false; }
+    SendSpawnSyncChunk((unsigned int)g_spawnSyncBuf.size());
+}
+
+void SpawnSendMutation(const char *payload)
+{
+    if (!TokenReady()) { SetStatus("请先开启 GM 模式"); return; }
+    if (g_pending) { SetStatus("等待上一请求回执…"); return; }
+    if (!g_syncComplete) { SetStatus("地图 overlay 尚未同步完成"); return; }
+    SendMutation(GMDEV_MAP_OP_SPAWN, payload);
+    Trace("spawn send payload=%s", payload);
+}
+
+bool SpawnOnAck(unsigned short op, const GmDevMapAckHeader &ack, const std::string &body)
+{
+    if (op == GMDEV_MAP_OP_SPAWN_SYNC)
+    {
+        if (ack.result != GMDEV_MAP_OK)
+        {
+            SetStatus("刷怪点同步失败: %s", body.empty() ? "server error" : body.c_str());
+            g_spawnWantResync = true;
+            return true;
+        }
+        if (ack.seq != (unsigned int)g_spawnSyncBuf.size())
+        {
+            Trace("spawn sync ack seq mismatch ack=%u have=%u", ack.seq, (unsigned)g_spawnSyncBuf.size());
+            g_spawnWantResync = true;
+            return true;
+        }
+        g_spawnSyncBuf += body;
+        g_spawnSyncTotal = ack.total;
+        if (g_spawnSyncBuf.size() >= g_spawnSyncTotal)
+        {
+            std::string text = g_spawnSyncBuf;
+            g_spawnSyncBuf.clear(); g_spawnSyncTotal = 0;
+            SpawnParseSync(text);
+        }
+        else SendSpawnSyncChunk((unsigned int)g_spawnSyncBuf.size());
+        return true;
+    }
+    if (ack.result != GMDEV_MAP_OK)
+    {
+        SetStatus("刷怪编辑失败: %s", body.empty() ? "server error" : body.c_str());
+        Trace("spawn ack failed op=%u result=%d body=%s", (unsigned)op, ack.result, body.c_str());
+        g_spawnWantResync = true;
+        return true;
+    }
+    if (!body.empty()) SetStatus("%s", body.c_str());
+    else SetStatus("刷怪编辑已提交");
+    Trace("spawn ack ok op=%u body=%s", (unsigned)op, body.c_str());
+    g_spawnWantResync = true;
+    return true;
+}
+
+void SpawnSendGlobal(const SpawnGlobal &g)
+{
+    char b[256];
+    snprintf(b, sizeof(b), "enabled=%d default_count=%d default_range=%d default_respawn=%d", g.enabled, g.defCount, g.defRange, g.defRespawn);
+    if (!TokenReady()) { SetStatus("请先开启 GM 模式"); return; }
+    if (g_pending) { SetStatus("等待上一请求回执…"); return; }
+    if (!g_syncComplete) { SetStatus("地图 overlay 尚未同步完成"); return; }
+    SendMutation(GMDEV_MAP_OP_SPAWN_GLOBAL, b);
+    Trace("spawn global send payload=%s", b);
+}
+
+void SpawnApplyMonster(int npc)
+{
+    int idx = SpawnFind(g_selSpawn);
+    if (idx < 0)
+    {
+        g_spawnNpcPick = npc;
+        SetStatus("已选怪物模板 #%d；在光标处按 A 新增刷怪点", npc);
+        return;
+    }
+    const SpawnPoint &p = g_spawn[idx];
+    char b[160];
+    if (p.origin == 0) snprintf(b, sizeof(b), "base %d npc=%d", p.id, npc);
+    else snprintf(b, sizeof(b), "set %d npc=%d", p.id, npc);
+    g_spawnNpcPick = npc;
+    SpawnSendMutation(b);
+}
+
+void SpawnApplyNewMonster(int npc)
+{
+    g_spawnNpcPick = npc;
+    if (InMap(g_cursorX, g_cursorY))
+    {
+        char b[128]; snprintf(b, sizeof(b), "add %d %d %d", npc, g_cursorX, g_cursorY);
+        SpawnSendMutation(b);
+    }
+    else SetStatus("已选怪物模板 #%d；点击地图定位后按 A 新增", npc);
+}
+
+void SpawnAddAtCursor()
+{
+    if (!InMap(g_cursorX, g_cursorY)) { SetStatus("光标不在有效地图格内"); return; }
+    char b[128]; snprintf(b, sizeof(b), "add %d %d %d", g_spawnNpcPick, g_cursorX, g_cursorY);
+    SpawnSendMutation(b);
+}
+
+void SpawnEditField(int field, int delta)
+{
+    SpawnPoint *p = SpawnSelected();
+    if (!p) return;
+    if (!p->editable) { SetStatus("该点为受保护 NPC/功能点，只读"); return; }
+    int nv = 0;
+    const char *name = "";
+    if (field == 0) { nv = p->count + delta; if (nv < 1) nv = 1; if (nv > g_spawnGlobal.maxCount) nv = g_spawnGlobal.maxCount; name = "count"; }
+    else if (field == 1) { nv = p->range + delta; if (nv < 0) nv = 0; if (nv > g_spawnGlobal.maxRange) nv = g_spawnGlobal.maxRange; name = "range"; }
+    else
+    {
+        if (p->respawn <= 0) nv = (delta > 0) ? 60 : 5;
+        else nv = p->respawn + delta * 15;
+        if (nv < 5) nv = 5;
+        if (nv > 3600) nv = 3600;
+        name = "respawn";
+    }
+    char b[160];
+    if (p->origin == 0) snprintf(b, sizeof(b), "base %d %s=%d", p->id, name, nv);
+    else snprintf(b, sizeof(b), "set %d %s=%d", p->id, name, nv);
+    SpawnSendMutation(b);
+}
+
+void SpawnToggleEnabled()
+{
+    SpawnPoint *p = SpawnSelected();
+    if (!p) { SetStatus("先选择一个刷怪点"); return; }
+    if (!p->editable) { SetStatus("该点为受保护 NPC/功能点，只读"); return; }
+    char b[96];
+    if (p->origin == 0) snprintf(b, sizeof(b), "%s %d", p->enabled ? "baseoff" : "baseon", p->id);
+    else snprintf(b, sizeof(b), "%s %d", p->enabled ? "disable" : "enable", p->id);
+    SpawnSendMutation(b);
+}
+
+void SpawnResetSelected()
+{
+    SpawnPoint *p = SpawnSelected();
+    if (!p) { SetStatus("先选择一个刷怪点"); return; }
+    if (!p->editable) { SetStatus("该点为受保护 NPC/功能点，只读"); return; }
+    char b[96];
+    if (p->origin == 0) snprintf(b, sizeof(b), "basereset %d", p->id);
+    else snprintf(b, sizeof(b), "del %d", p->id);
+    SpawnSendMutation(b);
+}
+
+void SpawnSelectAt(int lx, int ly)
+{
+    if (!g_spawnLoaded) { SetStatus("刷怪点同步中…"); return; }
+    int best = -1; int bestD = 14 * 14;
+    for (size_t i = 0; i < g_spawn.size(); ++i)
+    {
+        int px = g_spawn[i].x * TILE_SIZE - Mapx + TILE_SIZE / 2;
+        int py = g_spawn[i].y * TILE_SIZE - Mapy + TILE_SIZE / 2;
+        int dx = lx - px, dy = ly - py;
+        int d = dx * dx + dy * dy;
+        if (d <= bestD) { bestD = d; best = (int)i; }
+    }
+    if (best >= 0)
+    {
+        g_selSpawn = g_spawn[best].id;
+        SpawnEnsureVisible();
+        const SpawnPoint &p = g_spawn[best];
+        SetStatus("已选刷怪点 #%d：%s (%d,%d)  %s", p.id, SpawnNpcName(p.npc).c_str(), p.x, p.y, SpawnStatus(p).c_str());
+    }
+    else SetStatus("未点中刷怪点（靠近标记点击，或从右侧清单选择）");
+}
+
+bool SpawnOnKeyDown(WPARAM wParam, LPARAM lParam)
+{
+    (void)lParam;
+    if (g_spawnGlobalOpen)
+    {
+        if (wParam == VK_ESCAPE || wParam == 'G') { g_spawnGlobalOpen = false; return true; }
+        return true;
+    }
+    if (wParam == 'E')
+    {
+        PickerOpen(PK_MONSTER, SpawnSelected() ? 1 : 2);
+        return true;
+    }
+    if (wParam == 'A') { SpawnAddAtCursor(); return true; }
+    if (wParam == 'X') { SpawnToggleEnabled(); return true; }
+    if (wParam == VK_DELETE) { SpawnResetSelected(); return true; }
+    if (wParam == 'G') { g_gsDraft = g_spawnGlobal; g_spawnGlobalOpen = true; return true; }
+    if (wParam == 'Z')
+    {
+        bool all = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        if (g_pending) { SetStatus("等待上一请求回执…"); return true; }
+        SpawnSendMutation(all ? "revert all" : "revert last");
+        return true;
+    }
+    if (wParam == 'R')
+    {
+        if (g_pending) g_spawnWantResync = true;
+        else SpawnSyncStart(false);
+        return true;
+    }
+    if (wParam == VK_UP || wParam == VK_DOWN)
+    {
+        if (g_spawn.empty()) return true;
+        int i = SpawnFind(g_selSpawn);
+        if (i < 0) i = 0;
+        else i = ClampInt(i + (wParam == VK_DOWN ? 1 : -1), 0, (int)g_spawn.size() - 1);
+        g_selSpawn = g_spawn[i].id;
+        SpawnEnsureVisible();
+        return true;
+    }
+    return false;
+}
+
+bool SpawnOnWheel(short delta)
+{
+    if (g_spawnGlobalOpen) return true;
+    g_spawnScroll -= (delta > 0) ? 3 : -3;
+    int maxScroll = (int)g_spawn.size() - SP_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_spawnScroll > maxScroll) g_spawnScroll = maxScroll;
+    if (g_spawnScroll < 0) g_spawnScroll = 0;
+    return true;
+}
+
+void RenderSpawnWorld()
+{
+    if (!g_active || !g_spawnLoaded) return;
+    drt::RGB565View v;
+    if (!DRT_GetView(&v) || !v.valid()) return;
+    for (size_t i = 0; i < g_spawn.size(); ++i)
+    {
+        const SpawnPoint &p = g_spawn[i];
+        int px = p.x * TILE_SIZE - Mapx + TILE_SIZE / 2;
+        int py = p.y * TILE_SIZE - Mapy + TILE_SIZE / 2;
+        if (px < -16 || py < -16 || px > v.width + 16 || py > v.height + 16) continue;
+        COLORREF c;
+        if (!p.editable) c = RGB(150, 150, 150);
+        else if (!p.enabled) c = RGB(130, 90, 90);
+        else if (p.id == g_selSpawn) c = RGB(255, 80, 80);
+        else if (p.edited) c = RGB(255, 205, 80);
+        else if (p.origin == 1) c = RGB(100, 220, 240);
+        else c = RGB(120, 240, 140);
+        if (p.id == g_selSpawn)
+        {
+            FrameWorld(px - 9, py - 9, 18, 18, 2, c);
+            char lb[48]; snprintf(lb, sizeof(lb), "#%d", p.id);
+            TextHud(DRT_GetGDI(), v, px - 60, py - 30, lb, c, true);
+        }
+        else { FillWorld(px - 4, py - 4, 8, 8, c); FrameWorld(px - 5, py - 5, 10, 10, 1, RGB(15, 18, 22)); }
+    }
+    GdiFlush();
+}
+
+void RenderSpawnGlobalModal(HDC hdc, const drt::RGB565View &v)
+{
+    const COLORREF bg = RGB(14, 18, 26), border = RGB(196, 160, 92), gold = RGB(240, 214, 150), text = RGB(232, 232, 224), dim = RGB(150, 158, 168);
+    const int x = 330, y = 170, w = 620, h = 410;
+    FillHud(x, y, w, h, bg); FrameWorld(x, y, w, h, 2, border);
+    TextHud(hdc, v, x + 24, y + 18, "全局刷怪设置", gold, true);
+    TextHud(hdc, v, x + 24, y + 46, "全局值用于新增点与未显式设置的字段；已有定制点保存自己的值。", dim, false);
+    char b[256];
+    int yy = y + 84;
+    snprintf(b, sizeof(b), "全局刷怪开关（overlay 总开关）: %s", g_gsDraft.enabled ? "开" : "关");
+    TextHud(hdc, v, x + 30, yy, b, text, false);
+    FillHud(x + 430, yy - 4, 140, 26, RGB(34, 44, 56)); FrameWorld(x + 430, yy - 4, 140, 26, 1, border);
+    TextHud(hdc, v, x + 444, yy + 1, "点击切换", text, false);
+    yy += 46;
+    snprintf(b, sizeof(b), "默认数量（1..%d）: %d", g_gsDraft.maxCount, g_gsDraft.defCount);
+    TextHud(hdc, v, x + 30, yy, b, text, false);
+    FillHud(x + 390, yy - 4, 30, 26, RGB(34, 44, 56)); FillHud(x + 430, yy - 4, 30, 26, RGB(34, 44, 56));
+    TextHud(hdc, v, x + 399, yy + 1, "-", gold, true); TextHud(hdc, v, x + 441, yy + 1, "+", gold, true);
+    yy += 40;
+    snprintf(b, sizeof(b), "默认范围（0..%d）: %d", g_gsDraft.maxRange, g_gsDraft.defRange);
+    TextHud(hdc, v, x + 30, yy, b, text, false);
+    FillHud(x + 390, yy - 4, 30, 26, RGB(34, 44, 56)); FillHud(x + 430, yy - 4, 30, 26, RGB(34, 44, 56));
+    TextHud(hdc, v, x + 399, yy + 1, "-", gold, true); TextHud(hdc, v, x + 441, yy + 1, "+", gold, true);
+    yy += 40;
+    snprintf(b, sizeof(b), "默认刷新秒（5..3600）: %d", g_gsDraft.defRespawn);
+    TextHud(hdc, v, x + 30, yy, b, text, false);
+    FillHud(x + 390, yy - 4, 30, 26, RGB(34, 44, 56)); FillHud(x + 430, yy - 4, 30, 26, RGB(34, 44, 56));
+    TextHud(hdc, v, x + 399, yy + 1, "-", gold, true); TextHud(hdc, v, x + 441, yy + 1, "+", gold, true);
+    yy += 54;
+    TextHud(hdc, v, x + 30, yy, "更改 enabled 会立即重建本图 overlay 活体；默认值对之后的 add / 未显式字段生效。", dim, false);
+    TextHud(hdc, v, x + 30, yy + 20, "全局文件：gm-spawn-overlay/_spawn-global.gm-spawn.txt；其他地图在重启/重载后读取。", dim, false);
+    TextHud(hdc, v, x + 30, yy + 40, "已定制地图清单：当前地图 已定制点见右侧清单（编辑=已定制/默认/新增/禁用）。", dim, false);
+    FillHud(x + 260, y + h - 56, 150, 32, RGB(50, 80, 70)); FrameWorld(x + 260, y + h - 56, 150, 32, 1, border);
+    TextHud(hdc, v, x + 295, y + h - 48, "保存并应用", text, true);
+    FillHud(x + 430, y + h - 56, 110, 32, RGB(44, 50, 60)); FrameWorld(x + 430, y + h - 56, 110, 32, 1, border);
+    TextHud(hdc, v, x + 462, y + h - 48, "取消", text, false);
+}
+
+void RenderSpawnPanel(HDC hdc, const drt::RGB565View &v)
+{
+    if (g_spawnGlobalOpen) { RenderSpawnGlobalModal(hdc, v); return; }
+    const COLORREF bg = RGB(12, 16, 22), border = RGB(196, 160, 92), gold = RGB(240, 214, 150), text = RGB(232, 232, 224), dim = RGB(150, 158, 168), green = RGB(130, 226, 150), red = RGB(244, 140, 126);
+    FillHud(SP_X, SP_Y, SP_W, SP_H, bg); FrameWorld(SP_X, SP_Y, SP_W, SP_H, 2, border);
+    int editable = 0, edited = 0;
+    for (size_t i = 0; i < g_spawn.size(); ++i) { if (g_spawn[i].editable) editable++; if (g_spawn[i].edited) edited++; }
+    char b[512];
+    snprintf(b, sizeof(b), "刷怪点  %u · 可编辑 %d · 定制 %d", (unsigned)g_spawn.size(), editable, edited);
+    TextHud(hdc, v, SP_X + 10, SP_Y + 8, b, gold, true);
+    FillHud(SP_BTN_ADD_X, SP_BTN_ADD_Y, 64, 22, RGB(38, 52, 62)); FrameWorld(SP_BTN_ADD_X, SP_BTN_ADD_Y, 64, 22, 1, border);
+    TextHud(hdc, v, SP_BTN_ADD_X + 8, SP_BTN_ADD_Y + 3, "+ 新增", text, false);
+    FillHud(SP_BTN_GLOBAL_X, SP_BTN_GLOBAL_Y, 86, 22, RGB(38, 52, 62)); FrameWorld(SP_BTN_GLOBAL_X, SP_BTN_GLOBAL_Y, 86, 22, 1, border);
+    TextHud(hdc, v, SP_BTN_GLOBAL_X + 8, SP_BTN_GLOBAL_Y + 3, "全局设置", text, false);
+
+    SpawnPoint *sp = SpawnSelected();
+    if (!g_spawnLoaded)
+    {
+        TextHud(hdc, v, SP_X + 16, SP_Y + 44, "正在发送 SPAWN_SYNC，拉取刷怪点…", dim, false);
+    }
+    else if (!sp)
+    {
+        TextHud(hdc, v, SP_X + 16, SP_Y + 44, "左键点地图刷怪点或清单选择。", text, false);
+        TextHud(hdc, v, SP_X + 16, SP_Y + 64, "E=选怪  A=光标新增  X=启停", text, false);
+        TextHud(hdc, v, SP_X + 16, SP_Y + 88, "绿=默认 橙=定制 青=新增 灰=只读 红=已选", dim, false);
+        TextHud(hdc, v, SP_X + 16, SP_Y + 110, "只读点（守卫/假人/商店）不可改。", dim, false);
+        TextHud(hdc, v, SP_X + 16, SP_Y + 134, "Z=撤销  Shift+Z=还原  R=同步  G=全局", dim, false);
+    }
+    else
+    {
+        std::string nm = SpawnNpcName(sp->npc);
+        snprintf(b, sizeof(b), "#%d  %s  @(%d,%d)  [%s]", sp->id, nm.c_str(), sp->x, sp->y, SpawnStatus(*sp).c_str());
+        TextHud(hdc, v, SP_X + 12, SP_Y + 38, b, sp->id == g_selSpawn ? gold : text, true);
+        snprintf(b, sizeof(b), "怪物: #%d  %s", sp->npc, nm.c_str());
+        TextHud(hdc, v, SP_X + 12, SP_Y + 60, b, text, false);
+        FillHud(SP_BTN_MON_X, SP_BTN_MON_Y, 68, 22, sp->editable ? RGB(38, 52, 62) : RGB(34, 34, 38)); FrameWorld(SP_BTN_MON_X, SP_BTN_MON_Y, 68, 22, 1, border);
+        TextHud(hdc, v, SP_BTN_MON_X + 8, SP_BTN_MON_Y + 3, sp->editable ? "更换 E" : "只读", sp->editable ? text : dim, false);
+
+        snprintf(b, sizeof(b), "数量: %d", sp->count);
+        TextHud(hdc, v, SP_X + 12, SP_Y + 88, b, text, false);
+        snprintf(b, sizeof(b), "范围: %d 格", sp->range);
+        TextHud(hdc, v, SP_X + 12, SP_Y + 116, b, text, false);
+        if (sp->respawn <= 0) snprintf(b, sizeof(b), "刷新: 经典（旧死亡时序）");
+        else snprintf(b, sizeof(b), "刷新: %d 秒", sp->respawn);
+        TextHud(hdc, v, SP_X + 12, SP_Y + 144, b, text, false);
+
+        for (int f = 0; f < 3; ++f)
+        {
+            int by = SP_Y + 84 + f * 28;
+            FillHud(SP_X + 248, by, 28, 22, sp->editable ? RGB(38, 52, 62) : RGB(32, 32, 36));
+            FillHud(SP_X + 282, by, 28, 22, sp->editable ? RGB(38, 52, 62) : RGB(32, 32, 36));
+            FrameWorld(SP_X + 248, by, 28, 22, 1, border); FrameWorld(SP_X + 282, by, 28, 22, 1, border);
+            TextHud(hdc, v, SP_X + 256, by + 2, "-", sp->editable ? gold : dim, true);
+            TextHud(hdc, v, SP_X + 291, by + 2, "+", sp->editable ? gold : dim, true);
+        }
+        FillHud(SP_BTN_TOG_X, SP_BTN_TOG_Y, 100, 24, RGB(38, 52, 62)); FrameWorld(SP_BTN_TOG_X, SP_BTN_TOG_Y, 100, 24, 1, border);
+        TextHud(hdc, v, SP_BTN_TOG_X + 10, SP_BTN_TOG_Y + 4, sp->enabled ? "禁用 X" : "启用 X", text, false);
+        FillHud(SP_BTN_RST_X, SP_BTN_RST_Y, 112, 24, RGB(38, 52, 62)); FrameWorld(SP_BTN_RST_X, SP_BTN_RST_Y, 112, 24, 1, border);
+        TextHud(hdc, v, SP_BTN_RST_X + 10, SP_BTN_RST_Y + 4, sp->origin == 0 ? "还原 Del" : "删除 Del", text, false);
+        if (!sp->editable)
+            TextHud(hdc, v, SP_X + 18, SP_Y + 206, "受保护只读点（守卫/假人/功能 NPC）", red, false);
+        else if (sp->edited)
+            TextHud(hdc, v, SP_X + 18, SP_Y + 206, "已定制：写入 gm-spawn-overlay", green, false);
+        else
+            TextHud(hdc, v, SP_X + 18, SP_Y + 206, "SKB 默认点（尚未定制）", dim, false);
+    }
+
+    // list header & rows
+    int maxScroll = (int)g_spawn.size() - SP_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    snprintf(b, sizeof(b), "清单  %d-%d / %u", g_spawnScroll + 1, g_spawnScroll + (maxScroll > 0 ? SP_ROWS : (int)g_spawn.size()), (unsigned)g_spawn.size());
+    TextHud(hdc, v, SP_X + 12, SP_LIST_Y - 22, b, gold, false);
+    FillHud(SP_X + 288, SP_LIST_Y - 24, 46, 20, RGB(34, 44, 56)); FrameWorld(SP_X + 288, SP_LIST_Y - 24, 46, 20, 1, border);
+    TextHud(hdc, v, SP_X + 293, SP_LIST_Y - 22, "撤销", text, false);
+    FillHud(SP_X + 338, SP_LIST_Y - 24, 46, 20, RGB(34, 44, 56)); FrameWorld(SP_X + 338, SP_LIST_Y - 24, 46, 20, 1, border);
+    TextHud(hdc, v, SP_X + 343, SP_LIST_Y - 22, "同步", text, false);
+    FillHud(SP_X + SP_W - 28, SP_SCROLL_UP_Y, 22, 20, RGB(34, 44, 56)); FrameWorld(SP_X + SP_W - 28, SP_SCROLL_UP_Y, 22, 20, 1, border);
+    TextHud(hdc, v, SP_X + SP_W - 22, SP_SCROLL_UP_Y + 1, "^", gold, true);
+    FillHud(SP_X + SP_W - 28, SP_SCROLL_DN_Y, 22, 20, RGB(34, 44, 56)); FrameWorld(SP_X + SP_W - 28, SP_SCROLL_DN_Y, 22, 20, 1, border);
+    TextHud(hdc, v, SP_X + SP_W - 22, SP_SCROLL_DN_Y + 1, "v", gold, true);
+
+    for (int row = 0; row < SP_ROWS; ++row)
+    {
+        int idx = g_spawnScroll + row;
+        if (idx < 0 || idx >= (int)g_spawn.size()) break;
+        int y = SP_LIST_Y + row * SP_ROW_H;
+        const SpawnPoint &q = g_spawn[idx];
+        bool sel = (q.id == g_selSpawn);
+        if (sel) { FillHud(SP_X + 8, y, SP_W - 16, SP_ROW_H - 1, RGB(42, 66, 86)); FrameWorld(SP_X + 8, y, SP_W - 16, SP_ROW_H - 1, 1, gold); }
+        else if (!q.enabled) FillHud(SP_X + 8, y, SP_W - 16, SP_ROW_H - 1, RGB(22, 22, 26));
+        char nm[128];
+        std::string full = SpawnNpcName(q.npc);
+        size_t cut = full.find(" / ");
+        std::string shortn = cut == std::string::npos ? full : full.substr(0, cut);
+        snprintf(nm, sizeof(nm), "#%d %s  (%d,%d)  x%d r%d %s", q.id, shortn.c_str(), q.x, q.y, q.count, q.range, q.respawn > 0 ? "" : "经典");
+        TextHud(hdc, v, SP_X + 14, y + 2, nm, q.editable ? text : dim, sel);
+        const char *st = SpawnStatus(q).c_str();
+        COLORREF sc = !q.enabled ? RGB(140, 120, 120) : (q.origin == 1 ? RGB(100, 220, 240) : (q.edited ? RGB(255, 205, 80) : RGB(120, 220, 140)));
+        int sw = 54;
+        TextHud(hdc, v, SP_X + SP_W - 82, y + 2, st, sc, false);
+        (void)sw;
+    }
+
+    TextHud(hdc, v, SP_X + 12, SP_Y + SP_H - 20, "滚轮翻清单 · E换怪 · A新增 · X启停 · Del重置 · Z撤销", dim, false);
+}
+
+bool SpawnPanelMouse(UINT message, int lx, int ly)
+{
+    if (g_spawnGlobalOpen)
+    {
+        const int x = 330, y = 170, w = 620, h = 410;
+        if (message == WM_LBUTTONDOWN)
+        {
+            if (PKInRect(lx, ly, x + 430, y + 80, 140, 26)) g_gsDraft.enabled = !g_gsDraft.enabled;
+            else if (PKInRect(lx, ly, x + 390, y + 122, 30, 26)) { g_gsDraft.defCount--; if (g_gsDraft.defCount < 1) g_gsDraft.defCount = 1; }
+            else if (PKInRect(lx, ly, x + 430, y + 122, 30, 26)) { g_gsDraft.defCount++; if (g_gsDraft.defCount > g_gsDraft.maxCount) g_gsDraft.defCount = g_gsDraft.maxCount; }
+            else if (PKInRect(lx, ly, x + 390, y + 162, 30, 26)) { g_gsDraft.defRange--; if (g_gsDraft.defRange < 0) g_gsDraft.defRange = 0; }
+            else if (PKInRect(lx, ly, x + 430, y + 162, 30, 26)) { g_gsDraft.defRange++; if (g_gsDraft.defRange > g_gsDraft.maxRange) g_gsDraft.defRange = g_gsDraft.maxRange; }
+            else if (PKInRect(lx, ly, x + 390, y + 202, 30, 26)) { g_gsDraft.defRespawn -= 15; if (g_gsDraft.defRespawn < 5) g_gsDraft.defRespawn = 5; }
+            else if (PKInRect(lx, ly, x + 430, y + 202, 30, 26)) { g_gsDraft.defRespawn += 15; if (g_gsDraft.defRespawn > 3600) g_gsDraft.defRespawn = 3600; }
+            else if (PKInRect(lx, ly, x + 260, y + h - 56, 150, 32)) { SpawnSendGlobal(g_gsDraft); g_spawnGlobalOpen = false; }
+            else if (PKInRect(lx, ly, x + 430, y + h - 56, 110, 32)) { g_spawnGlobalOpen = false; }
+            return true;
+        }
+        return true;
+    }
+    if (message == WM_LBUTTONDOWN)
+    {
+        if (PKInRect(lx, ly, SP_BTN_GLOBAL_X, SP_BTN_GLOBAL_Y, 86, 22)) { g_gsDraft = g_spawnGlobal; g_spawnGlobalOpen = true; return true; }
+        if (PKInRect(lx, ly, SP_BTN_ADD_X, SP_BTN_ADD_Y, 64, 22)) { SpawnAddAtCursor(); return true; }
+        SpawnPoint *sp = SpawnSelected();
+        if (sp)
+        {
+            if (PKInRect(lx, ly, SP_BTN_MON_X, SP_BTN_MON_Y, 68, 22)) { PickerOpen(PK_MONSTER, 1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_CNT_M_X, SP_BTN_CNT_M_Y, SP_BTN_W, SP_BTN_H)) { SpawnEditField(0, -1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_CNT_P_X, SP_BTN_CNT_P_Y, SP_BTN_W, SP_BTN_H)) { SpawnEditField(0, 1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_RNG_M_X, SP_BTN_RNG_M_Y, SP_BTN_W, SP_BTN_H)) { SpawnEditField(1, -1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_RNG_P_X, SP_BTN_RNG_P_Y, SP_BTN_W, SP_BTN_H)) { SpawnEditField(1, 1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_RES_M_X, SP_BTN_RES_M_Y, SP_BTN_W, SP_BTN_H)) { SpawnEditField(2, -1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_RES_P_X, SP_BTN_RES_P_Y, SP_BTN_W, SP_BTN_H)) { SpawnEditField(2, 1); return true; }
+            if (PKInRect(lx, ly, SP_BTN_TOG_X, SP_BTN_TOG_Y, 100, 24)) { SpawnToggleEnabled(); return true; }
+            if (PKInRect(lx, ly, SP_BTN_RST_X, SP_BTN_RST_Y, 112, 24)) { SpawnResetSelected(); return true; }
+        }
+        if (PKInRect(lx, ly, SP_X + 288, SP_LIST_Y - 24, 46, 20)) { if (!g_pending) SpawnSendMutation("revert last"); return true; }
+        if (PKInRect(lx, ly, SP_X + 338, SP_LIST_Y - 24, 46, 20)) { if (g_pending) g_spawnWantResync = true; else SpawnSyncStart(false); return true; }
+        int maxScroll = (int)g_spawn.size() - SP_ROWS;
+        if (maxScroll < 0) maxScroll = 0;
+        if (PKInRect(lx, ly, SP_X + SP_W - 28, SP_SCROLL_UP_Y, 22, 20)) { g_spawnScroll -= 3; if (g_spawnScroll < 0) g_spawnScroll = 0; return true; }
+        if (PKInRect(lx, ly, SP_X + SP_W - 28, SP_SCROLL_DN_Y, 22, 20)) { g_spawnScroll += 3; if (g_spawnScroll > maxScroll) g_spawnScroll = maxScroll; return true; }
+        if (ly >= SP_LIST_Y && ly < SP_LIST_Y + SP_ROWS * SP_ROW_H && lx >= SP_X + 8 && lx < SP_X + SP_W - 8)
+        {
+            int idx = g_spawnScroll + (ly - SP_LIST_Y) / SP_ROW_H;
+            if (idx >= 0 && idx < (int)g_spawn.size()) { g_selSpawn = g_spawn[idx].id; SpawnEnsureVisible(); }
+        }
+        return true;
+    }
+    if (message == WM_RBUTTONDOWN) return true;
+    return true;
 }
 
 } // namespace
@@ -947,6 +2154,7 @@ bool GmDevMapActive()
 
 bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
 {
+    if (g_picker.kind != PK_NONE) return PickerOnKeyDown(wParam, lParam);
     if (!g_active)
     {
         if (wParam == VK_F10 && (lParam & (1L << 30)) == 0)
@@ -963,6 +2171,7 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
     {
         g_mode = (g_mode + 1) % MODE_COUNT;
         g_dragBtn = 0; g_selObj = -1; g_selWarp = -1;
+        if (g_mode == MODE_SPAWN) { g_spawnWantResync = true; g_spawnGlobalOpen = false; }
         SetStatus("模式: %s", kModeName[g_mode]);
         return true;
     }
@@ -980,8 +2189,30 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
         SetStatus("笔刷大小: %d", g_brush);
         return true;
     }
+    if (g_mode == MODE_GROUND)
+    {
+        if (wParam == 'E') { PickerOpen(PK_TILE, 0); return true; }
+    }
+    if (g_mode == MODE_SPAWN && SpawnOnKeyDown(wParam, lParam)) return true;
     if (g_mode == MODE_OBJ)
     {
+        if (wParam == 'E' || wParam == VK_RETURN) { PickerOpen(PK_OBJECT, 0); return true; }
+        if (wParam == 'F')
+        {
+            if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
+            {
+                int total = MoImage[Mo[g_selObj].id - 1].nFrameCount;
+                if (total > 1)
+                {
+                    int next = ((int)Mo[g_selObj].curframe + 1) % total;
+                    char b[64]; snprintf(b, sizeof(b), "F %d %d", g_selObj, next);
+                    SendObjectCmd(b);
+                }
+                else SetStatus("该物件只有 1 帧，无帧可切换");
+            }
+            else SetStatus("先左键选择一个物件");
+            return true;
+        }
         if (wParam == VK_DELETE)
         {
             if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
@@ -1067,10 +2298,39 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
     return true;
 }
 
+bool MapButtonClick(int lx, int ly)
+{
+    if (ly > 120) return false;
+    if (g_mode == MODE_GROUND)
+    {
+        if (PKInRect(lx, ly, 1108, 34, 158, 26)) { PickerOpen(PK_TILE, 0); return true; }
+        if (PKInRect(lx, ly, 1108, 64, 76, 24)) { GmDevMapOnKeyDown('Z', 1); return true; }
+        if (PKInRect(lx, ly, 1188, 64, 80, 24)) { if (!g_pending) SendMutation(GMDEV_MAP_OP_REVERT, "all"); return true; }
+        if (PKInRect(lx, ly, 1108, 92, 158, 24)) { GmDevMapOnKeyDown('R', 1); return true; }
+    }
+    else if (g_mode == MODE_OBJ)
+    {
+        if (PKInRect(lx, ly, 1000, 62, 78, 24)) { GmDevMapOnKeyDown('E', 1); return true; }
+        if (PKInRect(lx, ly, 1082, 62, 78, 24)) { GmDevMapOnKeyDown('F', 1); return true; }
+        if (PKInRect(lx, ly, 1164, 62, 100, 24)) { GmDevMapOnKeyDown(VK_DELETE, 1); return true; }
+        if (PKInRect(lx, ly, 1000, 90, 78, 24)) { GmDevMapOnKeyDown('Z', 1); return true; }
+        if (PKInRect(lx, ly, 1082, 90, 78, 24)) { if (!g_pending) SendMutation(GMDEV_MAP_OP_REVERT, "all"); return true; }
+        if (PKInRect(lx, ly, 1164, 90, 100, 24)) { GmDevMapOnKeyDown('R', 1); return true; }
+    }
+    return false;
+}
+
 bool GmDevMapMouse(UINT message, int lx, int ly)
 {
+    if (g_picker.kind != PK_NONE)
+    {
+        g_pointMouseX = lx; g_pointMouseY = ly;
+        return PickerOnMouse(message, lx, ly);
+    }
     if (!g_active) return false;
     g_pointMouseX = lx; g_pointMouseY = ly;
+    if (g_mode == MODE_SPAWN && (g_spawnGlobalOpen || lx >= 858)) return SpawnPanelMouse(message, lx, ly);
+    if (message == WM_LBUTTONDOWN && MapButtonClick(lx, ly)) return true;
     Mox = Mapx + lx; Moy = Mapy + ly;
     int tx, ty; WorldToTile(lx, ly, tx, ty);
     g_cursorX = InMap(tx, ty) ? tx : -1;
@@ -1088,7 +2348,10 @@ bool GmDevMapMouse(UINT message, int lx, int ly)
 
 bool GmDevMapOnWheel(short delta)
 {
+    if (g_picker.kind != PK_NONE) return PickerOnWheel(delta);
     if (!g_active) return false;
+    if (g_mode == MODE_SPAWN) return SpawnOnWheel(delta);
+    if (g_mode != MODE_ATTR && g_mode != MODE_TILE && g_mode != MODE_GROUND) return false;
     g_brush += (delta > 0) ? 1 : -1;
     g_brush = ClampInt(g_brush, 1, 7);
     SetStatus("笔刷大小: %d", g_brush);
@@ -1108,6 +2371,11 @@ void GmDevMapOnAck(const unsigned char *data, int size)
     if (bodyLen) body.assign((const char *)(data + sizeof(ack)), (size_t)bodyLen);
     const unsigned short op = ack.op;
     g_pending = false;
+    if (op == GMDEV_MAP_OP_SPAWN || op == GMDEV_MAP_OP_SPAWN_SYNC || op == GMDEV_MAP_OP_SPAWN_GLOBAL)
+    {
+        SpawnOnAck(op, ack, body);
+        return;
+    }
     if (ack.result != GMDEV_MAP_OK)
     {
         SetStatus("编辑失败: %s", body.empty() ? "server error" : body.c_str());
@@ -1135,9 +2403,9 @@ void GmDevMapOnAck(const unsigned char *data, int size)
             }
             g_syncComplete = true;
             g_syncBuf.clear();
-            SetStatus("地图 overlay 已同步: 属性 %u 格, 地块 %u 格, 传送点 %u, 物件命令 %u",
-                      (unsigned)g_attr.size(), (unsigned)g_tiles.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size());
-            Trace("sync complete attrs=%u tiles=%u warps=%u objs=%u", (unsigned)g_attr.size(), (unsigned)g_tiles.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size());
+            SetStatus("地图 overlay 已同步: 属性 %u 格, 地块 %u 格, 地表 %u 格, 传送点 %u, 物件命令 %u",
+                      (unsigned)g_attr.size(), (unsigned)g_tiles.size(), (unsigned)g_ground.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size());
+            Trace("sync complete attrs=%u tiles=%u ground=%u warps=%u objs=%u", (unsigned)g_attr.size(), (unsigned)g_tiles.size(), (unsigned)g_ground.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size());
         }
         else
         {
@@ -1173,9 +2441,14 @@ void GmDevMapTick()
     {
         // Same-map MapMove also reloads MapBuild()+LoadTOI(); re-apply the overlay.
         g_enterMapEpoch = g_MapBuildEpoch;
+        g_camPanX = g_camPanY = 0;
         if (ResetRuntimeFromBase()) SetStatus("地图已重载，overlay 已重放");
         else SetStatus("地图重载后 overlay 重放失败");
         return;
+    }
+    if (g_mode == MODE_SPAWN && g_syncComplete && !g_pending && !g_syncing)
+    {
+        if (g_spawnWantResync || !g_spawnLoaded) { g_spawnWantResync = false; SpawnSyncStart(!g_spawnLoaded); }
     }
     if (g_menuPendingRevert && !g_pending && !g_syncing && g_syncComplete)
     {
@@ -1190,7 +2463,9 @@ void GmDevMapTick()
         Trace("request timeout op=%u", g_pendingOp);
         SetStatus("服务端回执超时（op=%u）", g_pendingOp);
         if (g_pendingOp == GMDEV_MAP_OP_SYNC) g_syncing = false;
-        g_wantResync = true;
+        if (g_pendingOp == GMDEV_MAP_OP_SPAWN_SYNC) g_spawnWantResync = true;
+        if (g_pendingOp == GMDEV_MAP_OP_SPAWN || g_pendingOp == GMDEV_MAP_OP_SPAWN_GLOBAL) g_spawnWantResync = true;
+        if (g_pendingOp != GMDEV_MAP_OP_SPAWN && g_pendingOp != GMDEV_MAP_OP_SPAWN_SYNC && g_pendingOp != GMDEV_MAP_OP_SPAWN_GLOBAL) g_wantResync = true;
     }
     if (g_wantResync && !g_pending)
     {
@@ -1201,6 +2476,38 @@ void GmDevMapTick()
     {
         StartSync(true);
     }
+
+    // Editor camera pan: arrow keys move the view independently of the hero.
+    if (GetForegroundWindow() == g_hwndMain)
+    {
+        int step = ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) ? 24 : 10;
+        int dx = 0, dy = 0;
+        if (GetAsyncKeyState(VK_LEFT) & 0x8000) dx -= step;
+        if (GetAsyncKeyState(VK_RIGHT) & 0x8000) dx += step;
+        if (GetAsyncKeyState(VK_UP) & 0x8000) dy -= step;
+        if (GetAsyncKeyState(VK_DOWN) & 0x8000) dy += step;
+        if (dx || dy) { g_camPanX += dx; g_camPanY += dy; }
+    }
+}
+
+void GmDevMapMenuOpenMode(int mode)
+{
+    if (!g_active)
+    {
+        if (!GmDevSelfCanSend() || GmDevSelfGet().gmMode != 1)
+        {
+            MessageBoxA(g_hwndMain, "请先在 GM 面板 (F9) 开启 GM 模式，再使用地图编辑。", "GM 地图编辑", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        if (!EnsureEnter()) return;
+    }
+    if (mode < 0 || mode >= MODE_COUNT) mode = MODE_ATTR;
+    g_mode = mode;
+    g_dragBtn = 0;
+    g_selObj = -1; g_selWarp = -1;
+    g_spawnGlobalOpen = false;
+    if (mode == MODE_SPAWN) g_spawnWantResync = true;
+    Trace("menu open mode=%d", mode);
 }
 
 void GmDevMapMenuToggle()
@@ -1228,6 +2535,25 @@ void GmDevMapMenuRevert(bool all)
     }
     if (g_pending) { g_menuPendingRevert = all ? 2 : 1; return; }
     SendMutation(GMDEV_MAP_OP_REVERT, all ? "all" : "last");
+}
+
+void GmDevMapApplyCamera(int &mapx, int &mapy)
+{
+    if (!g_active) return;
+    const int w = MapW() * TILE_SIZE, h = MapH() * TILE_SIZE;
+    const int maxX = (w > SCREEN_WIDTH) ? (w - SCREEN_WIDTH) : 0;
+    const int maxY = (h > SCREEN_HEIGHT) ? (h - SCREEN_HEIGHT) : 0;
+    int x = mapx + g_camPanX;
+    int y = mapy + g_camPanY;
+    if (x < 0) x = 0;
+    if (x > maxX) x = maxX;
+    if (y < 0) y = 0;
+    if (y > maxY) y = maxY;
+    // Normalize the offset so switching from hero-follow to free pan doesn't drift.
+    g_camPanX = x - mapx;
+    g_camPanY = y - mapy;
+    mapx = x;
+    mapy = y;
 }
 
 void GmDevMapRenderWorld() { RenderWorldOverlay(); }

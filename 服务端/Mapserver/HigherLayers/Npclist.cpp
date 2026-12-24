@@ -1,7 +1,8 @@
-﻿#include "..\stdafx.h"
+#include "..\stdafx.h"
 #include "..\LowerLayers\MyLog.h"
 #include "AdventManager.h"
 #include "GameplaySafety.h"
+#include "GmSpawnEditor.h"
 #include "LogManager.h"
 
 CHARLIST NPCList[MAX_NPC_LIST];
@@ -65,6 +66,8 @@ void RemoveNPCList(int Num)
 			{
 				MyLog(LOG_DEBUG, "NPCgeneratePosition[%d].curnpc was inconsistent during removal", nIndex);
 			}
+			// M4b: let the spawn overlay enforce respawn_sec (or the legacy 10s delay).
+			gmspawn::OnGenerationRemoved(nIndex);
 
 			break;
 		}

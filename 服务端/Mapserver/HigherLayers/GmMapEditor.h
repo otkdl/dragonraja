@@ -1,4 +1,4 @@
-// GmMapEditor.h -- M4a in-game GM map editor server side.
+﻿// GmMapEditor.h -- M4a in-game GM map editor server side.
 //
 // The original .map/.toi2 files are never modified.  GM edits live in a small
 // per-map overlay file (GameServerDataPath/gm-map-overlay/<map>.txt) plus an
@@ -36,6 +36,7 @@ std::string MapFilePath();
 // human-readable message for the ACK/audit.  opName/args/detail are for audit.
 bool ApplyAttr(const std::string &payload, std::string &msg, std::string &args, std::string &detail);
 bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, std::string &detail);
+bool ApplyGround(const std::string &payload, std::string &msg, std::string &args, std::string &detail);
 bool ApplyObject(const std::string &payload, std::string &msg, std::string &args, std::string &detail);
 bool ApplyWarp(const std::string &payload, std::string &msg, std::string &args, std::string &detail);
 bool ApplyRevert(const std::string &payload, std::string &msg, std::string &args, std::string &detail);

@@ -1,5 +1,15 @@
 ﻿# 更新记录
 
+## 2026-12-25（M4b 地图编辑增强）
+
+- **镜头**：F10 编辑模式方向键（Shift 加速 10/24px per frame）自由移镜头、地图边界 clamp；Esc/F10 退出回正到角色居中；鼠标拾取与镜头一致。
+- **地表纹理**：新增 MODE_GROUND + 纹理选择器（435 个本图已用 back，64×64 缩略图、源包/使用次数、英文/ID 搜索）；左键拖涂 `TILE.back`（保留 front/roof/属性），右键吸取；新 op `GMDEV_MAP_OP_GROUND=8` + overlay `G` 行 + 审计 `MAP_GROUND_PAINT`，Z/Shift+Z 复用现有 undo。
+- **物件**：`E` 打开缩略图选择器（本图已用 142 类；Tab 全部 3209 CSP；中文+English 工作别名、帧数/尺寸、搜索）；`O R <idx> <newId>` 替换、`O F` 换帧；保留移动/复制/删除；顶部按钮。原版 CSP 无方向帧、`dir` 不渲染，真旋转列为 M4c，不做假旋转。
+- **刷怪点**：新增 MODE_SPAWN + 顶部菜单入口；显示 326 个 SKB 点（266 可编辑 + 60 只读）；选点后换怪（293 个怪物模板，等级/中文/English）、数量 1..20、范围 0..10、刷新 5..3600s（0=经典）、新增/启停/还原/删除、Z/Shift+Z；全局默认弹窗（overlay 总开关/默认值/上限）→ `MAP_SPAWN_GLOBAL`，按图 overlay `gm-spawn-overlay/<mapkey>.gm-spawn.txt` + 独立 undo + `MAP_SPAWN_EDIT`；运行时 `GmSpawnEditor` 清旧活体补位、按秒重生；原 `.skb`/DB/hunt/event 不改。
+- **顶部 GM 菜单**：`物件替换/复制（F10）`、`地表纹理绘制（F10）`、`刷怪点编辑（F10）`（保留打开/关闭地图编辑、还原、恢复、切换外观）。
+- **数据**：客户端 `data/gm-monsters.tsv`（397，工作中文别名）、`gm-objects.tsv`（3209；142 已用别名）、`gm-thumbs/obj`（3209 BMP）、`gm-thumbs/tile`（435 BMP + `gm-ground-tiles.tsv`）；需随 exe 部署，不是仓库文件。
+- **构建**：客户端 `dragonraja-gm.exe` SHA256 `7E8FA3EEA6A309F77657AF440FD9CE4A364361868644B01CA756B8D0225A7331`（4,525,056 B）；服务端 `MapServer.exe` SHA256 `FBC1D30EF7BDDB95590FC3F85DB65BDEB94F5B0977A0F10A2F0ACBBA1F9E6447`（1,750,528 B，含本机 ODBC DSN 补丁）。隔离 QA 见 `D:\BuildTools\qa-m4a\REPORT-m4b.md`（地面/刷怪全过；物件 picker 通过、替换链待补验；custom enabled bug 已修并复测；相机见 REPORT-m4a-camera-pan.md）。限制/未做见 [M4b 说明](docs/GM-M4b-地图编辑增强-说明.md)。
+
 ## 2026-12-24（GM 地图编辑 M4a）
 
 - 新增 F10 游戏内地图编辑（仅 `GM_DEV_BUILD` 客户端 + 启用 `[GmDev]` 的 MapServer）：属性叠加/笔刷（禁行、禁攻、禁魔、原禁战/有害魔法、决斗区 + 只读角标）、地块 stamp（仅可视字段，保留目标属性/只读位）、视觉 MapObject 移动/复制/删除（仅 `objectoritem=0`）、GM 传送点新增/移动/删除/目标预设/当前图目标；踩点由 MapServer 主循环 `Tick → MapMove` 触发。

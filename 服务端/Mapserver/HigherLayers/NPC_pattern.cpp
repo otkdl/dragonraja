@@ -1,4 +1,4 @@
-﻿
+
 #include "..\stdafx.h"
 #include <mmsystem.h>
 #include "DefaultHeader.h"
@@ -19,6 +19,7 @@
 #include "ArenaManager.h"
 #include "RegenManager.h"
 #include "GameplaySafety.h"
+#include "GmSpawnEditor.h"
 
 #define	HOME_DIST_1AREA					245
 #define HOME_DIST_2AREA					625
@@ -1296,6 +1297,9 @@ void NPC_AutoCreationProc(  void )
 		
 		for( i = 0 ; i < NPCgeneratePositionMax ; i ++)
 		{			
+			// M4b: overlay-managed base points and GM-added points are driven by
+			// gmspawn::Tick() (it honours count/range/respawn and the global switch).
+			if (gmspawn::IsManagedSlot(i)) continue;
 			if(NPCgeneratePosition[i].maxno > NPCgeneratePosition[i].curnpc ) // 茄疙父 惯积矫挪促. 溜, Event侩捞鄂娟扁.. 
 			{				
 				gpos = &NPCgeneratePosition[i];
@@ -1381,6 +1385,7 @@ void NPC_AutoCreate()		// LTS AI2
 {	//< CSD-030509
 	NPC_AutoCreationProc();
 	NPC_AutoCreationProc2(); // 捞亥飘 阁胶磐 殿厘
+	gmspawn::Tick();         // M4b: overlay-managed / GM-added spawn points (600ms cadence)
 	// 荤成 阁胶磐 殿厘
 	if (!g_pArenaManager->IsColossusArena())
 	{

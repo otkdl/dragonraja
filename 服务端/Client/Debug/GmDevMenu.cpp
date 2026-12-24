@@ -246,6 +246,9 @@ bool GmDevMenuProcess(WPARAM wParam)
         return true;
     case ID_GM_STATUS:           ShowStatus(false); return true;
     case ID_GM_OPEN_MAP:         GmDevMapMenuToggle(); return true;
+    case ID_GM_MAP_OBJECT:       GmDevMapMenuOpenMode(2); return true;
+    case ID_GM_MAP_GROUND:       GmDevMapMenuOpenMode(4); return true;
+    case ID_GM_MAP_SPAWN:        GmDevMapMenuOpenMode(5); return true;
     case ID_GM_MAP_UNDO:         GmDevMapMenuRevert(false); return true;
     case ID_GM_MAP_RESET:        GmDevMapMenuRevert(true); return true;
     case ID_GM_TOGGLE_VISUAL:    GmDevVisual_SetCustomEnabled(!GmDevVisual_GetCustomEnabled()); return true;

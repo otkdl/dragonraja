@@ -581,6 +581,9 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 		}
 		Mapx = g_Map.x * TILE_SIZE - g_Map.oX;
 		Mapy = g_Map.y * TILE_SIZE - g_Map.oY;
+#ifdef GM_DEV_BUILD
+		GmDevMapApplyCamera(Mapx, Mapy);
+#endif
 	}	
 	
 	ViewCheckRoutine( 40 );
@@ -1055,6 +1058,9 @@ void MouseProc( void )
 
 	Mapx = g_Map.x * TILE_SIZE - g_Map.oX;
 	Mapy = g_Map.y * TILE_SIZE - g_Map.oY;
+#ifdef GM_DEV_BUILD
+	GmDevMapApplyCamera(Mapx, Mapy);
+#endif
 
 	Mox =  Mapx + g_pointMouseX;
 	Moy =  Mapy + g_pointMouseY;

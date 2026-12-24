@@ -58,6 +58,7 @@ int g_w = 0, g_h = 0;
 
 std::map<int, unsigned char> g_attr;          // tile index -> 5-bit attribute mask
 std::map<int, unsigned long long> g_tiles;    // tile index -> full TILE (8 bytes)
+std::map<int, unsigned short> g_ground;       // tile index -> back (ground) sprite id
 std::vector<WarpRec> g_warps;
 std::vector<std::string> g_objLines;          // opaque visual-object overlay (client-owned)
 std::vector<std::string> g_undoFiles;
@@ -209,6 +210,12 @@ void ApplyAllOverridesToRuntime()
         int x = idx % g_w, y = idx / g_w;
         TileMap[x][y] = TileFromBits(it->second);
     }
+    for (std::map<int, unsigned short>::const_iterator it = g_ground.begin(); it != g_ground.end(); ++it)
+    {
+        int idx = it->first;
+        if (idx < 0 || idx >= g_w * g_h) continue;
+        TileMap[idx % g_w][idx / g_w].back = it->second;
+    }
     for (std::map<int, unsigned char>::const_iterator it = g_attr.begin(); it != g_attr.end(); ++it)
     {
         int idx = it->first;
@@ -232,6 +239,12 @@ std::string BuildOverlayText()
     {
         char line[96];
         snprintf(line, sizeof(line), "T %d %s\n", it->first, Hex16(it->second).c_str());
+        s += line;
+    }
+    for (std::map<int, unsigned short>::const_iterator it = g_ground.begin(); it != g_ground.end(); ++it)
+    {
+        char line[64];
+        snprintf(line, sizeof(line), "G %d %u\n", it->first, (unsigned int)it->second);
         s += line;
     }
     for (size_t i = 0; i < g_warps.size(); ++i)
@@ -284,6 +297,7 @@ void ClearState()
 {
     g_attr.clear();
     g_tiles.clear();
+    g_ground.clear();
     g_warps.clear();
     g_objLines.clear();
 }
@@ -336,6 +350,13 @@ bool ParseOverlayText(const std::string &text, bool &badLine)
             unsigned long long bits = 0;
             if (ParseInt(tok[1], idx) && ParseU64Hex(tok[2], bits) && idx >= 0 && idx < g_w * g_h)
                 g_tiles[idx] = bits;
+            else badLine = true;
+        }
+        else if (tok[0] == "G" && tok.size() >= 3)
+        {
+            int idx = 0, back = 0;
+            if (ParseInt(tok[1], idx) && ParseInt(tok[2], back) && idx >= 0 && idx < g_w * g_h && back >= 0 && back < 4096)
+                g_ground[idx] = (unsigned short)back;
             else badLine = true;
         }
         else if (tok[0] == "W" && tok.size() >= 10)
@@ -500,9 +521,9 @@ bool LoadAtStartup(const std::string &auditDir)
     }
     ApplyAllOverridesToRuntime();
     g_ready = true;
-    Trace("loaded overlay map=%s key=%s size=%dx%d attrs=%u tiles=%u warps=%u obj=%u undo=%u",
+    Trace("loaded overlay map=%s key=%s size=%dx%d attrs=%u tiles=%u ground=%u warps=%u obj=%u undo=%u",
           MapName, g_mapKey.c_str(), g_w, g_h, (unsigned)g_attr.size(), (unsigned)g_tiles.size(),
-          (unsigned)g_warps.size(), (unsigned)g_objLines.size(), (unsigned)g_undoFiles.size());
+          (unsigned)g_ground.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size(), (unsigned)g_undoFiles.size());
     return true;
 }
 
@@ -613,6 +634,7 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
         int x = changes[i].idx % g_w, y = changes[i].idx / g_w;
         TileMap[x][y] = changes[i].tile;
         g_tiles[changes[i].idx] = TileBits(changes[i].tile);
+        g_ground.erase(changes[i].idx);
     }
     if (!SaveOverlay()) { msg = "overlay write failed"; return false; }
     g_rev++;
@@ -622,6 +644,48 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
     snprintf(b, sizeof(b), "changed=%u undo=%u", (unsigned)changes.size(), (unsigned)g_undoFiles.size());
     detail = b;
     snprintf(b, sizeof(b), "tile rect=%d,%d-%d,%d changed=%u", x0, y0, x1, y1, (unsigned)changes.size());
+    msg = b;
+    return true;
+}
+
+bool ApplyGround(const std::string &payload, std::string &msg, std::string &args, std::string &detail)
+{
+    if (!g_ready) { msg = "editor not ready"; return false; }
+    std::vector<std::string> t = Split(payload, ',');
+    if (t.size() < 5) { msg = "bad ground args"; return false; }
+    int x0, y0, x1, y1, back;
+    if (!ParseInt(t[0], x0) || !ParseInt(t[1], y0) || !ParseInt(t[2], x1) || !ParseInt(t[3], y1) || !ParseInt(t[4], back))
+    { msg = "bad ground numbers"; return false; }
+    if (back < 0 || back > 4095) { msg = "bad ground sprite"; return false; }
+    if (x0 > x1) std::swap(x0, x1);
+    if (y0 > y1) std::swap(y0, y1);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
+    if (x1 >= g_w) x1 = g_w - 1; if (y1 >= g_h) y1 = g_h - 1;
+    if (x0 > x1 || y0 > y1) { msg = "rect outside map"; return false; }
+
+    std::map<int, unsigned short> changes;
+    for (int y = y0; y <= y1; ++y)
+    for (int x = x0; x <= x1; ++x)
+    {
+        if (TileMap[x][y].back == (unsigned)back) continue;
+        changes[y * g_w + x] = (unsigned short)back;
+    }
+    if (changes.empty()) { msg = "no change"; args = "noop"; detail = "changed=0"; return true; }
+    if (!PushUndo()) { msg = "backup failed"; return false; }
+    for (std::map<int, unsigned short>::const_iterator it = changes.begin(); it != changes.end(); ++it)
+    {
+        int x = it->first % g_w, y = it->first / g_w;
+        TileMap[x][y].back = it->second;
+        g_ground[it->first] = it->second;
+    }
+    if (!SaveOverlay()) { msg = "overlay write failed"; return false; }
+    g_rev++;
+    char b[160];
+    snprintf(b, sizeof(b), "back=%d x0=%d y0=%d x1=%d y1=%d", back, x0, y0, x1, y1);
+    args = b;
+    snprintf(b, sizeof(b), "changed=%u undo=%u", (unsigned)changes.size(), (unsigned)g_undoFiles.size());
+    detail = b;
+    snprintf(b, sizeof(b), "ground rect=%d,%d-%d,%d back=%d changed=%u", x0, y0, x1, y1, back, (unsigned)changes.size());
     msg = b;
     return true;
 }

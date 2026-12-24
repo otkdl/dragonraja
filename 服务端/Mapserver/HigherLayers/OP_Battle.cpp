@@ -1,4 +1,4 @@
-﻿#include "..\stdafx.h"
+#include "..\stdafx.h"
 #include "DefaultHeader.h"
 #include "CombatShotServer.h"
 #include "Area.h"
@@ -9,6 +9,7 @@
 #include "Map.h"
 #include "Path.h"
 #include "GmMapEditor.h"
+#include "GmSpawnEditor.h"
 #include "OP_Magic.h"
 #include "SealStoneGameServer.h"
 #include "SealStone.h"
@@ -637,6 +638,10 @@ void killCharacter( CHARLIST *a,CHARLIST *d )
 		d->deadcount = RegularMonsterDeathCount(
 			d->Meat_amount > 0 || d->Skin_amount > 0, DEAD_NPC_COUNT_BOTTOM_);
 	}
+
+	// M4b: overlay-managed points with respawn_sec > 0 use a timer-based
+	// death->respawn delay instead of the legacy corpse/hidden countdown.
+	gmspawn::OnNpcKilled(d);
 
 	d->SetState(CON_DEATH);
 	

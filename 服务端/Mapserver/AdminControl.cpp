@@ -35,6 +35,7 @@
 #include "../Library/Shared/GmDevSelfProtocol.h"
 #include "../Library/Shared/GmDevMapProtocol.h"
 #include "HigherLayers\GmMapEditor.h"
+#include "HigherLayers\GmSpawnEditor.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
 extern int ExistHe(char *name);
@@ -1088,6 +1089,10 @@ static const char *GmDevMapOpName(unsigned short op)
     case GMDEV_MAP_OP_TILE: return "MAP_TILE_PAINT";
     case GMDEV_MAP_OP_OBJ: return "MAP_OBJ_EDIT";
     case GMDEV_MAP_OP_WARP: return "MAP_WARP_EDIT";
+    case GMDEV_MAP_OP_GROUND: return "MAP_GROUND_PAINT";
+    case GMDEV_MAP_OP_SPAWN: return "MAP_SPAWN_EDIT";
+    case GMDEV_MAP_OP_SPAWN_SYNC: return "MAP_SPAWN_SYNC";
+    case GMDEV_MAP_OP_SPAWN_GLOBAL: return "MAP_SPAWN_GLOBAL";
     case GMDEV_MAP_OP_REVERT: return "MAP_REVERT";
     case GMDEV_MAP_OP_PING: return "MAP_PING";
     default: return "MAP_EDIT";
@@ -1214,6 +1219,23 @@ void GmDevMapHandlePacket(int cn, const unsigned char *data, int size)
         GmDevMapSendAck(cn, ack, full.substr(off, n));
         return;
     }
+    if (req.op == GMDEV_MAP_OP_SPAWN_SYNC)
+    {
+        if (!gmspawn::IsReady())
+        {
+            gmdevmap::InitAck(ack, req.op, GMDEV_MAP_FAILED, req.nonce, req.seq, 0, 0);
+            GmDevMapSendAck(cn, ack, "spawn editor not ready");
+            return;
+        }
+        std::string full = gmspawn::BuildSyncText();
+        const size_t off = (size_t)req.seq;
+        if (off > full.size()) { gmdevmap::InitAck(ack, req.op, GMDEV_MAP_BAD_REQUEST, req.nonce, req.seq, (unsigned)full.size(), 0); GmDevMapSendAck(cn, ack, "bad seq"); return; }
+        size_t n = full.size() - off;
+        if (n > GMDEV_MAP_MAX_DATA) n = GMDEV_MAP_MAX_DATA;
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_OK, req.nonce, req.seq, (unsigned)full.size(), (unsigned)n);
+        GmDevMapSendAck(cn, ack, full.substr(off, n));
+        return;
+    }
     if (req.op == GMDEV_MAP_OP_PING)
     {
         gmdevmap::InitAck(ack, req.op, GMDEV_MAP_OK, req.nonce, req.seq, 5, 5);
@@ -1221,7 +1243,8 @@ void GmDevMapHandlePacket(int cn, const unsigned char *data, int size)
         return;
     }
     if (req.op != GMDEV_MAP_OP_ATTR && req.op != GMDEV_MAP_OP_TILE && req.op != GMDEV_MAP_OP_OBJ &&
-        req.op != GMDEV_MAP_OP_WARP && req.op != GMDEV_MAP_OP_REVERT)
+        req.op != GMDEV_MAP_OP_WARP && req.op != GMDEV_MAP_OP_REVERT && req.op != GMDEV_MAP_OP_GROUND &&
+        req.op != GMDEV_MAP_OP_SPAWN && req.op != GMDEV_MAP_OP_SPAWN_GLOBAL)
     {
         gmdevmap::InitAck(ack, req.op, GMDEV_MAP_UNSUPPORTED, req.nonce, req.seq, 0, 0);
         GmDevMapSendAck(cn, ack, "unsupported op");
@@ -1233,6 +1256,9 @@ void GmDevMapHandlePacket(int cn, const unsigned char *data, int size)
     else if (req.op == GMDEV_MAP_OP_TILE) ok = gmmap::ApplyTile(payload, msg, args, detail);
     else if (req.op == GMDEV_MAP_OP_OBJ) ok = gmmap::ApplyObject(payload, msg, args, detail);
     else if (req.op == GMDEV_MAP_OP_WARP) ok = gmmap::ApplyWarp(payload, msg, args, detail);
+    else if (req.op == GMDEV_MAP_OP_GROUND) ok = gmmap::ApplyGround(payload, msg, args, detail);
+    else if (req.op == GMDEV_MAP_OP_SPAWN) ok = gmspawn::ApplyMutation(payload, msg, args, detail);
+    else if (req.op == GMDEV_MAP_OP_SPAWN_GLOBAL) ok = gmspawn::ApplyGlobal(payload, msg, args, detail);
     else ok = gmmap::ApplyRevert(payload, msg, args, detail);
     const bool auditOk = AppendGmAudit(opName, charName, args.empty() ? "-" : args, ok, detail.empty() ? msg : detail);
     if (ok && auditOk)
@@ -1351,6 +1377,7 @@ void AdminControlStartFromIni()
         CreateDirectoryA(g_gmAuditDir.c_str(), NULL);
         BuildGmAuditPath();
         gmmap::LoadAtStartup(g_gmAuditDir);
+        gmspawn::LoadAtStartup(g_gmAuditDir);
         MyLog(LOG_IMPORTANT, "GmDev: GM namespace enabled (map=%s audit=%s legacyDebug=%d)", MapName, g_gmAuditPath.c_str(), g_gmAllowLegacyDebug ? 1 : 0);
     }
     else

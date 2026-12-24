@@ -15,6 +15,8 @@ void GmDevMapOnAck(const unsigned char *data, int size);
 void GmDevMapRenderWorld();
 void GmDevMapRenderHud();
 void GmDevMapExit();
+void GmDevMapApplyCamera(int &mapx, int &mapy);
 void GmDevMapMenuToggle();
 void GmDevMapMenuRevert(bool all);
+void GmDevMapMenuOpenMode(int mode);
 #endif
