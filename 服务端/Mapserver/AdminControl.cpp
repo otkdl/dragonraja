@@ -639,7 +639,12 @@ bool GmDevSelfIsGmModeOn(int cn)
 bool GmDevSelfIsHidden(int cn)
 {
     std::map<int, GmDevSelfSession>::const_iterator it = g_gmSelfSessions.find(cn);
-    return it != g_gmSelfSessions.end() && it->second.gmMode && it->second.hidden;
+    if (it == g_gmSelfSessions.end() || !it->second.gmMode || !it->second.hidden) return false;
+    // Never let a dead/stale cn keep the visibility filter active (e.g. raw
+    // disconnect before CleanUpConnection has run, or cn reuse).
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || ch->Name[0] == '\0' || it->second.charName != std::string(ch->Name)) return false;
+    return true;
 }
 
 // M2.2: area helpers implemented in HigherLayers/Area.cpp; nearby count uses
@@ -856,7 +861,7 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
         const bool wasHidden = st.hidden;
         char detail[96];
         snprintf(detail, sizeof(detail), "gm_mode=%d reason=%s hidden_cleared=%d",
-                 want ? 1 : 0, reason, (!want && wasHidden) ? 1 : 0);
+                 want ? 1 : 0, reason, wasHidden ? 1 : 0);
         // Audit first; if the audit append fails the state does not change.
         if (!AppendGmAudit(opName, charName, args, true, detail))
         {
@@ -865,9 +870,10 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
             GmDevSelfSendAck(cn, ack);
             return;
         }
-        if (!want && wasHidden)
+        if (wasHidden)
         {
-            // M2.1-fix/M2.2: closing GM mode always restores visibility first.
+            // M2.2: turning GM mode OFF restores visibility first; turning it
+            // ON also clears a stale hidden flag left by a dead/reused session.
             st.hidden = false;
             GmDevAreaSetHidden(cn, 0);
         }

@@ -90,8 +90,10 @@ extern int SearchItemByInv( int item_no, CHARLIST *ch );
 extern int HandleCommand3( t_packet *p, t_connection c[], const int cn );		// 021028 kyo
 
 extern void ResetConnectionAreaState(int cn);
+extern void GmDevSelfResetSession(int cn); // M2.2: clear gm_hidden/gmMode on disconnect
 void CleanUpConnection(short idServer)
 {
+    GmDevSelfResetSession(idServer);
     ResetCombatShotSession(idServer);	//< CSD-HK-030829
 	memset(&connections[idServer], 0, sizeof(t_connection));
 	ResetConnectionAreaState(idServer);
