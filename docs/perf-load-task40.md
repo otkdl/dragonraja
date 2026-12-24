@@ -118,6 +118,18 @@ fix2b 分段（`fix2b-cold-a` trace）：`after-sleep-1000`=21ms（原1005）；
 ### 5.3 说明：本轮 journey 的 green 探针
 `perf-journey` 的 green 探针只看屏幕中央 x 384..896。本次角色存档位置 + `Hero->sight` 使 `SetView` 把 `tox` 夹到 `LimitMapSx=140`（Hero 在屏幕 x≈893，后一局 x≈784）：x≈893 时探针 miss（green=0），但 `04-world.png` 显示主角/NPC/地图完整；换位置后 x=784 → green=90。**世界渲染正常**（截图可证），非本次修改导致（`SetView`/`map.cpp` 未改；main 5c6389b 相对 29e9494 的 map.cpp 无变化）。QA 复测 green 时如遇 0 可核对主角屏幕位置。
 
+### 5.4 QA 独立复测（task-51，通过；隔离 env quick8-test-env 7200/3300，未用共享/perf-load-client）
+
+报告 `D:\BuildTools\qa-display\REPORT-task51.md`；隔离副本 `D:\BuildTools\qa-m22\perf3`（dragon.ini 改 7200/3300/7200，exe=perf3 19128FDB）；证据 `D:\BuildTools\qa-m22\perf3-runs\`。
+
+- 冷启动（隔离，无登录）：`login_ready=2137ms`（=我方 2.18s 一致）；`async-preload-done`=30494ms（高负载下比 25.2s 长）；CPU 19.98s、peakWS 174MB；exit_ms=1604、无残留。
+- 回滚 cold（`DR_SOUND_SYNC=1`+`DR_LEGACY_BOOT_DELAYS=1`）：`login_ready=25984ms`、`sound_done=23204ms sync=True` → 回到旧同步/旧 Sleep 路径（方向正确；绝对值受环境负荷影响）。
+- **完整 journey3**（隔离 7200/3300，exit0）：`t_window_ms=2092`；world `green=94244` @ **1961ms**；红剑新位 bbox=1180,570..1279,639 / 旧区7；点击新位 diff1914→Esc 1489；min/restore 0.4/1.6/3.1s green90；Alt+Tab 出局/回 1 次 green90；`CloseMainWindow=True`、`process_still_running=False`。
+- 音效：`SND async-preload-thread-spawned dt=1756` → `async-preload-done-ok` at WinMain+19039ms → `SND_PLAY` 32 条（idx 1216/521/523/506 等）→ 预载完成后播放路径恢复。听感未验。
+- 预载中关窗（`qa-perf3-preload-close`）：window 1339ms、login 186ms 后关窗 → `SND loaded=6 stop=1` → `async-preload-done-fail`，`Close=True/process_still_running=False`、exit0，无挂起。
+- QA 为 session 后段前台锁做了**测试脚本**补丁（WM_SETTEXT 填账号 + Alt/minimize/restore 聚焦 `M22FG.dll`），产品未改；未用 `perf-load-client`/共享 3000/7100。
+- 非阻断局限（同 §6）：听感、无音频设备/初始化失败实机、预载完成前菜单静音、回滚未分单开关、同步基线世界加载引用我方数据。
+
 ## 6. 未覆盖 / 残余风险
 
 - **听感未验证**：只能从 `async-preload-done-ok` + `SND_PLAY` 路径证明初始化与播放调用恢复；需 QA/用户实听登录/菜单/世界/战斗音效。
