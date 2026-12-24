@@ -115,6 +115,8 @@ bool SendOp(unsigned short op, unsigned int arg)
     g_snap.pendingOp = op;
     g_snap.pendingSince = GetTickCount();
     g_snap.lastChange = g_snap.pendingSince;
+    g_snap.lastOp = op;
+    g_snap.payload[0] = 0;
     g_snap.state = GMDEV_SELF_STATE_PENDING;
     snprintf(g_snap.detail, sizeof(g_snap.detail), "等待服务端回执…");
     Trace("send op=%u arg=%u nonce=%u ts=%u", (unsigned)op, arg, nonce, ts);
@@ -193,15 +195,20 @@ void GmDevSelfTick()
 
 void GmDevSelfOnAck(const unsigned char *data, int size)
 {
-    if (!data || size < (int)sizeof(GmDevSelfAck))
+    // M2.2 append-only compatibility: the M2.1 ACK ends at offsetof(hidden).
+    // Old servers send that prefix (we zero-fill hidden/payload); old clients
+    // read that same prefix of our larger ACK.  Request layout is unchanged.
+    const int legacySize = (int)offsetof(GmDevSelfAck, hidden);
+    if (!data || size < legacySize)
     {
         Trace("ack bad size=%d", size);
         return;
     }
     GmDevSelfAck ack;
-    memcpy(&ack, data, sizeof(ack));
+    memset(&ack, 0, sizeof(ack));
+    memcpy(&ack, data, size < (int)sizeof(ack) ? size : (int)sizeof(ack));
     if (ack.magic != GMDEV_SELF_ACK_MAGIC || ack.version != GMDEV_SELF_VERSION ||
-        ack.op < GMDEV_OP_GM_MODE_ON || ack.op > GMDEV_OP_GM_MODE_QUERY)
+        ack.op < GMDEV_OP_GM_MODE_ON || ack.op > GMDEV_OP_GM_WHERE)
     {
         Trace("ack invalid magic/version/op");
         return;
@@ -214,6 +221,8 @@ void GmDevSelfOnAck(const unsigned char *data, int size)
     g_pending = false;
     g_snap.lastResult = ack.result;
     g_snap.gmMode = ack.gmMode ? 1 : 0;
+    g_snap.hidden = ack.hidden ? 1 : 0;
+    g_snap.lastOp = ack.op;
     g_snap.auditSeq = ack.auditSeq;
     g_snap.pendingOp = 0;
     g_snap.lastChange = GetTickCount();
@@ -225,12 +234,25 @@ void GmDevSelfOnAck(const unsigned char *data, int size)
         g_snap.detail[n] = (c >= 32 && c < 127) || c >= 0x80 ? (char)c : ' ';
     }
     g_snap.detail[n] = 0;
+    // Copy the WHO/WHERE payload only when the ACK actually contains it.
+    if (size > (int)offsetof(GmDevSelfAck, payload))
+    {
+        int pn = size - (int)offsetof(GmDevSelfAck, payload);
+        if (pn > (int)sizeof(g_snap.payload) - 1) pn = (int)sizeof(g_snap.payload) - 1;
+        if (pn > 0)
+        {
+            memcpy(g_snap.payload, ack.payload, pn);
+            g_snap.payload[pn] = 0;
+        }
+    }
+    else
+        g_snap.payload[0] = 0;
     if (ack.result == GMDEV_SELF_OK)
         g_snap.state = ack.gmMode ? GMDEV_SELF_STATE_ON : GMDEV_SELF_STATE_OFF;
     else
         g_snap.state = GMDEV_SELF_STATE_ERROR;
-    Trace("ack op=%u result=%d gm=%u seq=%u detail=%s", (unsigned)ack.op, ack.result,
-          (unsigned)ack.gmMode, ack.auditSeq, g_snap.detail);
+    Trace("ack op=%u result=%d gm=%u hidden=%u seq=%u detail=%s", (unsigned)ack.op,
+          ack.result, (unsigned)ack.gmMode, (unsigned)ack.hidden, ack.auditSeq, g_snap.detail);
 }
 
 bool GmDevSelfRequestMode(bool on, unsigned int reason)
@@ -242,6 +264,27 @@ bool GmDevSelfRequestMode(bool on, unsigned int reason)
 bool GmDevSelfQuery()
 {
     return SendOp(GMDEV_OP_GM_MODE_QUERY, GMDEV_REASON_QUERY);
+}
+
+bool GmDevSelfRequestVisibility(bool hidden)
+{
+    return SendOp(hidden ? GMDEV_OP_GM_VISIBILITY_HIDE : GMDEV_OP_GM_VISIBILITY_SHOW,
+                  GMDEV_REASON_MANUAL);
+}
+
+bool GmDevSelfRequestWho()
+{
+    return SendOp(GMDEV_OP_GM_WHO, GMDEV_REASON_QUERY);
+}
+
+bool GmDevSelfRequestWhere()
+{
+    return SendOp(GMDEV_OP_GM_WHERE, GMDEV_REASON_QUERY);
+}
+
+bool GmDevSelfHidden()
+{
+    return g_snap.hidden != 0;
 }
 
 const char *GmDevSelfStateShort()
@@ -291,6 +334,7 @@ const char *GmDevSelfResultName(int result)
     case GMDEV_SELF_AUDIT_FAILED: return "审计失败，已拒绝";
     case GMDEV_SELF_UNSUPPORTED: return "服务端不支持";
     case GMDEV_SELF_TOKEN_MISSING: return "本地/服务端缺令牌";
+    case GMDEV_SELF_NOT_IN_GM_MODE: return "GM 模式未开启";
     default: return "未知错误";
     }
 }

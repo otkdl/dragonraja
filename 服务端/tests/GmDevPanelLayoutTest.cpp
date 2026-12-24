@@ -32,13 +32,18 @@ static void TestDefaultLayout()
     CheckRect(L.soulRow, 530, 322, 346, 26, "soul");
     CheckRect(L.speedRow, 530, 354, 346, 26, "speed");
     CheckRect(L.whoRow, 530, 386, 346, 26, "who");
+    CheckRect(L.whoBtn, 530, 386, 170, 26, "whoBtn");
+    CheckRect(L.whereBtn, 706, 386, 170, 26, "whereBtn");
 
     CHECK(HitTest(L, 640, 145) == kHitTitle, "title hit");
     CHECK(HitTest(L, 876, 150) == kHitClose, "close hit (wins over title)");
     CHECK(HitTest(L, 640, 240) == kHitMode, "mode hit");
     CHECK(HitTest(L, 450, 490) == kHitRefresh, "refresh hit");
     CHECK(HitTest(L, 810, 490) == kHitHide, "hide hit");
-    CHECK(HitTest(L, 640, 310) == kHitBody, "body hit");
+    CHECK(HitTest(L, 640, 310) == kHitVisibility, "visibility hit");
+    CHECK(HitTest(L, 640, 335) == kHitBody, "body hit");
+    CHECK(HitTest(L, 600, 398) == kHitWho, "who hit");
+    CHECK(HitTest(L, 800, 398) == kHitWhere, "where hit");
     CHECK(HitTest(L, 379, 136) == kHitNone, "outside left edge");
     CHECK(HitTest(L, 900, 520) == kHitNone, "outside bottom-right");
     CHECK(HitTest(L, 900, 136) == kHitNone, "outside right edge");
@@ -116,16 +121,30 @@ static void TestCoordinateMapping()
     // Title drag: logical (L.x+100,L.y+10) maps from 1920 coords and remains title.
     MapClientToLogical((L.x + 100) * 3 / 2, (L.y + 10) * 3 / 2, 1920, 1080, lx, ly);
     CHECK(HitTest(L, lx, ly) == kHitTitle, "1920x1080 title drag hit");
+    cx = (L.whoBtn.x + L.whoBtn.w / 2) * 3 / 2;
+    cy = (L.whoBtn.y + L.whoBtn.h / 2) * 3 / 2;
+    MapClientToLogical(cx, cy, 1920, 1080, lx, ly);
+    CHECK(HitTest(L, lx, ly) == kHitWho, "1920x1080 who hit");
+    cx = (L.whereBtn.x + L.whereBtn.w / 2) * 3 / 2;
+    cy = (L.whereBtn.y + L.whereBtn.h / 2) * 3 / 2;
+    MapClientToLogical(cx, cy, 1920, 1080, lx, ly);
+    CHECK(HitTest(L, lx, ly) == kHitWhere, "1920x1080 where hit");
+    cx = (L.visibilityRow.x + L.visibilityRow.w / 2) * 3 / 2;
+    cy = (L.visibilityRow.y + L.visibilityRow.h / 2) * 3 / 2;
+    MapClientToLogical(cx, cy, 1920, 1080, lx, ly);
+    CHECK(HitTest(L, lx, ly) == kHitVisibility, "1920x1080 visibility hit");
 }
 
 static void TestRowPlaceholders()
 {
     Layout L = BuildLayout(kDefaultX, kDefaultY);
-    // Rows are covered by kHitBody (placeholders are not clickable yet).
-    CHECK(HitTest(L, L.visibilityRow.x + 10, L.visibilityRow.y + 10) == kHitBody, "visibility row body");
+    // M2.2: visibility row + WHO/WHERE halves are clickable; soul/speed are placeholders.
+    CHECK(HitTest(L, L.visibilityRow.x + 10, L.visibilityRow.y + 10) == kHitVisibility, "visibility row clickable");
     CHECK(HitTest(L, L.soulRow.x + 10, L.soulRow.y + 10) == kHitBody, "soul row body");
     CHECK(HitTest(L, L.speedRow.x + 10, L.speedRow.y + 10) == kHitBody, "speed row body");
-    CHECK(HitTest(L, L.whoRow.x + 10, L.whoRow.y + 10) == kHitBody, "who row body");
+    CHECK(HitTest(L, L.whoBtn.x + 10, L.whoBtn.y + 10) == kHitWho, "who btn hit");
+    CHECK(HitTest(L, L.whereBtn.x + 10, L.whereBtn.y + 10) == kHitWhere, "where btn hit");
+    CHECK(HitTest(L, L.whoBtn.x + L.whoBtn.w + 2, L.whoRow.y + 10) == kHitBody, "who/where gap is body");
 }
 
 int main()

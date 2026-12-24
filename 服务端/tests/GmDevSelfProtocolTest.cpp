@@ -1,4 +1,4 @@
-﻿// GmDevSelfProtocolTest.cpp -- M2.0/M2.1 isolated self-test for the GM
+// GmDevSelfProtocolTest.cpp -- M2.0/M2.1 isolated self-test for the GM
 // self-operation protocol (token HMAC on own game connection) and the minimal
 // server GM_MODE state/ack/audit path.  Compiles real AdminControl.cpp with
 // tiny MapServer stubs; no full MapServer / DB / network needed.
@@ -81,6 +81,20 @@ extern void AdminControlStop();
 extern void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size);
 extern void GmDevSelfResetSession(int cn);
 extern bool GmDevSelfIsGmModeOn(int cn);
+extern bool GmDevSelfIsHidden(int cn);
+
+// M2.2 Area.cpp helpers stubbed for the AdminControl unit (record last calls).
+int g_areaHiddenCalls = 0;
+int g_areaHiddenLastCn = -1;
+int g_areaHiddenLast = -1;
+int GmDevAreaSetHidden(int cn, int hidden)
+{
+    g_areaHiddenCalls++;
+    g_areaHiddenLastCn = cn;
+    g_areaHiddenLast = hidden;
+    return 1;
+}
+int GetConnectionAreaHighWater(int cn) { (void)cn; return 0; }
 
 namespace {
 
@@ -217,7 +231,7 @@ int main(int argc, char **argv)
         Check(gmdev::VerifyRequest(r, TOKEN1.c_str()), "signed request verifies");
         r.arg ^= 1;
         Check(!gmdev::VerifyRequest(r, TOKEN1.c_str()), "tampered arg fails HMAC");
-        Check(sizeof(GmDevSelfRequest) == 52 && sizeof(GmDevSelfAck) == 92, "wire struct sizes packed");
+        Check(sizeof(GmDevSelfRequest) == 52 && sizeof(GmDevSelfAck) == 1120, "wire struct sizes packed");
         Check(sizeof(GmDevSelfRequest) <= MAX_PACKET_SIZE && sizeof(GmDevSelfAck) <= MAX_PACKET_SIZE, "wire structs fit t_packet");
     }
 
@@ -234,7 +248,7 @@ int main(int argc, char **argv)
         std::string audit = ReadFileText(g_auditFile);
         Check(CountLines(audit) == 1, "one audited self request");
         Check(Contains(audit, "\"op\":\"GM_MODE_ON\"") && Contains(audit, "\"target\":\"GMTest\"") &&
-              Contains(audit, "reason=default-on") && Contains(audit, "\"detail\":\"gm_mode=1 reason=default-on\""),
+              Contains(audit, "reason=default-on") && Contains(audit, "\"detail\":\"gm_mode=1 reason=default-on hidden_cleared=0\""),
               "audit GM_MODE_ON target/reason/detail");
         Check(!Contains(audit, TOKEN1), "audit has no token");
         Check(GmDevShouldBlockLegacyCmd(CMD_USE_GM_TOOL), "legacy CMD gate still default-closed");
@@ -276,6 +290,46 @@ int main(int argc, char **argv)
         Check(!GmDevSelfIsGmModeOn(TEST_CN), "session reset clears gmMode");
         GmDevSelfAck q2 = SendReq(TEST_CN, GMDEV_OP_GM_MODE_QUERY, GMDEV_REASON_QUERY, 1008, (unsigned int)time(NULL), TOKEN1, false);
         Check(q2.result == GMDEV_SELF_OK && q2.gmMode == 0, "after session reset QUERY -> off");
+
+        // ---- M2.2: WHO/WHERE read-only + independent visibility -------------
+        GmDevSelfAck v0 = SendReq(TEST_CN, GMDEV_OP_GM_VISIBILITY_HIDE, GMDEV_REASON_MANUAL, 1101, (unsigned int)time(NULL), TOKEN1, false);
+        Check(v0.result == GMDEV_SELF_NOT_IN_GM_MODE && !GmDevSelfIsHidden(TEST_CN), "visibility refused when GM mode off");
+        Check(Contains(ReadFileText(g_auditFile), "\"detail\":\"NOT_IN_GM_MODE\""), "NOT_IN_GM_MODE audited");
+        GmDevSelfAck on3 = SendReq(TEST_CN, GMDEV_OP_GM_MODE_ON, GMDEV_REASON_MANUAL, 1102, (unsigned int)time(NULL), TOKEN1, false);
+        Check(on3.result == GMDEV_SELF_OK && on3.hidden == 0 && GmDevSelfIsGmModeOn(TEST_CN), "re-ON -> hidden=0");
+        GmDevSelfAck who = SendReq(TEST_CN, GMDEV_OP_GM_WHO, GMDEV_REASON_QUERY, 1103, (unsigned int)time(NULL), TOKEN1, false);
+        Check(who.result == GMDEV_SELF_OK && Contains(who.payload, "self\tGMTest\t0\t0\t0") &&
+              Contains(who.payload, "player\tGMTest\t0\t0\t1\t0") && Contains(who.payload, "count\t1"),
+              "WHO payload: self + player + count");
+        Check(Contains(ReadFileText(g_auditFile), "\"op\":\"GM_WHO\"") && Contains(ReadFileText(g_auditFile), "who count=1"), "WHO audited by count only");
+        GmDevSelfAck whe = SendReq(TEST_CN, GMDEV_OP_GM_WHERE, GMDEV_REASON_QUERY, 1104, (unsigned int)time(NULL), TOKEN1, false);
+        Check(whe.result == GMDEV_SELF_OK && Contains(whe.payload, "map\tMA-IN") &&
+              Contains(whe.payload, "self\tGMTest") && Contains(whe.payload, "x\t0") &&
+              Contains(whe.payload, "hidden\t0") && Contains(whe.payload, "gm\t1"), "WHERE payload self/map/coords/state");
+        Check(Contains(ReadFileText(g_auditFile), "\"op\":\"GM_WHERE\"") && Contains(ReadFileText(g_auditFile), "where x=0 y=0"), "WHERE audited");
+        GmDevSelfAck hid = SendReq(TEST_CN, GMDEV_OP_GM_VISIBILITY_HIDE, GMDEV_REASON_MANUAL, 1105, (unsigned int)time(NULL), TOKEN1, false);
+        Check(hid.result == GMDEV_SELF_OK && hid.hidden == 1 && GmDevSelfIsHidden(TEST_CN), "GM_VISIBILITY_HIDE -> hidden=1");
+        Check(g_areaHiddenLastCn == TEST_CN && g_areaHiddenLast == 1, "area hide applied to sender cn only");
+        Check(Contains(ReadFileText(g_auditFile), "\"op\":\"GM_VISIBILITY_HIDE\"") &&
+              Contains(ReadFileText(g_auditFile), "hidden=1 nearby=0"), "visibility hide audited with nearby");
+        GmDevSelfAck qh = SendReq(TEST_CN, GMDEV_OP_GM_MODE_QUERY, GMDEV_REASON_QUERY, 1106, (unsigned int)time(NULL), TOKEN1, false);
+        Check(qh.result == GMDEV_SELF_OK && qh.hidden == 1 && qh.gmMode == 1, "QUERY reports hidden=1");
+        GmDevSelfAck whoH = SendReq(TEST_CN, GMDEV_OP_GM_WHO, GMDEV_REASON_QUERY, 1107, (unsigned int)time(NULL), TOKEN1, false);
+        Check(Contains(whoH.payload, "self\tGMTest\t0\t0\t1") && Contains(whoH.payload, "\t1\n"), "WHO marks hidden self");
+        GmDevSelfAck dupH = SendReq(TEST_CN, GMDEV_OP_GM_VISIBILITY_HIDE, GMDEV_REASON_MANUAL, 1108, (unsigned int)time(NULL), TOKEN1, false);
+        Check(dupH.result == GMDEV_SELF_OK && dupH.hidden == 1 && Contains(dupH.detail, "already"), "hide idempotent");
+        GmDevSelfAck offH = SendReq(TEST_CN, GMDEV_OP_GM_MODE_OFF, GMDEV_REASON_MANUAL, 1109, (unsigned int)time(NULL), TOKEN1, false);
+        Check(offH.result == GMDEV_SELF_OK && offH.hidden == 0 && !GmDevSelfIsHidden(TEST_CN), "GM_MODE_OFF auto-clears hidden");
+        Check(g_areaHiddenLastCn == TEST_CN && g_areaHiddenLast == 0, "GM_MODE_OFF restores area visibility");
+        Check(Contains(ReadFileText(g_auditFile), "hidden_cleared=1"), "OFF audit records hidden cleanup");
+        GmDevSelfAck on4 = SendReq(TEST_CN, GMDEV_OP_GM_MODE_ON, GMDEV_REASON_MANUAL, 1110, (unsigned int)time(NULL), TOKEN1, false);
+        GmDevSelfAck hid2 = SendReq(TEST_CN, GMDEV_OP_GM_VISIBILITY_HIDE, GMDEV_REASON_MANUAL, 1111, (unsigned int)time(NULL), TOKEN1, false);
+        Check(on4.result == GMDEV_SELF_OK && hid2.result == GMDEV_SELF_OK && GmDevSelfIsHidden(TEST_CN), "hide again before reset");
+        GmDevSelfResetSession(TEST_CN);
+        Check(!GmDevSelfIsHidden(TEST_CN) && !GmDevSelfIsGmModeOn(TEST_CN), "session reset clears hidden + gmMode");
+        GmDevSelfAck unk = SendReq(TEST_CN, (unsigned short)99, 0, 1112, (unsigned int)time(NULL), TOKEN1, false);
+        Check(unk.result == GMDEV_SELF_UNSUPPORTED && !GmDevSelfIsGmModeOn(TEST_CN), "unknown op rejected");
+        Check(Contains(ReadFileText(g_auditFile), "\"detail\":\"UNSUPPORTED_OP\""), "unknown op audited");
 
         std::string audit2 = ReadFileText(g_auditFile);
         Check(!Contains(audit2, TOKEN1), "no token in accumulated audit");

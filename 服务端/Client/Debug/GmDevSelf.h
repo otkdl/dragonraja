@@ -20,11 +20,14 @@ struct GmDevSelfSnapshot
     int state;
     int lastResult;
     int gmMode;
+    int hidden;                    // M2.2 independent gm_hidden (0/1)
+    unsigned int lastOp;           // last sent/acked self op (M2.2 UI)
     unsigned int auditSeq;
     unsigned int pendingOp;
     unsigned int pendingSince;
     unsigned long lastChange;
     char detail[64];
+    char payload[1024];            // WHO/WHERE tab/newline text (M2.2)
 };
 
 // Called every game frame (GameProc).  Detects entering/leaving the world or a
@@ -39,6 +42,10 @@ void GmDevSelfOnAck(const unsigned char *data, int size);
 // (pending request / no GM config / no world); server results arrive via ACK.
 bool GmDevSelfRequestMode(bool on, unsigned int reason);
 bool GmDevSelfQuery();
+bool GmDevSelfRequestVisibility(bool hidden); // M2.2 HIDE / SHOW
+bool GmDevSelfRequestWho();                   // M2.2 read-only
+bool GmDevSelfRequestWhere();                 // M2.2 read-only
+bool GmDevSelfHidden();                       // M2.2 panel state
 
 const GmDevSelfSnapshot &GmDevSelfGet();
 const char *GmDevSelfStateShort();     // 开 / 关 / 待确认 / 未确认 / 出错 / 未启用
