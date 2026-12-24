@@ -839,6 +839,8 @@ public:
 	int	feeltype;
 	
 	bool hunter_target;		// ���� ����� ������̴� �ƴϴ�, 	// 0807 YGI
+	// task-72: server-synced actual level for hover tooltip (0=unknown/invalid; never template/player)
+	int	actualLevel;
 	BYTE lv;//Level
 	char class_type;// Ŭ����
 	

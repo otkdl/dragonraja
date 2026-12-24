@@ -122,6 +122,36 @@ DWORD Movetime;
 
 LPCHARACTER MouseCheckCharacterName;  //  마우스에 의해 선택되는 
 
+// ---- task-72: hover target actual level (Lv.12 name / Lv.? name) ----
+// actualLevel is populated only from the server's appended NPC_ADD nLevel
+// (RecvNpcAdd). Players / unknown / invalid => no level or Lv.?.
+static int HoverActualLevelValue(LPCHARACTER ch)
+{
+	if (ch == NULL || ch->type == SPRITETYPE_CHARACTER) return 0;
+	const int lv = ch->actualLevel;
+	return (lv >= 1 && lv <= 1000) ? lv : 0;
+}
+static void HoverLevelPrefix(char *out, size_t outSize, LPCHARACTER ch)
+{
+	const int lv = HoverActualLevelValue(ch);
+	if (lv > 0) snprintf(out, outSize, "Lv.%d", lv);
+	else snprintf(out, outSize, "Lv.?");
+	out[outSize - 1] = 0;
+}
+static int HoverClampTextX(int x, int textBytes)
+{
+	const int width = ClientWidth();
+	int w = textBytes * FONTSIZE_;
+	if (w > width - 4) w = width - 4;
+	if (x > width - 2 - w) x = width - 2 - w;
+	if (x < 2) x = 2;
+	return x;
+}
+static int HoverClampTextY(int y)
+{
+	return (y < 2) ? 2 : y;
+}
+
 
 
 
@@ -3753,33 +3783,62 @@ void DisplaySprite_Character(int &x,int &y,LPCHARACTER ch,LPORDERTABLE o)//02110
 			}
 			else			
 			{
-				if (ch->nRace != HUMAN)	
+				if (ch->nRace != HUMAN)
 				{
 					EatRearWhiteChar(g_infNpc[ch->sprno].szName);
-					//::HprintBold( x -tttx+ 10, y-4-15-ch->height , RGB( 0, 0xff, 0 ),0, "%s(Lv:%d)", MonsterName[ ch->sprno].name, ch->lv );		// 0808 YGI NPC
 					const int nBaseX = x - tttx + 10;
 					const int nBaseY = y - ch->height - 19;
+					const char *npcName = g_infNpc[ch->sprno].szName;
 
-					if (ch->nAttr == AT_NORMAL)
-					{	// 기본 속성
-						HprintBold(nBaseX, nBaseY, RGB(0xff, 0xff, 0), 0, "%s", g_infNpc[ch->sprno].szName);
+					if (ch->type != SPRITETYPE_CHARACTER)
+					{
+						char lvPrefix[24];
+						HoverLevelPrefix(lvPrefix, sizeof(lvPrefix), ch);
+
+						if (ch->nAttr == AT_NORMAL)
+						{
+							char line[192];
+							snprintf(line, sizeof(line), "%s %s", lvPrefix, npcName);
+							const int dx = HoverClampTextX(nBaseX, (int)strlen(line));
+							const int dy = HoverClampTextY(nBaseY);
+							HprintBold(dx, dy, RGB(0xff, 0xff, 0), 0, "%s", line);
+						}
+						else
+						{
+							const char *attr = lan->OutputMessage(4, 190 + ch->nAttr);
+							const int totalBytes = (int)strlen(lvPrefix) + 1 + (int)strlen(attr) + (int)strlen(npcName);
+							const int dx = HoverClampTextX(nBaseX, totalBytes);
+							const int dy = HoverClampTextY(nBaseY);
+							HprintBold(dx, dy, RGB(0xff, 0xff, 0), 0, "%s ", lvPrefix);
+							HprintBold(dx + ((int)strlen(lvPrefix) + 1) * FONTSIZE_, dy, RGB(0xff, 0, 0), 0, "%s", attr);
+							HprintBold(dx + ((int)strlen(lvPrefix) + 1 + (int)strlen(attr)) * FONTSIZE_, dy, RGB(0xff, 0xff, 0), 0, "%s", npcName);
+						}
+					}
+					else if (ch->nAttr == AT_NORMAL)
+					{
+						HprintBold(nBaseX, nBaseY, RGB(0xff, 0xff, 0), 0, "%s", npcName);
 					}
 					else
 					{
 						const int nName = 190 + ch->nAttr;
 						const int nOffset = (strlen(lan->OutputMessage(4, nName)) + 1)*FONTSIZE_;
 						HprintBold(nBaseX, nBaseY, RGB(0xff, 0, 0), 0, "%s", lan->OutputMessage(4, nName));
-						HprintBold(nBaseX + nOffset, nBaseY, RGB(0xff, 0xff, 0), 0, "%s", g_infNpc[ch->sprno].szName);
+						HprintBold(nBaseX + nOffset, nBaseY, RGB(0xff, 0xff, 0), 0, "%s", npcName);
 					}
 				}
 				// Tamming된 Character
-				if (ch->HostName[0]) 
 				{
-					HprintBold( x -tttx+ 10, y-4 - ch->height , RGB( 100, 100, 0xff ),0, "%s(%s)", ch->name, ch->HostName );
-				}
-				else
-				{
-					HprintBold( x -tttx+ 10, y-4 - ch->height , RGB( 0xff, 0xff, 0xff ),0, "%s", ch->name );
+					// task-72: non-player human-type entity (NPC/pet etc): Lv.X + name(HostName)
+					char lvPrefix[24];
+					char line[192];
+					HoverLevelPrefix(lvPrefix, sizeof(lvPrefix), ch);
+					if (ch->HostName[0])
+						snprintf(line, sizeof(line), "%s %s(%s)", lvPrefix, ch->name, ch->HostName);
+					else
+						snprintf(line, sizeof(line), "%s %s", lvPrefix, ch->name);
+					const int dx = HoverClampTextX(x - tttx + 10, (int)strlen(line));
+					const int dy = HoverClampTextY(y - 4 - ch->height + ttty);
+					HprintBold(dx, dy, ch->HostName[0] ? RGB(100, 100, 0xff) : RGB(0xff, 0xff, 0xff), 0, "%s", line);
 				}
 			}
 		}	//> CSD-031013
@@ -4313,14 +4372,21 @@ void DisplaySpriteCeiling( void )
 						gmNameOff2 = GmDevVisual_NamePrefixWidth(ch);
 						if( gmNameOff2 ) GmDevVisual_DrawNamePrefix( x -tttx+ 10, y-4 - ch->height, ch );
 #endif
-						if( ch->HostName[0] ) //  Tamming된 Character.
+						if (ch->type != SPRITETYPE_CHARACTER)
+						{
+							char lvPrefix[24];
+							char line[192];
+							HoverLevelPrefix(lvPrefix, sizeof(lvPrefix), ch);
+							if (ch->HostName[0])
+								snprintf(line, sizeof(line), "%s %s(%s)", lvPrefix, ch->name, ch->HostName);
+							else
+								snprintf(line, sizeof(line), "%s %s", lvPrefix, ch->name);
+							const int dx = HoverClampTextX(x - tttx + 10 + gmNameOff2, (int)strlen(line));
+							HprintBold(dx, HoverClampTextY(y - 4 - ch->height), ch->HostName[0] ? RGB(100, 100, 0xff) : RGB(0xff, 0xff, 0xff), 0, "%s", line);
+						}
+						else if( ch->HostName[0] ) //  Tamming
 						{
 							HprintBold( x -tttx+ 10 + gmNameOff2, y-4 - ch->height , RGB( 100, 100, 0xff ),0, "%s(%s)", ch->name, ch->HostName );
-							if( strcmp( ch->HostName, Hero->HostName ) == 0 )
-							{
-								//  내 동물에 대한 레벨을 보여준다. 
-							}
-
 						}
 						else
 						{

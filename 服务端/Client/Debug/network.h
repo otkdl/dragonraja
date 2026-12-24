@@ -657,6 +657,12 @@ struct t_server_npc_add
 	DWORD nViewType:4;
 	DWORD nAttr:4;
 	DWORD nRace:4;
+
+	// task-72 / NpcLevelSyncProtocol.h: appended to the legacy 16-byte NPC add.
+	// Old clients read only the 16-byte prefix; new clients read these only when
+	// the packet payload size is >= NPC_LEVEL_ADD_FULL_SIZE (20).
+	WORD nLevel;          // actual entity level 1..1000; 0 = unknown/invalid
+	WORD nLevelReserved;  // reserved, 0
 };	//> CSD-0304198
 
 typedef struct server_npc_remove

@@ -2589,6 +2589,7 @@ BOOL AddCharacter( LPCHARACTERLIST lpCharacterList, LPCHARACTER ch, LPGPCHARINFO
 	MemAlloc( lpNew, sizeof( CHARACTER ) );
 	
 	lpNew->type				= gpch->type;
+	lpNew->actualLevel = 0; // task-72: hover level unknown until server sync
 	lpNew->id				= gpch->id;
 	lpNew->sprno 			= gpch->sprno;
 	lpNew->mutant			= gpch->mutant;		// 0810 KHS

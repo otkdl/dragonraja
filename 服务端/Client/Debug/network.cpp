@@ -16,6 +16,7 @@
 #include "../../Library/Shared/AutoPlayProtocol.h"
 #include "../../Library/Shared/CombatShotProtocol.h"
 #include "../../Library/Shared/PacketSafety.h"
+#include "../../Library/Shared/NpcLevelSyncProtocol.h"
 #include "String.h"
 #include <stdlib.h>//010707 lsw
 #include "mmsystem.h"														
@@ -1522,9 +1523,17 @@ int	SendUserRemove( void )
 	return( 1 );
 }	
 
-void RecvNpcAdd( t_server_npc_add *p )
+void RecvNpcAdd( t_server_npc_add *p, int payloadSize )
 {	//< CSD-030419
 	LPCHARACTER ch = ReturnCharacterPoint(p->idNpc);
+	// task-72: appended WORD nLevel is only valid when the new-server payload is
+	// 20 bytes. Legacy 16-byte packets and 0/out-of-range values => unknown (Lv.?).
+	int actualLevel = NPC_LEVEL_UNKNOWN;
+	if (payloadSize >= NPC_LEVEL_ADD_FULL_SIZE)
+	{
+		const WORD lv = p->nLevel;
+		if (NpcLevelSyncIsValid((int)lv)) actualLevel = (int)lv;
+	}
 
 	if (ch != NULL)
 	{
@@ -1605,6 +1614,10 @@ void RecvNpcAdd( t_server_npc_add *p )
 	gpCharInfo.nk6 = 0;
 	
 	AddCharacter(&g_CharacterList, g_CharacterList.lpLast, &gpCharInfo);
+	{
+		LPCHARACTER added = ReturnCharacterPoint(p->idNpc);
+		if (added) added->actualLevel = actualLevel;
+	}
 	
 	++NPCCOUNT;
 	
@@ -3021,7 +3034,7 @@ int HandleCommand( t_connection *c )
 			}
 		case CMD_NPC_ADD:
 			{
-				RecvNpcAdd( &packet.u.server_npc_add );
+				RecvNpcAdd( &packet.u.server_npc_add, (int)packet.h.header.size );
 				break;
 			}
 		case CMD_NPC_REMOVE:
