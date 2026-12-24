@@ -1,5 +1,15 @@
 ﻿# 更新记录
 
+## 2026-12-25（新需求批次：悬停等级 / 倍率 100 倍 / 缩略图 / Help / NPC 原型 / 佣兵首切）
+
+- **悬停等级**（`3788542`/`4ac8d1e`/`bfd337e`）：`t_server_npc_add` 16→20B 追加实际等级 `WORD nLevel`；客户端非玩家 `Lv.X 野鼠` / 未知 `Lv.?`，归属行/血条保留，玩家不显示；旧服/旧客户端兼容；QA 核心通过（残余：边缘、淡出延迟、部分实体未实拍、1920）。
+- **倍率 100 倍**（`43a31e0`）：三项 10–10000 / 工作四项 10–1000、按 key 校验、经验饱和拆分、`DropDrawsSafetyCap` 默认 10000/0 关、金币/产出 helper 拆清；测试 + 隔离启动验证通过；RajaGM 按项上限/拒绝/审计/自测（196）。
+- **RajaGM 缩略图**（`CspIconDecoder/ItemIconCache/...`）：P0 槽位/编辑区/选择器 32×32；Image_Number 直读；缺图 31 中性占位；自测 57；只读 DB/资源。
+- **Help 编辑器**：`small_tips.txt` 专用（81页/33索引/≤12行/GBK/CRLF/颜色/工作副本/备份回滚审计），自测 174；共享未改。
+- **NPC L0 原型**：`D:\DragonRajaGM\map-npc-proto` 底图+NPC 标记+全量 catalog；只读；未定位 4,360/10 口径返修中（数据层确认 4,360/10）。
+- **佣兵第一切片**（分支未合 main，`3951824`→`4ca84b5`）：持久化/雇佣/跟随/怪可选/归属/独立经验/升级/复活/审计/SQL；隔离实机 QA 见报告；UI/技能/盗取未完成。
+- **合并/部署**：main `c444863`（含 hover+rates）；合并版 MapServer `3FC201361CD725E48B9331746DE033AB234EF7374AB6864D72E208D9DE058D39` 已部署共享 98 图（4 运行图重启）；共享客户端 `A5B1E156…`；RajaGM app DLL `054BA094…`；QA `REPORT-task80.md`；主控排期 `D:\DragonRajaGM\docs\BATCH-2026-12-25-主控排期与决策.md`。
+
 ## 2026-12-25（M4b-fix：方向键移镜头时地面/前景同步移动）
 
 - 问题：F10 编辑模式方向键只改了 `Mapx/Mapy`（物件、人物、属性叠加、光标跟随），`MapDisplay` 仍以 `g_Map.x/oX` 为原点画地面/roof/front，`smallmap_CalcOrder` 的 front 层 tile 也仍取 `g_Map.x/y` 范围，导致地面不动、标记漂移，无法判断落笔位置。

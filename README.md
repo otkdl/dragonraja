@@ -46,6 +46,19 @@
 - **边界**：F10 前需 GM ON；F10 装备热键已加 `SmallMenu` 守卫；F9/Esc 兼容；**顶部 GM 菜单**也有「打开/关闭地图编辑（F10）」「还原上次地图修改（Z）」「恢复原始地图（Shift+Z）」「切换自绘/原生外观」；F10 走 `WM_SYSKEYDOWN` 修复真实键盘；仅视觉物件，服务端门/箱等留待 M4a-2；未与 RajaGM / AppearanceTool / 离线地图编辑器整合；核心实机已验（F9 自动 GM ON / 光标跟手 / F10 真实键盘进入、属性·地块·传送点新增 / Z·Shift+Z / 审计 / 自绘与原版外观切换）；MapObject、踩点触发、禁攻禁魔战斗拒绝、重进持久化待补测。
 - 更多：[M4a 游戏内地图编辑说明](docs/GM-M4a-游戏内地图编辑-说明.md) · [CHANGELOG](CHANGELOG.md)。
 
+
+### 2026-12-25 新需求批次（悬停等级 / 倍率 100 倍 / 缩略图 / Help / NPC 原型 / 佣兵首切）
+
+按 `D:\DragonRajaGM\docs\主控执行交接-开发需求总包-2026-12-25.md` 的 6 项需求；主控排期/拍板/证据见 `D:\DragonRajaGM\docs\BATCH-2026-12-25-主控排期与决策.md` 与本批交付报告。
+
+- **悬停非玩家实际等级**：沿用现有 `CMD_NPC_ADD`，`t_server_npc_add` 16→20B 尾部追加 `WORD nLevel`（实际等级 1..1000，0=未知）+ reserved；旧客户端忽略、新客户端 `header.size>=20` 才读；旧服→`Lv.?`。客户端仅非人型怪物种名行 `Lv.7 野鼠`、human NPC `Lv.X name`，归属/副名（`Obsam` 等）与红血条原样；玩家不显示；`NpcLevelSyncTest` + 隔离实机（鼠/牛同模板不同实际等级/旧服/旧客户端）验证；证据 `D:\BuildTools\qa-batch\REPORT-task80.md`。
+- **倍率三项上限 100 倍**：`CombatExperiencePercent`/`NpcDropDrawPercent`/`GoldDropPercent` 10–10000；工作四项维持 10–1000；按 key 校验、非法阻断报项名；经验饱和拆分/满级溢出丢弃；掉落安全阀 `DropDrawsSafetyCap` 默认 10000、0 关；金币/工作产出 helper 拆清；`OperationsRatesTest/WiringTest/FeaturePortSafety/OperationsRatesStartupTest` 全 PASS；真实 98 INI 未自动改；RajaGM 倍率页按项上限/拒绝不写/确认审计/196 项自测通过。
+- **RajaGM 物品/装备缩略图 P0**：槽位表/编辑区/物品选择器 32×32 图标；`itemdata\%07d.csp` + 11 表 `Image_Number`（禁止 item_no*100）；缺图 31/1487 有图 中性占位；缓存/异步/只读 DB/资源；`--selftest-icons` 57 项 PASS。
+- **Help 编辑器**：仅 `small_tips.txt`（81 页/33 索引/≤12 行/前 33 行关键词/GBK/CRLF/颜色标签/页序权威）；工作副本默认不写共享；备份/diff/原子替换/回滚/审计；`--selftest-help` 174 项 PASS；共享 small_tips 未改。
+- **NPC 任务编辑器 L0 只读原型**：`D:\DragonRajaGM\map-npc-proto`（`start_proto.cmd`/`index.html` 无依赖）；NORTHERN_W 底图+NPC 标记（261 点、22 脚本、13 任务）+ 全量 94 图 catalog（16,281 点）；只读，无写 `.skb/.zs/DB`；数据设计 `docs\DATA_DESIGN.md`。
+- **佣兵系统第一切片（隔离分支 feature/batch-mercenary，未合 main）**：四职业数据模型、持久化、`/merc`+`GM MERC`、跟随/怪物可选佣兵/反击/归属主人、独立经验 25%（不受 100 倍）、升级/技能记录、阵亡→医院复活保留、每角色 1；显式 SQL+回滚（AutoMigrate 默认 0）；隔离实机验收见 `D:\DragonRajaGM\docs\MERC-task79-第一切片报告-20261225.md` 与 QA 结果；UI/职业技能/盗取等为 M1/M2 未完成。
+- 共享部署（2026-12-25 02:53）：合并版 MapServer `3FC20136…`（hover+rates；带 ODBC DSN patch）替换 98 张图并重启 4 张运行图；`gm-client\dragonraja-gm.exe` = `A5B1E156…`（hover 客户端）；备份 `D:\DragonRajaServer\backups\batch-20261225\`、`gm-client\dragonraja-gm.exe.0EDDB9C2-pre-batch.bak`；RajaGM app 最终 DLL `054BA094…`（rates+icons+Help）。未验/残余见交付报告。
+
 ### M4b · 地图编辑增强（地表纹理 / 物件替换 / 刷怪点）
 
 在 M4a 的 F10 地图编辑上增量：**方向键（Shift 加速）移动镜头、退出回正**；`Tab` 循环 `属性 → 地块 → 物件 → 传送点 → 地表纹理 → 刷怪点`；顶部 GM 菜单新增 `物件替换/复制（F10）`、`地表纹理绘制（F10）`、`刷怪点编辑（F10）` 入口。
