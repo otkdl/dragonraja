@@ -25,6 +25,7 @@
 #include "menudef2.h"			//020802 lsw
 #include "chat.h"
 #include "TextOutMgr.h"			//020828 lsw
+#include "WideStartUi.h"
 #include "FrameMgr.h" //030703 lsw
 extern void SWD_LOGON_Clicked(const int nMenuIndex);
 extern bool PutTestAnimation(const int iGender, const int iClass, const DWORD dwBodyRGB, DWORD dwLineRGB );
@@ -368,7 +369,7 @@ void MP3( int n, int ing )
 	}
 	
 	DWORD	dwStatus;
-	if( !g_SoundInfo.lpDirectSoundBuffer[ n ] ) 
+	if( !g_SoundInfo.bInitialized || !g_SoundInfo.lpDirectSoundBuffer[ n ] ) 
 	{
 		PlayListAutoSounds( n, 0, 0, ing );
 		return;
@@ -822,10 +823,12 @@ void SetCharacterData()
 void StartMenuSetting()
 {
 	int i;
+	WideTrace("STARTSET", "start");
 	
 	
 	SCharSource = SCharSource1;
 	InitStartMenu();
+	WideTrace("STARTSET", "after-InitStartMenu");
 	g_StartMenuOn = true;
 	character_active = 0;
 	
@@ -836,16 +839,20 @@ void StartMenuSetting()
 	}
 
 	StartMenuSet();
-	CommonMenuSet();  //크기가 작은 메뉴들을 초기화
+	WideTrace("STARTSET", "after-StartMenuSet");
+	CommonMenuSet();
+	WideTrace("STARTSET", "after-CommonMenuSet");  //크기가 작은 메뉴들을 초기화
 
 	if( SysInfo.notconectserver ) LoadCh[0] = SCharacterData;
 
 	LoadHangulEnglishFont( "./data/han.fnt", "./data/eng.fnt" );
+	WideTrace("STARTSET", "after-LoadHangulEnglishFont");
 	HangulOutputArea( 0, SCREEN_WIDTH-1, 0, SCREEN_HEIGHT-1);
 	// The startup loading splash was centered for the old 4:3 canvas. Clear the
 	// complete native canvas before drawing the first/next start-menu frame;
 	// otherwise the old splash remains visible around the opaque 800-class art.
 	EraseScreen( &g_DirectDrawInfo, RGB( 0x00, 0x00, 0x00 ) );
+	WideTrace("STARTSET", "after-EraseScreen");
 
 	SCharSource.nCharacterData[FACE] = -1;		// 처음 설정에 -1;
 	QuitFlag = 0;

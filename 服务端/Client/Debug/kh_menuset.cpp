@@ -2,6 +2,7 @@
 #include <ddraw.h>
 #include "Hangul.h"
 #include "dragon.h"
+#include "WideStartUi.h"
 #include "Menu.h"
 #include "Hong_Sprite.h"
 #include "SmallMenuSet.h"
@@ -9875,9 +9876,13 @@ void DisplayRareExplain(const int x,const int y,int &iCount , int &iReultLineCou
 
 void CallLoginMenu(const bool bForceLoginActive)
 {//021021 lsw
+	WideTrace("LOGINMENU", "start");
 	::Release( &connections );	// 초기화
+	WideTrace("LOGINMENU", "after-Release");
 	::Initialize();
-	::Sleep(1000);
+	WideTrace("LOGINMENU", "after-Initialize");
+	::Sleep( DrBootDelay(1000) );
+	WideTrace("LOGINMENU", "after-Sleep");
 #ifdef _DEBUG
 	if(!bForceLoginActive)//true가 들어오면 릴리즈모드와 똑같이 동작
 	{

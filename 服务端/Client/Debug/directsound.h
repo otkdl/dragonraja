@@ -105,6 +105,7 @@ extern void		AdjustSounds( int index, int volume, bool loop=0);
 
 extern BOOL		LoadSoundList( void );
 extern BOOL		InitSfx( HWND hWnd );
+extern BOOL		InitSfxAsync( HWND hWnd );
 extern void		FreeSfx( void );
 extern BOOL		InitGlobals( HWND hWnd );
 extern void		FreeGlobals( void );
