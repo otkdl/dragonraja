@@ -341,14 +341,14 @@ extern int InitMapInfo(t_MapInfo T[]); // CSD-030516
 int InitDRMapServerDatas(void)
 {
     if (!InitializeOperationsRates()) {
-        MyLog(LOG_FATAL, "Invalid Operations rates in MapServer.ini (valid percent: 10..1000)");
+        MyLog(LOG_FATAL, "Invalid Operations rates in MapServer.ini: %s", OperationsRatesLastError());
         return 0;
     }
-    MyLog(LOG_NORMAL, "Operations rates: combat=%d%% npc-draws=%d%% gold=%d%% work-exp=%d%% work-success=%d%% work-output=%d%% work-speed=%d%%",
+    MyLog(LOG_NORMAL, "Operations rates: combat=%d%% npc-draws=%d%% gold=%d%% work-exp=%d%% work-success=%d%% work-output=%d%% work-speed=%d%% drop-safety-cap=%d",
           CurrentOperationsRates().experiencePercent, CurrentOperationsRates().dropPercent,
           CurrentOperationsRates().goldDropPercent, CurrentOperationsRates().workSkillExpPercent,
           CurrentOperationsRates().workSuccessPercent, CurrentOperationsRates().workOutputPercent,
-          CurrentOperationsRates().workSpeedPercent);
+          CurrentOperationsRates().workSpeedPercent, CurrentOperationsRates().dropDrawsSafetyCap);
     if (!CurrentOperationsRates().reported) MyLog(LOG_FATAL, "Could not write operations-loaded.json; manager cannot confirm loaded rates");
 	srand( (unsigned)time( NULL ) );
 	

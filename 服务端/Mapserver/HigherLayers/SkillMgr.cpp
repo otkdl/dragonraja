@@ -1067,9 +1067,18 @@ int CSkillMgr::GenerateNPCItem2(CHARLIST *NPC, NPC_Generation *NPCGenerate)
 
 	int iMax = ItemControl[iItemControlNo].iFallItemCount;
     const int dropPercent = (NPC->generationtype == GT_SKB_FILE || NPC->generationtype == GT_SCRIPT) ? CurrentOperationsRates().dropPercent : 100;
-    if (dropPercent != 100 && !ScaleOperationsDraws(iMax, dropPercent, rand()%100, iMax)) {
-        MyLog(LOG_FATAL, "NPC drop multiplier rejected: draw count overflow");
-        iMax = 0;
+    {
+        const int dropBase = iMax;
+        const int dropCap = CurrentOperationsRates().dropDrawsSafetyCap;
+        const int dropRandom = (dropPercent == 100) ? 0 : (rand()%100);
+        unsigned long long expectedDraws = 0;
+        bool drawCapped = false;
+        if (!ScaleOperationsDrawsWithSafetyCap(dropBase, dropPercent, dropRandom, dropCap, iMax, expectedDraws, drawCapped)) {
+            MyLog(LOG_FATAL, "NPC drop multiplier rejected: draw count overflow (base=%d rate=%d cap=%d)", dropBase, dropPercent, dropCap);
+            iMax = 0;
+        } else if (drawCapped) {
+            MyLog(LOG_IMPORTANT, "Operations drop draws capped: site=normal expected=%llu actual=%d cap=%d base=%d rate=%d", expectedDraws, iMax, dropCap, dropBase, dropPercent);
+        }
     }
 
 	for(int iCount = 0; iMax > iCount ; iCount++)
@@ -1088,11 +1097,20 @@ int CSkillMgr::GenerateNPCItem2(CHARLIST *NPC, NPC_Generation *NPCGenerate)
 		iItemControlNo = NPCGenerate->Inventory[13];
 
 		int iMax = ItemControl[iItemControlNo].iFallItemCount;
-    const int dropPercent = (NPC->generationtype == GT_SKB_FILE || NPC->generationtype == GT_SCRIPT) ? CurrentOperationsRates().dropPercent : 100;
-    if (dropPercent != 100 && !ScaleOperationsDraws(iMax, dropPercent, rand()%100, iMax)) {
-        MyLog(LOG_FATAL, "NPC drop multiplier rejected: draw count overflow");
-        iMax = 0;
-    }
+		const int dropPercent = (NPC->generationtype == GT_SKB_FILE || NPC->generationtype == GT_SCRIPT) ? CurrentOperationsRates().dropPercent : 100;
+		{
+	        const int dropBase = iMax;
+	        const int dropCap = CurrentOperationsRates().dropDrawsSafetyCap;
+	        const int dropRandom = (dropPercent == 100) ? 0 : (rand()%100);
+	        unsigned long long expectedDraws = 0;
+	        bool drawCapped = false;
+	        if (!ScaleOperationsDrawsWithSafetyCap(dropBase, dropPercent, dropRandom, dropCap, iMax, expectedDraws, drawCapped)) {
+	            MyLog(LOG_FATAL, "NPC drop multiplier rejected: draw count overflow (base=%d rate=%d cap=%d)", dropBase, dropPercent, dropCap);
+	            iMax = 0;
+	        } else if (drawCapped) {
+		    MyLog(LOG_IMPORTANT, "Operations drop draws capped: site=class expected=%llu actual=%d cap=%d base=%d rate=%d", expectedDraws, iMax, dropCap, dropBase, dropPercent);
+	        }
+		}
 
 		for(int iCount = 0; iMax > iCount ; iCount++)
 		{
