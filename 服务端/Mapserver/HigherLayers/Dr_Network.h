@@ -17,6 +17,7 @@
 #include "..\stdafx.h"
 
 #include "ItemList.h"
+#include "../../Library/Shared/NpcLevelSyncProtocol.h"
 
 #define SIZE_OF_WS				(200 * sizeof( unsigned char ))
 #define SIZE_OF_PS				(200 * sizeof( unsigned char ))
@@ -614,7 +615,11 @@ struct t_server_npc_add
 	DWORD nViewType:4;
 	DWORD nAttr:4;
 	DWORD nRace:4;
+	// Task-71: actual server entity level (appended tail; legacy prefix unchanged).
+	WORD nLevel;		// 1..NPC_LEVEL_MAX_VALID; 0 = unknown
+	WORD nLevelReserved;	// must be 0
 };	//> CSD-030419
+static_assert(sizeof(t_server_npc_add) == NPC_LEVEL_ADD_FULL_SIZE, "t_server_npc_add must remain legacy 16 bytes + level tail 4 bytes");
 
 typedef struct server_npc_remove
 {	

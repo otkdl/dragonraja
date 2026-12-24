@@ -904,6 +904,8 @@ void NPCAddBasicData(int i, t_server_npc_add* p)
 	p->nAttr = NPC_Gen_Ref[pNpc->npc_index].nAttr;
 	p->nViewType = pNpc->viewtype;
 	p->nRace = pNpc->Race;
+	p->nLevel = NpcLevelSyncEncode(pNpc->GetLevel());	// Task-71 actual NPCList level (0=unknown)
+	p->nLevelReserved = 0;
 	
 	if (pNpc->patterntype >= NPC_PATTERN_WANDER && pNpc->patterntype <= NPC_PATTERN_ATTACKED) // LTS AI
 	{
