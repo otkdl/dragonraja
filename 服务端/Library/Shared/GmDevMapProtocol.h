@@ -37,9 +37,9 @@ enum GmDevMapOp
 {
     GMDEV_MAP_OP_SYNC = 1,   // seq = byte offset of the overlay sync text; ACK data = chunk
     GMDEV_MAP_OP_ATTR = 2,   // data: "x0,y0,x1,y1,mode,mask" (tile coordinates, inclusive rect)
-    GMDEV_MAP_OP_TILE = 3,   // data: "srcx,srcy,x0,y0,x1,y1" (copy visual tile fields)
+    GMDEV_MAP_OP_TILE = 3,   // data: "srcx,srcy,x0,y0,x1,y1[,bits[,p0|p1..]]" (copy visual tile fields; optional bits/palette)
     GMDEV_MAP_OP_OBJ  = 4,   // data: opaque visual-object overlay command (client-owned)
-    GMDEV_MAP_OP_WARP = 5,   // data: "add x y w h map tx ty name" / "move id x y" / "del id"
+    GMDEV_MAP_OP_WARP = 5,   // data: "add x y w h map tx ty name" / "move id x y" / "del id" / "target id map tx ty" / "set id map tx ty name"
     GMDEV_MAP_OP_REVERT = 6, // data: "last" or "all"
     GMDEV_MAP_OP_PING = 7,
     GMDEV_MAP_OP_GROUND = 8, // data: "x0,y0,x1,y1,back" (paint ground/back layer only)

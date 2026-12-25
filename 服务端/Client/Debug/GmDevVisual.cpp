@@ -21,15 +21,24 @@
 //  * Seedance Santa full body, 8 directions x [walkA, idle, walkB, idle]
 //    gait cycle (walkB is loaded automatically when gm_santa_v2_walkB.rgba
 //    exists; without it walkA is used for both stride halves);
-//  * SANTA-STYLE-ALL (fix/santa-style): battle/attack1/attack2 are rebuilt on
-//    the per-direction idle body in gm_santa_v2_{battle,attack1,attack2}.rgba
-//    for ALL 8 directions (identical hat/beard/face/torso/proportions/palette
-//    to idle/walk/walkB; only the candy-cane prop differs: battle = cane
-//    planted beside the boot, attack1 = cane raised high above the hat,
-//    attack2 = cane swung down across the front). Every state/direction is
-//    mapped through the same idle 65px body height and idle body-bbox-centre
-//    anchor, compensating only the cane-widened bbox, so peace<->battle and
-//    turning across all 8 directions never changes the Santa's design;
+//  * SANTA-V2 (fix/santa-v2): battle/attack1/attack2 are rebuilt for ALL 8
+//    directions on the per-direction idle cartoon body: the body gets a
+//    stance transform (lean at the ankles / crouch, boots untouched), and the
+//    candy cane is drawn in the palette, gripped exactly at the weapon glove
+//    (the glove is composited on top of the shaft). battle = cane raised ready
+//    beside the hat; attack1 = windup, cane high above the hat + lean back;
+//    attack2 = strike, low sweep in front + lean/crouch. While raised the cane
+//    passes behind the hat/face so it can never cover the face. See
+//    D:\DragonRajaGM\tools\character-template\generate_template.py (skill:
+//    character-template-generation).
+//  * STANCE ANCHOR (fix/santa-v2): the ground anchor is the per-direction
+//    idle FOOT centre (midpoint of both boots in the bottom 14% band), not
+//    the body-bbox centre. Every state (idle/walk/walkB/battle/attack1/
+//    attack2) is rendered with drawH = 65*bboxH/idleBBoxH[dir] and
+//    anchorFrac = (idleFootCx - bboxLeft)/bboxW, so the boots stay at the
+//    same screen x/y on turn and on peace<->battle/attack switches (measured
+//    drift <=1px horizontal, 0px static / 1px gait bob vertical; the old
+//    bbox-centre rule drifted 5.74px horizontally across directions).
 //  * stable per-direction anchor from native idle reference frame and fixed
 //    body height, so native per-frame ox/oy/yl variation cannot move/scale it;
 //  * own soft oval ground shadow (native base shadow is suppressed for the
@@ -57,6 +66,11 @@ static int g_BoundsBattle[8][4];
 static int g_BoundsAttack1[8][4];
 static int g_BoundsAttack2[8][4];
 static int g_BoundsAttack3[8][4];
+// Ground anchor per direction: x centre of the two boots in the idle cell's
+// bottom band (continuous cell px, pixel i spans [i,i+1]); computed from the
+// idle sheet at load so it matches tools/character-template/verify_template.py.
+static double g_IdleFootCx[8];
+static int g_IdleBBoxH[8];
 static bool g_HasWalkB = false;
 static bool g_HasBattle = false;
 static bool g_HasAttack1 = false;
@@ -147,6 +161,34 @@ static bool ComputeBounds(const unsigned char *sheet, int bounds[8][4])
 	return true;
 }
 
+// SANTA-V2 ground anchor: midpoint of the two boot extents in the bottom 14%
+// of the idle body bbox (min 8 rows, alpha>64). Deterministic and identical to
+// foot_center() in tools/character-template/{generate,verify}_template.py.
+static bool ComputeIdleAnchors()
+{
+	if( !g_IdleRGBA ) return false;
+	for( int d = 0; d < 8; ++d )
+	{
+		const int *b = g_BoundsIdle[d];
+		const int bh = b[3] - b[1];
+		g_IdleBBoxH[d] = bh;
+		int band = bh * 14 / 100;
+		if( band < 8 ) band = 8;
+		const int cx = (d % 4) * kCellW, cy = (d / 4) * kCellH;
+		int minx = kCellW, maxx = -1;
+		for( int y = b[3] - band; y < b[3]; ++y )
+		{
+			const unsigned char *p = g_IdleRGBA + ((size_t)(cy + y) * kSheetW + cx) * 4u;
+			for( int x = b[0]; x < b[2]; ++x, p += 4 )
+			{
+				if( p[3] > 64 ) { if( x < minx ) minx = x; if( x > maxx ) maxx = x; }
+			}
+		}
+		g_IdleFootCx[d] = (maxx >= 0) ? 0.5 * (double)(minx + maxx + 1) : 0.5 * (double)(b[0] + b[2]);
+	}
+	return true;
+}
+
 static bool LoadOptionalSheet(const char *suffix, unsigned char **sheet, int bounds[8][4])
 {
 	char p1[128], p2[128];
@@ -168,7 +210,7 @@ static bool GmDevVisual_Load()
 	const char *walkBPaths[] = { "./data/gm_santa_v2_walkB.rgba", "./gm_santa_v2_walkB.rgba", "./data/gm_santa_v2_walkB.rgba.bak" };
 	g_IdleRGBA = LoadRawFile(idlePaths, 3);
 	g_WalkARGBA = LoadRawFile(walkAPaths, 3);
-	if( g_IdleRGBA && g_WalkARGBA && ComputeBounds(g_IdleRGBA, g_BoundsIdle) && ComputeBounds(g_WalkARGBA, g_BoundsWalkA) )
+	if( g_IdleRGBA && g_WalkARGBA && ComputeBounds(g_IdleRGBA, g_BoundsIdle) && ComputeBounds(g_WalkARGBA, g_BoundsWalkA) && ComputeIdleAnchors() )
 	{
 		g_UseV2 = true;
 		g_WalkBRGBA = LoadRawFile(walkBPaths, 3);
@@ -474,29 +516,30 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	}
 	if( !sheet || !bounds ) return;
 	int bw = bounds[2] - bounds[0], bh = bounds[3] - bounds[1];
-	// SANTA-STYLE-ALL: every v2 sheet (idle/walk/walkB/battle/attack1/attack2)
-	// is drawn on the SAME per-direction idle body pixels (same 192x384 cell
-	// coordinates). Combat frames only add the candy-cane prop, so for every
-	// direction the idle body must keep its 65px height and its idle body-centre
-	// x in every state (no more "front cartoon / side realistic" switching):
-	//   drawH      = 65 * bboxH / idleBboxH[dir]
-	//                -> the idle body inside the (cane-widened) bbox is 65px tall
-	//   anchorFrac = (idle body bbox centre x - bbox left) / bbox width
-	//                -> the idle body stays on the idle x even if the cane
-	//                   extends the bbox left/right
-	// idle/walk/walkB keep drawH=65 + bbox-centre anchor exactly as before.
+	// SANTA-V2: one rule for ALL 8 directions x ALL 6 states.
+	//   drawH      = 65 * bboxH / idleBBoxH[dir]
+	//                -> body scale never changes with the stride/pose; a crouch
+	//                   (attack2 sy=0.93) or windup stretch (attack1 sy=1.03)
+	//                   shows as a small, intentional height change only.
+	//   anchorFrac = (idleFootCx - bboxLeft) / bboxW
+	//                -> the per-direction idle FOOT centre lands on baseCenterX
+	//                   in every state (turn / peace<->battle / attacks), no
+	//                   matter how the cane or a stride widens the bbox.
+	// (Only when v2 sheets are loaded; the v1 4-view fallback keeps 65/0.5.)
 	int drawH = targetH;
 	double anchorFrac = 0.5;
-	if( g_UseV2 && pose >= 3 )
+	int bodyW = 0;
+	if( g_UseV2 )
 	{
-		int ibh = g_BoundsIdle[d][3] - g_BoundsIdle[d][1];
+		int ibh = g_IdleBBoxH[d];
 		if( ibh > 0 && bh > 0 && bw > 0 )
 		{
 			drawH = (int)(65.0 * (double)bh / (double)ibh + 0.5);
-			double bodyCx = 0.5 * (double)(g_BoundsIdle[d][0] + g_BoundsIdle[d][2]);
-			anchorFrac = (bodyCx - (double)bounds[0]) / (double)bw;
+			anchorFrac = (g_IdleFootCx[d] - (double)bounds[0]) / (double)bw;
 			if( anchorFrac < 0.05 ) anchorFrac = 0.05;
 			if( anchorFrac > 0.95 ) anchorFrac = 0.95;
+			int ibw = g_BoundsIdle[d][2] - g_BoundsIdle[d][0];
+			bodyW = (int)((double)ibw * (double)drawH / (double)ibh + 0.5);
 		}
 	}
 	if( drawH < 40 ) drawH = 40;
@@ -504,7 +547,9 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	int targetW = (bw > 0 && bh > 0) ? (int)((bw * (double)drawH) / (double)bh + 0.5) : 32;
 
 	// Own soft ground shadow + body; native shadow was skipped in shadow pass.
-	DrawGroundShadow(view, baseCenterX, baseFootY, targetW);
+	// Shadow width follows the idle body width (not a cane-widened bbox) so it
+	// stays identical in size/position across peace, battle and attack states.
+	DrawGroundShadow(view, baseCenterX, baseFootY, bodyW > 0 ? bodyW : targetW);
 	DrawScaledRGBA(sheet, bounds, col, row, view, baseCenterX, baseFootY, drawH, footBob, anchorFrac);
 }
 #endif

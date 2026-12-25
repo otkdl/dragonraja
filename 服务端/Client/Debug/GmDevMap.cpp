@@ -42,8 +42,13 @@ namespace {
 const int kMaxDim = 720;
 const int kAttrDont = 1, kAttrNoBattle = 2, kAttrCanMatch = 4, kAttrNoAttack = 8, kAttrNoMagic = 16;
 
-enum MapMode { MODE_ATTR = 0, MODE_TILE = 1, MODE_OBJ = 2, MODE_WARP = 3, MODE_GROUND = 4, MODE_SPAWN = 5, MODE_COUNT = 6 };
-static const char *kModeName[MODE_COUNT] = { "属性", "地块", "物件", "传送点", "地表纹理", "刷怪点" };
+// MAP-EDITOR-V2 (D): the back-only "地表纹理" (ground) mode is removed from the
+// UI.  Whole-tile "地块" already writes back+front+roof (strict superset), so
+// the two modes were duplicated.  Tab now cycles exactly 5 modes.  The old G
+// overlay lines, client parse/apply, server ApplyGround and legacy PK_TILE
+// picker remain intact for old overlays / compatibility.
+enum MapMode { MODE_ATTR = 0, MODE_TILE = 1, MODE_OBJ = 2, MODE_WARP = 3, MODE_SPAWN = 4, MODE_COUNT = 5 };
+static const char *kModeName[MODE_COUNT] = { "属性", "地块", "物件", "传送点", "刷怪点" };
 
 // editable attribute groups (bits in server overlay mask)
 static const unsigned char kLayerBit[5] = { 1, 8, 16, 2, 4 };
@@ -115,6 +120,38 @@ static std::string g_brushCatMap;
 static int g_tileBrushIdx = -1;          // selected catalog entry, -1 = none / ad-hoc
 static unsigned long long g_tileBrushBits = 0; // full TILE visual bits currently held by the brush
 static int g_tileBrushUses = 0;
+// MAP-EDITOR-V2 (A): persistent left-docked tile-brush library panel.  The
+// catalog is the same 8166-entry TSV as the old modal picker; the panel adds
+// search + 5 category buttons + a 4-column 64px thumbnail grid and, most
+// importantly, multi-select (up to 8) with per-cell random stamping.
+static bool g_tilePanelOpen = true;
+static bool g_tilePanelSearchFocus = false;
+static char g_tilePanelQuery[48] = {0};
+static int g_tilePanelCat = -1;          // -1 all, 0..3 ground/front/roof/composite
+static int g_tilePanelScroll = 0;        // first visible row
+static int g_tilePanelHover = -1;        // index into g_tilePanelItems
+static bool g_tilePanelScrollDrag = false;
+static int g_tilePanelScrollGrab = 0;
+static bool g_tilePanelDirty = true;
+static std::vector<int> g_tileBrushSel;  // catalog indices (max 8)
+static std::vector<int> g_tilePanelItems; // filtered catalog indices
+// MAP-EDITOR-V2 (B): arrow-key camera pan speed (8..32 px/frame, default 10).
+static int g_camSpeed = 10;
+static bool g_camSpeedDrag = false;
+// MAP-EDITOR-V2 (C): warp editor panel state.
+static const int WARP_NONE = 0, WARP_MAP = 1, WARP_NAME = 2, WARP_TX = 3, WARP_TY = 4;
+static int g_warpFieldFocus = WARP_NONE;
+static char g_warpEditMap[44] = {0};
+static char g_warpEditName[28] = {0};
+static char g_warpEditX[14] = "0";
+static char g_warpEditY[14] = "0";
+static bool g_warpEditDirty = false;
+static bool g_warpFieldFresh = false;
+static int g_warpScroll = 0;
+static int g_warpWantSel = -1;
+static std::string g_warpFeedback;
+static bool g_warpFeedbackErr = false;
+static int g_warpHoverBtn = -1;
 // MAP-UX-1: object placement mode (0 = off, else CSP id being placed).
 static int g_placeObjId = 0;
 // MAP-OBJ-PANEL: floating object action panel state.  g_objPanelAnchored is only
@@ -160,6 +197,34 @@ void PickerDrawThumb(HDC hdc, const drt::RGB565View &v, int kind, int id, int lx
 void PickTile(int tx, int ty);
 void SpawnApplyMonster(int npc);
 void SpawnApplyNewMonster(int npc);
+// MAP-EDITOR-V2 helpers (defined after the panel renderers below).
+void TilePanelEnsure();
+void EditorTakeKeyboardFocus();
+bool TilePanelAvailable();
+void TilePanelRebuild();
+void TilePanelResetState();
+void TilePanelBlurState();
+void TilePanelToggleFocus();
+bool TilePanelOnKeyDown(WPARAM wParam);
+bool TilePanelMouse(UINT message, int lx, int ly);
+bool TilePanelOnWheel(short delta);
+void RenderTilePanel(HDC hdc, const drt::RGB565View &v);
+bool CamSpeedMouse(UINT message, int lx, int ly);
+void RenderCamSpeed(HDC hdc, const drt::RGB565View &v);
+void WarpEditLoadFromSelection();
+void WarpPanelAfterSync();
+void WarpPanelFeedback(const char *msg, bool err);
+void WarpPanelSelectIndex(int idx);
+void WarpEnsureVisible();
+void WarpPanelAfterSync();
+void WarpApplyEdit();
+void WarpAddAtCursor();
+void WarpDeleteSelected();
+void WarpStepCoord(int which, int delta);
+void WarpLocateSelected();
+bool WarpPanelOnKeyDown(WPARAM wParam, LPARAM lParam);
+bool WarpPanelMouse(UINT message, int lx, int ly);
+void RenderWarpPanel(HDC hdc, const drt::RGB565View &v);
 unsigned char g_noAttack[kMaxDim][kMaxDim];
 unsigned char g_noMagic[kMaxDim][kMaxDim];
 
@@ -684,8 +749,12 @@ bool ParseSyncText(const std::string &text)
         {
             char mp[64] = {0}, nm[64] = {0};
             WarpRec w;
+            // 9 conversions: id x y w h map tx ty name (the "W" tag is literal,
+            // not a conversion).  The old ==10 check made every W line fail to
+            // parse, so a warp added/edited on the server never appeared in the
+            // panel after the post-ACK resync (v3 "0/64" root cause).
             if (sscanf(line.c_str(), "W %d %d %d %d %d %63s %d %d %63s",
-                       &w.id, &w.x, &w.y, &w.w, &w.h, mp, &w.tx, &w.ty, nm) == 10)
+                       &w.id, &w.x, &w.y, &w.w, &w.h, mp, &w.tx, &w.ty, nm) == 9)
             {
                 w.map = mp; w.name = nm;
                 if (w.w < 1) w.w = 1; if (w.h < 1) w.h = 1;
@@ -789,6 +858,17 @@ bool EnsureEnter()
     g_tileSrcX = g_tileSrcY = -1;
     g_placeObjId = 0;
     g_cursorX = g_cursorY = -1;
+    TilePanelResetState();
+    g_camSpeed = 10;
+    g_camSpeedDrag = false;
+    g_warpWantSel = -1;
+    g_warpScroll = 0;
+    g_warpHoverBtn = -1;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFeedback.clear();
+    g_warpFeedbackErr = false;
+    g_warpEditDirty = false;
+    WarpEditLoadFromSelection();
     strncpy(g_enterMap, MapName, sizeof(g_enterMap) - 1);
     g_enterMap[sizeof(g_enterMap) - 1] = 0;
     g_enterHero = Hero;
@@ -817,6 +897,11 @@ void ExitEditor()
     g_camPanX = g_camPanY = 0;
     g_placeObjId = 0;
     g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
+    TilePanelBlurState();
+    g_tilePanelSearchFocus = false;
+    g_camSpeedDrag = false;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpHoverBtn = -1;
     PickerClose();
     if (Hero) StartSetView(Hero);
     ReleaseCapture();
@@ -834,7 +919,38 @@ void SendAttr(int x0, int y0, int x1, int y1, int mode)
 
 void SendTile(int sx, int sy, int x0, int y0, int x1, int y1)
 {
-    char b[160];
+    char b[320];
+    // MAP-EDITOR-V2 (A): multi-select random stamping.  When 2..8 catalog
+    // brushes are selected the 8th comma field carries the palette of 16-hex
+    // TILE bits separated by '|'.  The server (GmMapEditor::ApplyTile) picks one
+    // palette entry per target cell inside the SAME undoable request, so one Z
+    // reverts the whole stroke.  Single selection / ad-hoc keeps the old 7-field
+    // payload byte-for-byte (and old servers simply ignore the 8th field).
+    if (g_tileBrushSel.size() >= 2)
+    {
+        if (!InMap(sx, sy)) { sx = x0; sy = y0; }
+        std::string pal;
+        for (size_t i = 0; i < g_tileBrushSel.size(); ++i)
+        {
+            int ci = g_tileBrushSel[i];
+            if (ci < 0 || ci >= (int)g_brushCatalog.size()) continue;
+            const BrushItem &bi = g_brushCatalog[ci];
+            TILE t; memset(&t, 0, sizeof(t));
+            t.back = (DWORD)bi.back; t.front = (DWORD)bi.front; t.roof = (DWORD)bi.roof;
+            t.empty__1 = (DWORD)bi.empty1; t.rooftype = (DWORD)bi.rooftype;
+            t.show_roof = (DWORD)bi.show; t.frontoffset = (DWORD)bi.fo;
+            char hx[32]; snprintf(hx, sizeof(hx), "%016llx", TileBitsOf(t));
+            if (!pal.empty()) pal += "|";
+            pal += hx;
+        }
+        if (pal.find('|') != std::string::npos)
+        {
+            snprintf(b, sizeof(b), "%d,%d,%d,%d,%d,%d,%016llx,%s", sx, sy, x0, y0, x1, y1, g_tileBrushBits, pal.c_str());
+            Trace("tile multi random n=%u rect=%d,%d-%d,%d", (unsigned)g_tileBrushSel.size(), x0, y0, x1, y1);
+            SendMutation(GMDEV_MAP_OP_TILE, b);
+            return;
+        }
+    }
     if (g_tileBrushBits)
         snprintf(b, sizeof(b), "%d,%d,%d,%d,%d,%d,%016llx", sx, sy, x0, y0, x1, y1, g_tileBrushBits);
     else
@@ -920,6 +1036,9 @@ void PickTile(int tx, int ty)
             b.show == (int)gt.show_roof && b.fo == (int)gt.frontoffset)
         { g_tileBrushIdx = (int)i; g_tileBrushUses = b.uses; break; }
     }
+    // MAP-EDITOR-V2 (A): right-click pick also updates the multi-select set.
+    g_tileBrushSel.clear();
+    if (g_tileBrushIdx >= 0) g_tileBrushSel.push_back(g_tileBrushIdx);
     SetStatus("已吸取 (%d,%d) 整块地块: back=%d front=%d roof=%d；左键拖动落笔", tx, ty,
               (int)gt.back, (int)gt.front, (int)gt.roof);
 }
@@ -1369,12 +1488,19 @@ void DoWarpSelect(int lx, int ly)
         if (lx >= x - 4 && ly >= y - 4 && lx < x + w + 4 && ly < y + h + 4) { best = i; break; }
     }
     g_selWarp = best;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFieldFresh = false;
+    g_warpEditDirty = false;
+    g_warpFeedback.clear();
+    g_warpFeedbackErr = false;
+    WarpEditLoadFromSelection();
     if (best >= 0)
     {
         const WarpRec &wr = g_warps[best];
         strncpy(g_targetMap, wr.map.c_str(), sizeof(g_targetMap) - 1);
         g_targetMap[sizeof(g_targetMap) - 1] = 0;
         g_targetX = wr.tx; g_targetY = wr.ty; g_targetCustom = true;
+        WarpEnsureVisible();
         SetStatus("已选传送点 #%d -> %s (%d,%d)", wr.id, wr.map.c_str(), wr.tx, wr.ty);
     }
     else SetStatus("未命中传送点");
@@ -1430,14 +1556,6 @@ void OnMouseDown(bool left, int tx, int ty)
             else DoObjectSelect((int)g_pointMouseX, (int)g_pointMouseY);
         }
         else if (g_mode == MODE_WARP) DoWarpSelect((int)g_pointMouseX, (int)g_pointMouseY);
-        else if (g_mode == MODE_GROUND)
-        {
-            if (InMap(tx, ty))
-            {
-                if (g_groundSel < 0) { g_groundSel = (int)TileMap[tx][ty].back; SetStatus("地表纹理 = #%d（按 E 打开纹理列表）", g_groundSel); }
-                else { g_dragBtn = 1; g_dragSx = g_dragEx = tx; g_dragSy = g_dragEy = ty; SetCapture(g_hwndMain); }
-            }
-        }
     }
     else
     {
@@ -1447,10 +1565,6 @@ void OnMouseDown(bool left, int tx, int ty)
             SetCapture(g_hwndMain);
         }
         else if (g_mode == MODE_TILE) PickTile(tx, ty);
-        else if (g_mode == MODE_GROUND)
-        {
-            if (InMap(tx, ty)) { g_groundSel = (int)TileMap[tx][ty].back; SetStatus("吸取地表纹理 = #%d", g_groundSel); }
-        }
         else if (g_mode == MODE_OBJ)
         {
             if (g_placeObjId > 0)
@@ -1470,8 +1584,16 @@ void OnMouseDown(bool left, int tx, int ty)
         else if (g_mode == MODE_WARP)
         {
             int id = SelectedWarpId();
-            if (id >= 0) { char b[96]; snprintf(b, sizeof(b), "move %d %d %d", id, tx, ty); SendWarpCmd(b); }
-            else SetStatus("先左键选择一个传送点，或按 N 新增");
+            if (id >= 0 && !g_pending && !g_syncing)
+            {
+                char b[96]; snprintf(b, sizeof(b), "move %d %d %d", id, tx, ty);
+                g_warpFieldFocus = WARP_NONE;
+                g_warpFieldFresh = false;
+                WarpPanelFeedback("已提交移动触发格，等待回执并重同步…", false);
+                SendWarpCmd(b);
+            }
+            else if (id >= 0) WarpPanelFeedback("上一个请求仍在处理，请稍候…", true);
+            else { WarpPanelFeedback("先左键选择一个传送点，或把光标移到地图上按 A/N 新增", true); }
         }
     }
 }
@@ -1492,11 +1614,6 @@ void OnMouseUp(bool left, int tx, int ty)
     else if (g_mode == MODE_TILE && btn == 1)
     {
         if (InMap(g_tileSrcX, g_tileSrcY)) SendTile(g_tileSrcX, g_tileSrcY, x0, y0, x1, y1);
-    }
-    else if (g_mode == MODE_GROUND && btn == 1)
-    {
-        if (g_groundSel >= 0) SendGround(x0, y0, x1, y1, g_groundSel);
-        else SetStatus("先按 E 选择地表纹理，或右键吸取当前格");
     }
 }
 
@@ -1548,15 +1665,15 @@ void RenderWorldOverlay()
         int sy = g_tileSrcY * TILE_SIZE - Mapy;
         FrameWorld(sx, sy, TILE_SIZE, TILE_SIZE, 2, RGB(255, 245, 170));
     }
-    if ((g_mode == MODE_ATTR || g_mode == MODE_TILE || g_mode == MODE_GROUND) && g_dragBtn != 0)
+    if ((g_mode == MODE_ATTR || g_mode == MODE_TILE) && g_dragBtn != 0)
     {
         int x0, y0, x1, y1; ComputeRectFromDrag(x0, y0, x1, y1);
         int sx = x0 * TILE_SIZE - Mapx, sy = y0 * TILE_SIZE - Mapy;
         int sw = (x1 - x0 + 1) * TILE_SIZE, sh = (y1 - y0 + 1) * TILE_SIZE;
-        COLORREF c = g_mode == MODE_TILE ? RGB(255, 245, 170) : (g_mode == MODE_GROUND ? RGB(140, 240, 190) : kLayerColor[g_layer]);
+        COLORREF c = g_mode == MODE_TILE ? RGB(255, 245, 170) : kLayerColor[g_layer];
         FrameWorld(sx, sy, sw, sh, 2, c);
     }
-    if (InMap(g_cursorX, g_cursorY) && (g_mode == MODE_ATTR || g_mode == MODE_TILE || g_mode == MODE_GROUND) && g_dragBtn == 0)
+    if (InMap(g_cursorX, g_cursorY) && (g_mode == MODE_ATTR || g_mode == MODE_TILE) && g_dragBtn == 0)
     {
         int r = (g_brush - 1) / 2;
         int x0 = ClampInt(g_cursorX - r, 0, w - 1), y0 = ClampInt(g_cursorY - r, 0, h - 1);
@@ -1644,6 +1761,7 @@ void RenderHudOverlay()
     snprintf(line, sizeof(line), "GM 地图编辑  —  方向键移动镜头  ·  F10 / Esc 退出  ·  Tab 切换模式: [%s]  地图 %s %dx%d  光标 (%d,%d)",
              kModeName[g_mode], MapName, MapW(), MapH(), g_cursorX, g_cursorY);
     TextHud(hdc, v, 18, 10, line, cGold, true);
+    RenderCamSpeed(hdc, v);
 
     if (g_mode == MODE_ATTR)
     {
@@ -1657,18 +1775,19 @@ void RenderHudOverlay()
     }
     else if (g_mode == MODE_TILE)
     {
-        char bdesc[128] = "（未选择：右键吸取或打开笔刷库）";
+        char bdesc[128] = "（未选择：左侧点选或右键吸取）";
         if (g_tileBrushBits)
         {
             TILE bt = TileFromBits(g_tileBrushBits);
             snprintf(bdesc, sizeof(bdesc), "back=%d front=%d roof=%d", (int)bt.back, (int)bt.front, (int)bt.roof);
         }
-        snprintf(line, sizeof(line), "地块绘制: 整块 TILE 笔刷 [%s] · 使用 %d 格 · 笔刷大小=%d · 左键拖动落笔 / 右键吸取",
-                 bdesc, g_tileBrushUses, g_brush);
+        snprintf(line, sizeof(line), "地块绘制: 整块 TILE 笔刷 [%s] · 使用 %d 格 · 笔刷大小=%d · 已选 %u/8%s · 左键拖动落笔 / 右键吸取",
+                 bdesc, g_tileBrushUses, g_brush, (unsigned)g_tileBrushSel.size(),
+                 g_tileBrushSel.size() >= 2 ? "（随机）" : "");
         TextHud(hdc, v, 18, 36, line, cText, false);
-        TextHud(hdc, v, 18, 58, "笔刷库 E/B：当前地图已有整块 TILE（back+front+roof）缩略图 · 分类筛选 · 搜索；与「地表纹理」(back only) 分开", cGold, false);
-        TextHud(hdc, v, 18, 80, "落笔只复制可视块并保留目标格属性；右键吸取同步更新当前笔刷；Z 撤销上一步 / Shift+Z 恢复全部（多步）", cDim, false);
-        TextHud(hdc, v, 18, 100, "左键拖动=落笔  右键=吸取  E/B=笔刷库  [ ]=大小  Z=撤销  R=重同步  Tab=切模式  Esc/F10=退出", cDim, false);
+        TextHud(hdc, v, 18, 58, "左侧常驻笔刷库：搜索（英文/数字/ID）+ 全部/地面/前景/屋顶/复合 分类 + 4 列 64px 缩略图（滚轮/滚动条/上下键）", cGold, false);
+        TextHud(hdc, v, 18, 80, "单击缩略图多选切换（最多 8 个，编号 1-8）：选多个 = 每个目标格随机抽一个落笔，整笔一次撤销；单选 = 固定", cDim, false);
+        TextHud(hdc, v, 18, 100, "左键拖动=落笔  右键=吸取并同步选择  E/B=搜索聚焦/收起  [ ]=大小  Z=撤销  Shift+Z=恢复全部  R=重同步  Tab=切模式", cDim, false);
         // Current brush preview + action buttons (TILE mode only).
         int prevKind = PK_TILE, prevId = 0;
         if (g_tileBrushBits)
@@ -1680,33 +1799,13 @@ void RenderHudOverlay()
         }
         else { FillHud(1000, 32, 40, 40, RGB(30, 36, 44)); FrameWorld(1000, 32, 40, 40, 1, cDim); }
         FillHud(1050, 32, 100, 26, RGB(34, 48, 60)); FrameWorld(1050, 32, 100, 26, 1, cBorder);
-        TextHud(hdc, v, 1060, 36, "笔刷库 B", cGold, true);
+        TextHud(hdc, v, 1060, 36, "搜索 B", cGold, true);
         FillHud(1154, 32, 106, 26, RGB(34, 48, 60)); FrameWorld(1154, 32, 106, 26, 1, cBorder);
         TextHud(hdc, v, 1166, 36, "撤销 Z", cText, false);
         FillHud(1050, 62, 100, 26, RGB(34, 48, 60)); FrameWorld(1050, 62, 100, 26, 1, cBorder);
         TextHud(hdc, v, 1058, 66, "恢复全部", cText, false);
         FillHud(1154, 62, 106, 26, RGB(34, 48, 60)); FrameWorld(1154, 62, 106, 26, 1, cBorder);
         TextHud(hdc, v, 1166, 66, "重新同步 R", cText, false);
-    }
-    else if (g_mode == MODE_GROUND)
-    {
-        const char *nm = "（未选择）";
-        char tmp[96] = "（未选择）";
-        for (size_t i = 0; i < g_tileCatalog.size(); ++i) if (g_tileCatalog[i].id == g_groundSel) { snprintf(tmp, sizeof(tmp), "%s / %s", g_tileCatalog[i].zh.c_str(), g_tileCatalog[i].en.c_str()); break; }
-        nm = tmp;
-        snprintf(line, sizeof(line), "地表纹理绘制: 当前 #%d %s   笔刷大小=%d   左键拖涂 back 地面层（保留 front/roof/属性）", g_groundSel, nm, g_brush);
-        TextHud(hdc, v, 18, 36, line, cText, false);
-        TextHud(hdc, v, 18, 58, "E = 打开纹理素材列表（缩略图/搜索）   右键 = 吸取光标处地表   [ ] = 笔刷大小   Tab = 切模式", cGold, false);
-        TextHud(hdc, v, 18, 80, "说明：只改 overlay 的 G 行（TILE.back），不改原 .map、不破坏 front/roof/属性。", cDim, false);
-        TextHud(hdc, v, 18, 100, "本图已用 435 种地表纹理，全部提供缩略图与来源包；按 E 选择后左键拖动绘制。", cDim, false);
-        FillHud(1108, 34, 158, 26, RGB(34, 48, 60)); FrameWorld(1108, 34, 158, 26, 1, cBorder);
-        TextHud(hdc, v, 1118, 38, "选择纹理 E", cGold, true);
-        FillHud(1108, 64, 76, 24, RGB(34, 48, 60)); FrameWorld(1108, 64, 76, 24, 1, cBorder);
-        TextHud(hdc, v, 1118, 67, "撤销 Z", cText, false);
-        FillHud(1188, 64, 80, 24, RGB(34, 48, 60)); FrameWorld(1188, 64, 80, 24, 1, cBorder);
-        TextHud(hdc, v, 1196, 67, "恢复全部", cText, false);
-        FillHud(1108, 92, 158, 24, RGB(34, 48, 60)); FrameWorld(1108, 92, 158, 24, 1, cBorder);
-        TextHud(hdc, v, 1118, 95, "重新同步 R", cText, false);
     }
     else if (g_mode == MODE_OBJ)
     {
@@ -1756,19 +1855,21 @@ void RenderHudOverlay()
     }
     else
     {
-        snprintf(line, sizeof(line), "GM 传送点: 左键选择 右键移动到此  N 新增  T 切换目标预设  G 目标=当前图/当前角色位  Delete 删除");
+        snprintf(line, sizeof(line), "传送点编辑: 右侧面板选点/编辑目标地图·X·Y·名称(类型标签) → 应用修改；A/N 光标新增；Delete 删除；T 预设；G 当前图；Z/Shift+Z；R 重同步");
         TextHud(hdc, v, 18, 36, line, cText, false);
-        snprintf(line, sizeof(line), "新增/目标 = %s (%d,%d)   [预设%d; G=当前图 (%d,%d)]   当前传送点=%u",
-                 g_targetMap, g_targetX, g_targetY, g_targetPreset + 1, MapW(), MapH(), (unsigned)g_warps.size());
+        snprintf(line, sizeof(line), "当前传送点=%u（overlay W 行；基础 .map 无独立传送点表 → 无 base 行）  新增默认目标 = %s (%d,%d)  [预设%d; G=当前图 (%d,%d)]",
+                 (unsigned)g_warps.size(),
+                 g_targetMap, g_targetX, g_targetY, g_targetPreset + 1, MapW(), MapH());
         TextHud(hdc, v, 18, 58, line, cGold, false);
         if (g_selWarp >= 0 && g_selWarp < (int)g_warps.size())
         {
             const WarpRec &wr = g_warps[g_selWarp];
-            snprintf(line, sizeof(line), "已选 #%d  触发格 (%d,%d) %dx%d  ->  %s (%d,%d)", wr.id, wr.x, wr.y, wr.w, wr.h, wr.map.c_str(), wr.tx, wr.ty);
+            snprintf(line, sizeof(line), "已选 #%d 名称=%s  触发格 (%d,%d) %dx%d  ->  %s (%d,%d)  修改后写 overlay W 行 + audit；Z/Shift+Z 可撤销/恢复",
+                     wr.id, wr.name.c_str(), wr.x, wr.y, wr.w, wr.h, wr.map.c_str(), wr.tx, wr.ty);
         }
-        else snprintf(line, sizeof(line), "踩入触发格后服务端 MapMove；跨图目标需目标 MapServer 已启动（当前隔离仅 SCHOLIUM2）。");
+        else snprintf(line, sizeof(line), "踩入触发格后服务端 Tick() 调 MapMove；跨图目标需目标 MapServer 已启动（当前隔离仅 SCHOLIUM2）。");
         TextHud(hdc, v, 18, 80, line, cDim, false);
-        TextHud(hdc, v, 18, 100, "N=在光标新增   T=下一目标预设(MA-IN/RENES_C/BARANTAN)   G=当前图/角色格  右键=移动触发点   Delete=删除", cDim, false);
+        TextHud(hdc, v, 18, 100, "左键=选点/选清单  右键地图=移动触发格  A/N=光标新增 1×1  T=预设(MA-IN/RENES_C/BARANTAN)  G=当前图/角色位  Delete=删除", cDim, false);
     }
 
     // bottom status bar
@@ -1780,13 +1881,14 @@ void RenderHudOverlay()
     else if (g_mode == MODE_TILE) opHint = "地块模式 · B/E 笔刷库 · Z 撤销上一步 / Shift+Z 恢复全部 · R 重同步";
     else if (g_mode == MODE_OBJ) opHint = g_placeObjId > 0 ? "物件模式 · 放置中（左键落位 / 右键·Esc 取消）" : "物件模式 · N 新增 · E 替换 · Z 撤销 / Shift+Z 恢复全部";
     else if (g_mode == MODE_WARP) opHint = "传送点模式 · Z 撤销上一步 / Shift+Z 恢复全部";
-    else if (g_mode == MODE_GROUND) opHint = "地表纹理模式（back only）· Z 撤销 / Shift+Z 恢复全部";
     else opHint = "刷怪点模式 · Z 撤销 / Shift+Z 恢复原始";
     snprintf(line, sizeof(line), "状态: %s   |   %s   |   [%s] %s", g_status.c_str(),
              g_pending ? "等待服务端回执…" : (g_syncComplete ? "已同步" : "同步中"), kModeName[g_mode], opHint);
     TextHud(hdc, v, 14, 695, line, sc, false);
     if (g_mode == MODE_SPAWN) RenderSpawnPanel(hdc, v);
     if (g_mode == MODE_OBJ) ObjPanelRender(hdc, v);
+    if (g_mode == MODE_TILE) RenderTilePanel(hdc, v);
+    if (g_mode == MODE_WARP) RenderWarpPanel(hdc, v);
     GdiFlush();
 }
 
@@ -3141,6 +3243,1127 @@ bool SpawnPanelMouse(UINT message, int lx, int ly)
     return true;
 }
 
+// ===================== MAP-EDITOR-V2 (A): left-docked tile brush library =====================
+// Geometry follows the user's red box: x=20..385, y=150..600 at 1280x720.
+const int TP_X = 20, TP_Y = 150, TP_W = 365, TP_H = 450;
+const int TP_SEARCH_X = TP_X + 10, TP_SEARCH_Y = TP_Y + 32, TP_SEARCH_W = TP_W - 20, TP_SEARCH_H = 28;
+const int TP_CAT_Y = TP_Y + 66, TP_CAT_H = 38, TP_CAT_X0 = TP_X + 6, TP_CAT_W = 68, TP_CAT_GAP = 3;
+const int TP_STATUS_Y = TP_Y + 110;
+const int TP_GRID_Y = TP_Y + 128, TP_COLS = 4, TP_CELL_W = 82, TP_CELL_H = 80, TP_ROWS = 4;
+const int TP_GRID_X = TP_X + 8;
+const int TP_SCROLL_X = TP_X + TP_W - 19, TP_SCROLL_W = 11;
+const int TP_SCROLL_H = TP_ROWS * TP_CELL_H;
+const int TP_MAX_SEL = 8;
+
+void HudFrameL(int x, int y, int w, int h, int t, COLORREF c)
+{
+    FillHud(x, y, w, t, c);
+    FillHud(x, y + h - t, w, t, c);
+    FillHud(x, y, t, h, c);
+    FillHud(x + w - t, y, t, h, c);
+}
+
+COLORREF TileCatColor(int cat)
+{
+    if (cat == 0) return RGB(120, 220, 140);
+    if (cat == 1) return RGB(110, 205, 235);
+    if (cat == 2) return RGB(240, 170, 90);
+    return RGB(190, 150, 240);
+}
+
+bool TilePanelAvailable()
+{
+    return g_brushCatLoaded && !g_brushCatalog.empty() && g_brushCatMap == MapName;
+}
+
+int TilePanelCountForCat(int cat)
+{
+    if (!g_brushCatLoaded) return 0;
+    if (cat < 0) return (int)g_brushCatalog.size();
+    int n = 0;
+    for (size_t i = 0; i < g_brushCatalog.size(); ++i)
+        if (g_brushCatalog[i].cat == cat) ++n;
+    return n;
+}
+
+int TilePanelMaxScroll()
+{
+    int totalRows = ((int)g_tilePanelItems.size() + TP_COLS - 1) / TP_COLS;
+    int m = totalRows - TP_ROWS;
+    return m < 0 ? 0 : m;
+}
+
+void TilePanelScrollMetrics(int &maxScroll, int &thumbH, int &thumbY)
+{
+    int n = (int)g_tilePanelItems.size();
+    int totalRows = (n + TP_COLS - 1) / TP_COLS;
+    maxScroll = totalRows - TP_ROWS;
+    if (maxScroll < 0) maxScroll = 0;
+    if (totalRows <= 0) { thumbH = TP_SCROLL_H; thumbY = TP_GRID_Y; return; }
+    thumbH = TP_SCROLL_H * TP_ROWS / totalRows;
+    if (thumbH < 24) thumbH = 24;
+    if (thumbH > TP_SCROLL_H) thumbH = TP_SCROLL_H;
+    thumbY = TP_GRID_Y + (maxScroll > 0 ? (TP_SCROLL_H - thumbH) * g_tilePanelScroll / maxScroll : 0);
+}
+
+void TilePanelRebuild()
+{
+    g_tilePanelItems.clear();
+    if (!g_brushCatLoaded || g_brushCatalog.empty()) { g_tilePanelScroll = 0; g_tilePanelHover = -1; return; }
+    const std::string q = LowerStr(g_tilePanelQuery);
+    for (int i = 0; i < (int)g_brushCatalog.size(); ++i)
+    {
+        const BrushItem &b = g_brushCatalog[i];
+        if (g_tilePanelCat >= 0 && b.cat != g_tilePanelCat) continue;
+        if (q.size() > 1)
+        {
+            char idbuf[64];
+            snprintf(idbuf, sizeof(idbuf), "#%d id=%d %s %s", b.id, b.id, kBrushCatEn[b.cat], kBrushCatZh[b.cat]);
+            std::string hay = LowerStr(b.zh + " " + b.en + " " + b.sub + " " + idbuf);
+            if (hay.find(q) == std::string::npos) continue;
+        }
+        g_tilePanelItems.push_back(i);
+    }
+    int maxScroll = TilePanelMaxScroll();
+    if (g_tilePanelScroll > maxScroll) g_tilePanelScroll = maxScroll;
+    if (g_tilePanelScroll < 0) g_tilePanelScroll = 0;
+    g_tilePanelHover = -1;
+}
+
+void TilePanelEnsure()
+{
+    if (!g_brushCatLoaded) EnsureBrushCatalog();
+    if (g_tilePanelDirty) { TilePanelRebuild(); g_tilePanelDirty = false; }
+}
+
+void TilePanelResetState()
+{
+    g_tilePanelOpen = true;
+    g_tilePanelSearchFocus = false;
+    g_tilePanelQuery[0] = 0;
+    g_tilePanelCat = -1;
+    g_tilePanelScroll = 0;
+    g_tilePanelHover = -1;
+    g_tilePanelScrollDrag = false;
+    g_tilePanelDirty = true;
+    g_tileBrushSel.clear();
+    g_tileBrushIdx = -1;
+    g_tileBrushBits = 0;
+    g_tileBrushUses = 0;
+    g_tileSrcX = g_tileSrcY = -1;
+}
+
+void TilePanelBlurState()
+{
+    g_tilePanelSearchFocus = false;
+    g_tilePanelHover = -1;
+    if (g_tilePanelScrollDrag) { g_tilePanelScrollDrag = false; ReleaseCapture(); }
+}
+
+// MAP-EDITOR-V2: when the editor consumes a click it must also take keyboard
+// focus away from the in-game chat EDIT (which otherwise keeps receiving
+// letters/Tab/Z).  SetChatMode(CM_COMMAND,true) closes the chat box cleanly and
+// SetFocus(g_hwndMain) routes subsequent WM_KEYDOWN to the game window, where
+// GmDevMapOnKeyDown runs before chat shortcuts.
+void EditorTakeKeyboardFocus()
+{
+    if (IsChatBoxActive()) SetChatMode(CM_COMMAND, true);
+    if (GetFocus() != g_hwndMain) SetFocus(g_hwndMain);
+}
+
+void TilePanelSetBrush(int ci)
+{
+    if (ci < 0 || ci >= (int)g_brushCatalog.size()) return;
+    const BrushItem &b = g_brushCatalog[ci];
+    g_tileBrushIdx = ci;
+    TILE t; memset(&t, 0, sizeof(t));
+    t.back = (DWORD)b.back; t.front = (DWORD)b.front; t.roof = (DWORD)b.roof;
+    t.empty__1 = (DWORD)b.empty1; t.rooftype = (DWORD)b.rooftype;
+    t.show_roof = (DWORD)b.show; t.frontoffset = (DWORD)b.fo;
+    g_tileBrushBits = TileBitsOf(t);
+    g_tileBrushUses = b.uses;
+    g_tileSrcX = b.sx; g_tileSrcY = b.sy;
+}
+
+void TilePanelClearSelection()
+{
+    g_tileBrushSel.clear();
+    g_tileBrushIdx = -1;
+    g_tileBrushBits = 0;
+    g_tileBrushUses = 0;
+    g_tileSrcX = g_tileSrcY = -1;
+    SetStatus("已清空笔刷选择；单击左侧缩略图或右键地图吸取");
+    Trace("tilebrush cleared");
+}
+
+void TilePanelToggleIdx(int ci)
+{
+    if (ci < 0 || ci >= (int)g_brushCatalog.size()) return;
+    int pos = -1;
+    for (size_t i = 0; i < g_tileBrushSel.size(); ++i) if (g_tileBrushSel[i] == ci) { pos = (int)i; break; }
+    if (pos >= 0)
+    {
+        g_tileBrushSel.erase(g_tileBrushSel.begin() + pos);
+        if (g_tileBrushSel.empty())
+        {
+            g_tileBrushIdx = -1; g_tileBrushBits = 0; g_tileBrushUses = 0; g_tileSrcX = g_tileSrcY = -1;
+            SetStatus("已取消选择；单击缩略图重新选择，或右键地图吸取");
+        }
+        else
+        {
+            if (g_tileBrushIdx == ci) TilePanelSetBrush(g_tileBrushSel.back());
+            if (g_tileBrushSel.size() == 1)
+                SetStatus("当前笔刷: %s（固定）；可继续点选其它缩略图多选（最多8个）", g_brushCatalog[g_tileBrushSel[0]].zh.c_str());
+            else
+                SetStatus("已选 %u/8 · 随机落笔：每个目标格从已选中独立随机抽取", (unsigned)g_tileBrushSel.size());
+        }
+    }
+    else
+    {
+        if ((int)g_tileBrushSel.size() >= TP_MAX_SEL)
+        {
+            SetStatus("最多同时选择 %d 个笔刷；先取消一个或点「清空」", TP_MAX_SEL);
+            return;
+        }
+        g_tileBrushSel.push_back(ci);
+        TilePanelSetBrush(ci);
+        if (g_tileBrushSel.size() == 1)
+            SetStatus("当前笔刷: %s（固定）；再点其它缩略图可多选随机", g_brushCatalog[ci].zh.c_str());
+        else
+            SetStatus("已选 %u/8 · 随机落笔：每个目标格从已选中独立随机抽取", (unsigned)g_tileBrushSel.size());
+    }
+    Trace("tilebrush sel=%u cur=%d last=%d", (unsigned)g_tileBrushSel.size(), g_tileBrushIdx, ci);
+}
+
+void TilePanelToggleFocus()
+{
+    // Typing into the panel needs the main window (not the chat EDIT) to own
+    // keyboard focus; otherwise letters leak into chat and Tab/Z are swallowed.
+    EditorTakeKeyboardFocus();
+    if (!g_tilePanelOpen)
+    {
+        g_tilePanelOpen = true;
+        g_tilePanelSearchFocus = true;
+        SetStatus("笔刷库面板: 已展开并聚焦搜索（可输入英文/数字/ID；Esc 退出搜索）");
+    }
+    else if (g_tilePanelSearchFocus)
+    {
+        g_tilePanelSearchFocus = false;
+        SetStatus("笔刷库面板: 搜索框已失焦；再按 B/E 收起面板");
+    }
+    else
+    {
+        g_tilePanelOpen = false;
+        SetStatus("笔刷库面板: 已收起（B/E 重新展开并聚焦搜索）；右键地图仍可吸取");
+    }
+    Trace("tilepanel open=%d focus=%d", g_tilePanelOpen ? 1 : 0, g_tilePanelSearchFocus ? 1 : 0);
+}
+
+void TilePanelScrollKey(WPARAM wParam)
+{
+    int maxScroll = TilePanelMaxScroll();
+    if (wParam == VK_UP) g_tilePanelScroll -= 1;
+    else if (wParam == VK_DOWN) g_tilePanelScroll += 1;
+    else if (wParam == VK_PRIOR) g_tilePanelScroll -= TP_ROWS;
+    else if (wParam == VK_NEXT) g_tilePanelScroll += TP_ROWS;
+    else if (wParam == VK_HOME) g_tilePanelScroll = 0;
+    else if (wParam == VK_END) g_tilePanelScroll = maxScroll;
+    g_tilePanelScroll = ClampInt(g_tilePanelScroll, 0, maxScroll);
+    g_tilePanelHover = -1;
+}
+
+int TilePanelHoverIndex(int lx, int ly)
+{
+    if (lx < TP_GRID_X || lx >= TP_GRID_X + TP_COLS * TP_CELL_W) return -1;
+    if (ly < TP_GRID_Y || ly >= TP_GRID_Y + TP_ROWS * TP_CELL_H) return -1;
+    int col = (lx - TP_GRID_X) / TP_CELL_W;
+    int row = (ly - TP_GRID_Y) / TP_CELL_H;
+    int fi = (g_tilePanelScroll + row) * TP_COLS + col;
+    if (fi < 0 || fi >= (int)g_tilePanelItems.size()) return -1;
+    return fi;
+}
+
+bool TilePanelOnKeyDown(WPARAM wParam)
+{
+    if (g_mode != MODE_TILE) return false;
+    TilePanelEnsure();
+    if (wParam == 'B' || wParam == 'E')
+    {
+        if (g_tilePanelSearchFocus) { /* fall through: type the letter into the search box */ }
+        else { TilePanelToggleFocus(); return true; }
+    }
+    if (!g_tilePanelOpen) return false;
+    if (g_tilePanelSearchFocus)
+    {
+        if (wParam == VK_ESCAPE)
+        {
+            g_tilePanelSearchFocus = false;
+            SetStatus("已退出搜索；查询「%s」保留（%u 项）", g_tilePanelQuery, (unsigned)g_tilePanelItems.size());
+            return true;
+        }
+        if (wParam == VK_RETURN)
+        {
+            g_tilePanelSearchFocus = false;
+            SetStatus("笔刷库搜索「%s」: %u 项；单击缩略图选择", g_tilePanelQuery, (unsigned)g_tilePanelItems.size());
+            return true;
+        }
+        if (wParam == VK_BACK)
+        {
+            size_t n = strlen(g_tilePanelQuery);
+            if (n > 0)
+            {
+                g_tilePanelQuery[n - 1] = 0;
+                g_tilePanelScroll = 0;
+                g_tilePanelDirty = true;
+                TilePanelEnsure();
+                Trace("tilepanel search q=%s n=%u", g_tilePanelQuery, (unsigned)g_tilePanelItems.size());
+            }
+            return true;
+        }
+        if (wParam == VK_UP || wParam == VK_DOWN || wParam == VK_PRIOR || wParam == VK_NEXT || wParam == VK_HOME || wParam == VK_END)
+        {
+            TilePanelScrollKey(wParam);
+            return true;
+        }
+        if (wParam == VK_TAB) { g_tilePanelSearchFocus = false; return false; }
+        char add = 0;
+        if ((wParam >= 'A' && wParam <= 'Z') || (wParam >= '0' && wParam <= '9')) add = (char)tolower((int)wParam);
+        else if (wParam == VK_SPACE) add = ' ';
+        else if (wParam == VK_OEM_MINUS) add = '-';
+        else if (wParam == VK_OEM_PERIOD || wParam == VK_DECIMAL) add = '.';
+        else if (wParam == VK_OEM_2) add = '/';
+        else if (wParam == VK_OEM_PLUS) add = '+';
+        else if (wParam == VK_OEM_3) add = '#';
+        if (add)
+        {
+            size_t n = strlen(g_tilePanelQuery);
+            if (n + 1 < sizeof(g_tilePanelQuery))
+            {
+                g_tilePanelQuery[n] = add;
+                g_tilePanelQuery[n + 1] = 0;
+                g_tilePanelScroll = 0;
+                g_tilePanelDirty = true;
+                TilePanelEnsure();
+                Trace("tilepanel search q=%s n=%u", g_tilePanelQuery, (unsigned)g_tilePanelItems.size());
+            }
+            return true;
+        }
+        return true; // swallow other hotkeys while typing; Esc leaves search first
+    }
+    if (wParam == VK_UP || wParam == VK_DOWN || wParam == VK_PRIOR || wParam == VK_NEXT || wParam == VK_HOME || wParam == VK_END)
+    {
+        TilePanelScrollKey(wParam);
+        return true;
+    }
+    return false;
+}
+
+bool TilePanelMouse(UINT message, int lx, int ly)
+{
+    if (g_mode != MODE_TILE || !g_tilePanelOpen) return false;
+    TilePanelEnsure();
+    const bool inPanel = PKInRect(lx, ly, TP_X, TP_Y, TP_W, TP_H);
+    if (message == WM_MOUSEMOVE)
+    {
+        if (g_tilePanelScrollDrag)
+        {
+            int maxScroll, thumbH, thumbY;
+            TilePanelScrollMetrics(maxScroll, thumbH, thumbY);
+            int trackH = TP_SCROLL_H - thumbH;
+            int top = ly - g_tilePanelScrollGrab - TP_GRID_Y;
+            int ns = trackH > 0 ? (int)((long)top * maxScroll / trackH + (top >= 0 ? 0.5 : -0.5)) : 0;
+            g_tilePanelScroll = ClampInt(ns, 0, maxScroll);
+            return true;
+        }
+        if (inPanel) { g_tilePanelHover = TilePanelHoverIndex(lx, ly); return true; }
+        g_tilePanelHover = -1;
+        return false;
+    }
+    if (message == WM_LBUTTONUP)
+    {
+        if (g_tilePanelScrollDrag) { g_tilePanelScrollDrag = false; ReleaseCapture(); return true; }
+        return inPanel;
+    }
+    if (message == WM_RBUTTONDOWN || message == WM_RBUTTONUP) return inPanel;
+    if (message != WM_LBUTTONDOWN) return inPanel;
+    if (!inPanel) { g_tilePanelSearchFocus = false; return false; }
+    // collapse button
+    if (PKInRect(lx, ly, TP_X + TP_W - 68, TP_Y + 5, 60, 22))
+    {
+        g_tilePanelOpen = false;
+        g_tilePanelSearchFocus = false;
+        SetStatus("笔刷库面板: 已收起（B/E 重新展开）");
+        Trace("tilepanel collapsed");
+        return true;
+    }
+    // search box (+ clear button)
+    if (PKInRect(lx, ly, TP_SEARCH_X, TP_SEARCH_Y, TP_SEARCH_W, TP_SEARCH_H))
+    {
+        if (PKInRect(lx, ly, TP_SEARCH_X + TP_SEARCH_W - 30, TP_SEARCH_Y + 3, 26, 22))
+        {
+            g_tilePanelQuery[0] = 0;
+            g_tilePanelScroll = 0;
+            g_tilePanelDirty = true;
+            TilePanelEnsure();
+        }
+        g_tilePanelSearchFocus = true;
+        return true;
+    }
+    g_tilePanelSearchFocus = false;
+    // 5 category buttons
+    for (int i = 0; i < 5; ++i)
+    {
+        int bx = TP_CAT_X0 + i * (TP_CAT_W + TP_CAT_GAP);
+        if (PKInRect(lx, ly, bx, TP_CAT_Y, TP_CAT_W, TP_CAT_H))
+        {
+            g_tilePanelCat = i - 1;
+            g_tilePanelScroll = 0;
+            g_tilePanelDirty = true;
+            TilePanelEnsure();
+            SetStatus("笔刷分类: %s（%d 项）", i == 0 ? "全部" : kBrushCatZh[i - 1], (int)g_tilePanelItems.size());
+            Trace("tilepanel cat=%d n=%u", g_tilePanelCat, (unsigned)g_tilePanelItems.size());
+            return true;
+        }
+    }
+    // clear selection
+    if (PKInRect(lx, ly, TP_X + 104, TP_STATUS_Y - 2, 46, 22))
+    {
+        TilePanelClearSelection();
+        return true;
+    }
+    // scrollbar track / thumb
+    if (lx >= TP_SCROLL_X - 4 && lx <= TP_SCROLL_X + TP_SCROLL_W + 6 && ly >= TP_GRID_Y && ly < TP_GRID_Y + TP_SCROLL_H)
+    {
+        int maxScroll, thumbH, thumbY;
+        TilePanelScrollMetrics(maxScroll, thumbH, thumbY);
+        if (ly >= thumbY && ly < thumbY + thumbH) g_tilePanelScrollGrab = ly - thumbY;
+        else
+        {
+            int trackH = TP_SCROLL_H - thumbH;
+            int top = ly - TP_GRID_Y - thumbH / 2;
+            g_tilePanelScroll = trackH > 0 ? (int)((long)top * maxScroll / trackH + (top >= 0 ? 0.5 : -0.5)) : 0;
+            g_tilePanelScroll = ClampInt(g_tilePanelScroll, 0, maxScroll);
+            g_tilePanelScrollGrab = thumbH / 2;
+        }
+        g_tilePanelScrollDrag = true;
+        SetCapture(g_hwndMain);
+        return true;
+    }
+    int hi = TilePanelHoverIndex(lx, ly);
+    if (hi >= 0 && hi < (int)g_tilePanelItems.size())
+    {
+        g_tilePanelHover = hi;
+        TilePanelToggleIdx(g_tilePanelItems[hi]);
+        return true;
+    }
+    return true;
+}
+
+bool TilePanelOnWheel(short delta)
+{
+    if (g_mode != MODE_TILE || !g_tilePanelOpen) return false;
+    if (!PKInRect(g_pointMouseX, g_pointMouseY, TP_X, TP_Y, TP_W, TP_H)) return false;
+    TilePanelEnsure();
+    int maxScroll = TilePanelMaxScroll();
+    g_tilePanelScroll += (delta > 0) ? -1 : 1;
+    g_tilePanelScroll = ClampInt(g_tilePanelScroll, 0, maxScroll);
+    g_tilePanelHover = -1;
+    return true;
+}
+
+void TilePanelDrawCatIcon(int x, int y, int cat, COLORREF c)
+{
+    if (cat < 0)
+    {
+        for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 2; ++j) FillHud(x + j * 7, y + i * 7, 5, 5, (i + j) % 2 ? c : RGB(120, 140, 160));
+        return;
+    }
+    if (cat == 0) { FillHud(x, y + 2, 12, 2, c); FillHud(x, y + 6, 12, 2, c); FillHud(x, y + 10, 12, 2, c); }
+    else if (cat == 1) { FillHud(x + 1, y + 1, 4, 11, c); FillHud(x + 6, y + 4, 5, 8, c); }
+    else if (cat == 2)
+    {
+        FillHud(x + 1, y + 6, 11, 2, c);
+        FillHud(x + 3, y + 4, 7, 2, c);
+        FillHud(x + 5, y + 2, 3, 2, c);
+        FillHud(x + 5, y + 8, 3, 4, c);
+    }
+    else { FillHud(x, y + 1, 12, 3, c); FillHud(x, y + 6, 12, 2, c); FillHud(x, y + 10, 12, 2, c); }
+}
+
+void RenderTilePanel(HDC hdc, const drt::RGB565View &v)
+{
+    if (g_mode != MODE_TILE || !g_tilePanelOpen) return;
+    TilePanelEnsure();
+    const COLORREF bg = RGB(12, 16, 22), border = RGB(196, 160, 92), gold = RGB(240, 214, 150);
+    const COLORREF text = RGB(232, 232, 224), dim = RGB(150, 158, 168), green = RGB(130, 226, 150);
+    const bool avail = TilePanelAvailable();
+    FillHud(TP_X, TP_Y, TP_W, TP_H, bg);
+    HudFrameL(TP_X, TP_Y, TP_W, TP_H, 2, border);
+    HudFrameL(TP_X + 2, TP_Y + 2, TP_W - 4, TP_H - 4, 1, RGB(62, 74, 88));
+    char b[320];
+    if (avail) snprintf(b, sizeof(b), "地块笔刷库  %d 项", (int)g_brushCatalog.size());
+    else snprintf(b, sizeof(b), "地块笔刷库");
+    TextHud(hdc, v, TP_X + 10, TP_Y + 8, b, gold, true);
+    FillHud(TP_X + TP_W - 68, TP_Y + 5, 60, 22, RGB(38, 48, 58));
+    HudFrameL(TP_X + TP_W - 68, TP_Y + 5, 60, 22, 1, border);
+    TextHud(hdc, v, TP_X + TP_W - 58, TP_Y + 8, "收起 E", text, false);
+
+    // search box
+    FillHud(TP_SEARCH_X, TP_SEARCH_Y, TP_SEARCH_W, TP_SEARCH_H, RGB(24, 30, 40));
+    HudFrameL(TP_SEARCH_X, TP_SEARCH_Y, TP_SEARCH_W, TP_SEARCH_H, g_tilePanelSearchFocus ? 2 : 1,
+              g_tilePanelSearchFocus ? gold : RGB(110, 130, 150));
+    char sch[160];
+    if (g_tilePanelQuery[0]) snprintf(sch, sizeof(sch), "搜索: %s%s", g_tilePanelQuery, g_tilePanelSearchFocus ? "_" : "");
+    else snprintf(sch, sizeof(sch), "%s", g_tilePanelSearchFocus ? "搜索: _" : "搜索: 英文/数字/ID（如 back 8 / #123）");
+    TextHud(hdc, v, TP_SEARCH_X + 8, TP_SEARCH_Y + 6, sch, g_tilePanelQuery[0] ? text : dim, false);
+    if (g_tilePanelQuery[0])
+    {
+        FillHud(TP_SEARCH_X + TP_SEARCH_W - 30, TP_SEARCH_Y + 3, 26, 22, RGB(40, 48, 60));
+        HudFrameL(TP_SEARCH_X + TP_SEARCH_W - 30, TP_SEARCH_Y + 3, 26, 22, 1, border);
+        TextHud(hdc, v, TP_SEARCH_X + TP_SEARCH_W - 24, TP_SEARCH_Y + 6, "清", dim, false);
+    }
+
+    // 5 category buttons with vector icon + label + count + selected state
+    for (int i = 0; i < 5; ++i)
+    {
+        int bx = TP_CAT_X0 + i * (TP_CAT_W + TP_CAT_GAP);
+        bool sel = (g_tilePanelCat == i - 1);
+        FillHud(bx, TP_CAT_Y, TP_CAT_W, TP_CAT_H, sel ? RGB(46, 64, 56) : RGB(26, 32, 42));
+        HudFrameL(bx, TP_CAT_Y, TP_CAT_W, TP_CAT_H, sel ? 2 : 1, sel ? gold : RGB(84, 96, 110));
+        TilePanelDrawCatIcon(bx + 5, TP_CAT_Y + 6, i - 1, sel ? gold : RGB(150, 162, 176));
+        TextHud(hdc, v, bx + 19, TP_CAT_Y + 4, i == 0 ? "全部" : kBrushCatZh[i - 1], sel ? gold : text, sel);
+        snprintf(b, sizeof(b), "%d", TilePanelCountForCat(i - 1));
+        TextHud(hdc, v, bx + 19, TP_CAT_Y + 21, b, sel ? green : dim, false);
+    }
+
+    // selection status row: 已选 N/8 + 清空 + mode tag + B/E hint
+    snprintf(b, sizeof(b), "已选 %u/8", (unsigned)g_tileBrushSel.size());
+    TextHud(hdc, v, TP_X + 10, TP_STATUS_Y, b, g_tileBrushSel.empty() ? dim : gold, true);
+    FillHud(TP_X + 104, TP_STATUS_Y - 2, 46, 22, RGB(34, 44, 56));
+    HudFrameL(TP_X + 104, TP_STATUS_Y - 2, 46, 22, 1, border);
+    TextHud(hdc, v, TP_X + 113, TP_STATUS_Y + 1, "清空", g_tileBrushSel.empty() ? dim : text, false);
+    if (g_tileBrushSel.size() >= 2) TextHud(hdc, v, TP_X + 158, TP_STATUS_Y, "随机落笔", green, true);
+    else if (g_tileBrushSel.size() == 1) TextHud(hdc, v, TP_X + 158, TP_STATUS_Y, "固定笔刷", text, false);
+    else if (g_tileBrushBits) TextHud(hdc, v, TP_X + 158, TP_STATUS_Y, "吸取(未入册)", dim, false);
+    else TextHud(hdc, v, TP_X + 158, TP_STATUS_Y, "未选择", dim, false);
+    TextHud(hdc, v, TP_X + 286, TP_STATUS_Y, "B/E 搜索", dim, false);
+
+    if (!avail)
+    {
+        TextHud(hdc, v, TP_X + 16, TP_GRID_Y + 16, "当前地图暂无预生成笔刷库（gm-tilebrush.tsv 属于其它地图）。", dim, false);
+        TextHud(hdc, v, TP_X + 16, TP_GRID_Y + 40, "仍可右键地图格吸取整块 TILE 后左键绘制。", dim, false);
+        TextHud(hdc, v, TP_X + 16, TP_GRID_Y + 64, "按 B/E 可重新展开/收起面板。", dim, false);
+        return;
+    }
+    if (g_tilePanelItems.empty())
+    {
+        TextHud(hdc, v, TP_X + 16, TP_GRID_Y + 16, "无匹配笔刷。", dim, false);
+        TextHud(hdc, v, TP_X + 16, TP_GRID_Y + 40, "Backspace 删搜索字，或点分类按钮（全部/地面/前景/屋顶/复合）。", dim, false);
+    }
+    for (int row = 0; row < TP_ROWS; ++row)
+    for (int col = 0; col < TP_COLS; ++col)
+    {
+        int fi = (g_tilePanelScroll + row) * TP_COLS + col;
+        if (fi < 0 || fi >= (int)g_tilePanelItems.size()) continue;
+        int ci = g_tilePanelItems[fi];
+        if (ci < 0 || ci >= (int)g_brushCatalog.size()) continue;
+        const BrushItem &bi = g_brushCatalog[ci];
+        int cx = TP_GRID_X + col * TP_CELL_W, cy = TP_GRID_Y + row * TP_CELL_H;
+        int ix = cx + 9, iy = cy + 1;
+        int selPos = -1;
+        for (size_t s = 0; s < g_tileBrushSel.size(); ++s)
+            if (g_tileBrushSel[s] == ci) { selPos = (int)s; break; }
+        if (selPos >= 0)
+        {
+            FillHud(cx + 2, cy, TP_CELL_W - 4, 68, RGB(40, 58, 52));
+            HudFrameL(cx + 2, cy, TP_CELL_W - 4, 68, 2, gold);
+        }
+        else if (fi == g_tilePanelHover)
+        {
+            FillHud(cx + 2, cy, TP_CELL_W - 4, 68, RGB(30, 40, 52));
+        }
+        PickerDrawThumb(hdc, v, PK_TILEBRUSH, bi.id, ix, iy, 64);
+        if (fi == g_tilePanelHover && selPos < 0) HudFrameL(ix, iy, 64, 64, 1, RGB(150, 170, 190));
+        // category colour strip + selection order badge on the 64px thumbnail
+        FillHud(ix, iy + 61, 64, 3, TileCatColor(bi.cat));
+        if (selPos >= 0)
+        {
+            FillHud(ix + 1, iy + 1, 18, 16, gold);
+            char nb[8]; snprintf(nb, sizeof(nb), "%d", selPos + 1);
+            TextHud(hdc, v, ix + 6, iy + 1, nb, RGB(20, 22, 24), true);
+        }
+        char idb[32]; snprintf(idb, sizeof(idb), "#%d", bi.id);
+        TextHud(hdc, v, cx + 8, cy + 65, idb, selPos >= 0 ? gold : RGB(176, 184, 194), selPos >= 0);
+    }
+    // scrollbar
+    int maxScroll, thumbH, thumbY;
+    TilePanelScrollMetrics(maxScroll, thumbH, thumbY);
+    FillHud(TP_SCROLL_X, TP_GRID_Y, TP_SCROLL_W, TP_SCROLL_H, RGB(24, 30, 38));
+    if (g_tilePanelItems.size() > (size_t)(TP_ROWS * TP_COLS))
+        FillHud(TP_SCROLL_X + 1, thumbY, TP_SCROLL_W - 2, thumbH, gold);
+}
+
+// ===================== MAP-EDITOR-V2 (B): camera pan speed slider =====================
+// Sits on the top HUD title row so it is available in every mode and never
+// overlaps the map drawing area (map clicks are already ignored for y<=122).
+const int CS_X = 902, CS_W = 220;
+
+void CamSpeedSetFromX(int lx)
+{
+    int v = 8 + (int)((long)(lx - CS_X) * 24 / CS_W + 0.5);
+    v = ClampInt(v, 8, 32);
+    if (v != g_camSpeed)
+    {
+        g_camSpeed = v;
+        SetStatus("镜头速度: %d px/帧（Shift ×2.4 = %d px/帧）", g_camSpeed, g_camSpeed * 12 / 5);
+        Trace("cam speed=%d", g_camSpeed);
+    }
+}
+
+bool CamSpeedMouse(UINT message, int lx, int ly)
+{
+    if (!g_active) return false;
+    const bool hit = (lx >= CS_X - 8 && lx <= CS_X + CS_W + 8 && ly >= 4 && ly <= 32);
+    if (message == WM_LBUTTONDOWN && hit)
+    {
+        g_camSpeedDrag = true;
+        SetCapture(g_hwndMain);
+        CamSpeedSetFromX(lx);
+        return true;
+    }
+    if (g_camSpeedDrag)
+    {
+        if (message == WM_MOUSEMOVE) { CamSpeedSetFromX(lx); return true; }
+        if (message == WM_LBUTTONUP) { CamSpeedSetFromX(lx); g_camSpeedDrag = false; ReleaseCapture(); return true; }
+    }
+    return false;
+}
+
+void RenderCamSpeed(HDC hdc, const drt::RGB565View &v)
+{
+    if (!g_active) return;
+    const COLORREF gold = RGB(240, 214, 150), text = RGB(232, 232, 224), dim = RGB(150, 158, 168);
+    TextHud(hdc, v, 836, 11, "镜头速度", gold, true);
+    FillHud(CS_X, 16, CS_W, 6, RGB(44, 52, 64));
+    HudFrameL(CS_X, 15, CS_W, 8, 1, RGB(96, 108, 124));
+    int kx = CS_X + (g_camSpeed - 8) * CS_W / 24;
+    FillHud(kx - 2, 11, 5, 16, RGB(30, 36, 44));
+    FillHud(kx - 1, 12, 3, 14, gold);
+    char b[64];
+    snprintf(b, sizeof(b), "%d px/帧", g_camSpeed);
+    TextHud(hdc, v, 1132, 11, b, text, true);
+    snprintf(b, sizeof(b), "Shift %d", g_camSpeed * 12 / 5);
+    TextHud(hdc, v, 1204, 11, b, dim, false);
+}
+
+// ===================== MAP-EDITOR-V2 (C): warp point editor panel =====================
+// Right-docked panel (same footprint as the spawn panel: 858..1272 x 128..668).
+// Data model is the existing overlay W line: id x y w h target tx ty name.
+// There is NO base-map warp table in the current MapServer (GmMapEditor only
+// loads W lines from the overlay), so the list is the full set of active
+// warp records; no synthetic "base" rows are invented.  New server command
+// "set id map tx ty name" updates target+name in one undoable step.
+const int WP_X = 858, WP_Y = 128, WP_W = 414, WP_H = 540;
+const int WP_LIST_Y = WP_Y + 56, WP_ROW_H = 24, WP_ROWS = 6;
+const int WP_DETAIL_Y = WP_Y + 204;
+const int WP_MAP_Y = WP_Y + 230, WP_X_Y = WP_Y + 264, WP_Y_Y = WP_Y + 298, WP_NAME_Y = WP_Y + 332, WP_RECT_Y = WP_Y + 368;
+const int WP_BTN_Y = WP_Y + 398, WP_BTN_H = 28;
+const int WP_FEED_Y = WP_Y + 434;
+const int WP_FLD_X = WP_X + 96, WP_FLD_MAP_W = 200, WP_FLD_NUM_W = 100, WP_FLD_NAME_W = 286;
+const int WP_BTN_MX = WP_X + 202, WP_BTN_PX = WP_X + 234, WP_STEP_W = 28;
+const int WP_BTN_PRESET_X = WP_X + 302, WP_BTN_PRESET_W = 82;
+const int WP_BTN_SYNC_X = WP_X + WP_W - 140, WP_BTN_SYNC_W = 64, WP_BTN_SYNC_Y = WP_Y + 6, WP_BTN_SYNC_H = 22;
+const int WP_BTN_UNDO_X = WP_X + WP_W - 70, WP_BTN_UNDO_W = 62, WP_BTN_UNDO_Y = WP_Y + 6, WP_BTN_UNDO_H = 22;
+const int WP_BOTTOM_Y = WP_Y + 490;
+
+int WarpListMaxScroll()
+{
+    int m = (int)g_warps.size() - WP_ROWS;
+    return m < 0 ? 0 : m;
+}
+
+void WarpEnsureVisible()
+{
+    if (g_selWarp < 0) return;
+    if (g_selWarp < g_warpScroll) g_warpScroll = g_selWarp;
+    if (g_selWarp >= g_warpScroll + WP_ROWS) g_warpScroll = g_selWarp - WP_ROWS + 1;
+    int maxScroll = WarpListMaxScroll();
+    if (g_warpScroll > maxScroll) g_warpScroll = maxScroll;
+    if (g_warpScroll < 0) g_warpScroll = 0;
+}
+
+void WarpPanelFeedback(const char *msg, bool err)
+{
+    g_warpFeedback = msg ? msg : "";
+    g_warpFeedbackErr = err;
+    if (err && !g_warpFeedback.empty()) SetStatus("传送点: %s", g_warpFeedback.c_str());
+    Trace("warppanel %s %s", err ? "ERR" : "INFO", msg ? msg : "");
+}
+
+void WarpEditLoadFromSelection()
+{
+    if (g_selWarp >= 0 && g_selWarp < (int)g_warps.size())
+    {
+        const WarpRec &w = g_warps[g_selWarp];
+        strncpy(g_warpEditMap, w.map.c_str(), sizeof(g_warpEditMap) - 1);
+        g_warpEditMap[sizeof(g_warpEditMap) - 1] = 0;
+        strncpy(g_warpEditName, w.name.c_str(), sizeof(g_warpEditName) - 1);
+        g_warpEditName[sizeof(g_warpEditName) - 1] = 0;
+        snprintf(g_warpEditX, sizeof(g_warpEditX), "%d", w.tx);
+        snprintf(g_warpEditY, sizeof(g_warpEditY), "%d", w.ty);
+    }
+    else
+    {
+        strncpy(g_warpEditMap, g_targetMap, sizeof(g_warpEditMap) - 1);
+        g_warpEditMap[sizeof(g_warpEditMap) - 1] = 0;
+        strncpy(g_warpEditName, "warp", sizeof(g_warpEditName) - 1);
+        g_warpEditName[sizeof(g_warpEditName) - 1] = 0;
+        snprintf(g_warpEditX, sizeof(g_warpEditX), "%d", g_targetX);
+        snprintf(g_warpEditY, sizeof(g_warpEditY), "%d", g_targetY);
+    }
+}
+
+void WarpPanelSelectIndex(int idx)
+{
+    if (idx < 0 || idx >= (int)g_warps.size()) return;
+    g_selWarp = idx;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFieldFresh = false;
+    g_warpEditDirty = false;
+    g_warpFeedback.clear();
+    g_warpFeedbackErr = false;
+    WarpEnsureVisible();
+    WarpEditLoadFromSelection();
+    const WarpRec &w = g_warps[idx];
+    strncpy(g_targetMap, w.map.c_str(), sizeof(g_targetMap) - 1);
+    g_targetMap[sizeof(g_targetMap) - 1] = 0;
+    g_targetX = w.tx; g_targetY = w.ty; g_targetCustom = true;
+    SetStatus("已选传送点 #%d -> %s (%d,%d) 名称=%s", w.id, w.map.c_str(), w.tx, w.ty, w.name.c_str());
+    Trace("warp select idx=%d id=%d", idx, w.id);
+}
+
+void WarpPanelAfterSync()
+{
+    if (g_warpWantSel >= 0)
+    {
+        for (size_t i = 0; i < g_warps.size(); ++i)
+            if (g_warps[i].id == g_warpWantSel) { g_selWarp = (int)i; break; }
+        g_warpWantSel = -1;
+    }
+    if (g_selWarp < 0 || g_selWarp >= (int)g_warps.size()) g_selWarp = -1;
+    if (g_selWarp >= 0) WarpEnsureVisible();
+    int maxScroll = WarpListMaxScroll();
+    if (g_warpScroll > maxScroll) g_warpScroll = maxScroll;
+    if (g_warpScroll < 0) g_warpScroll = 0;
+    g_warpFieldFresh = false;
+    if (g_warpFieldFocus == WARP_NONE) WarpEditLoadFromSelection();
+    if (!g_warpFeedbackErr && g_selWarp >= 0)
+    {
+        const WarpRec &w = g_warps[g_selWarp];
+        char fb[200];
+        snprintf(fb, sizeof(fb), "已选 #%d → %s (%d,%d) 名称=%s", w.id, w.map.c_str(), w.tx, w.ty, w.name.c_str());
+        WarpPanelFeedback(fb, false);
+    }
+    Trace("warppanel sync n=%u sel=%d scroll=%d", (unsigned)g_warps.size(), g_selWarp, g_warpScroll);
+}
+
+const char *WarpValidateFields(int &tx, int &ty)
+{
+    std::string m(g_warpEditMap), nm(g_warpEditName);
+    if (m.empty()) return "目标地图不能为空";
+    if (m.size() > 40) return "目标地图过长（最多 40 字符）";
+    for (size_t i = 0; i < m.size(); ++i)
+    {
+        unsigned char c = (unsigned char)m[i];
+        if (!(isalnum(c) || c == '_' || c == '-' || c == '.')) return "目标地图非法：仅限字母/数字/_/-/.（不含空格）";
+    }
+    if (nm.empty()) return "名称不能为空";
+    if (nm.size() > 24) return "名称过长（最多 24 字符）";
+    for (size_t i = 0; i < nm.size(); ++i)
+    {
+        unsigned char c = (unsigned char)nm[i];
+        if (!(isalnum(c) || c == '_' || c == '-' || c == '.')) return "名称非法：仅限字母/数字/_/-/.（W 行按空格分列）";
+    }
+    const std::string sx(g_warpEditX), sy(g_warpEditY);
+    if (sx.empty() || sx.size() > 5 || sy.empty() || sy.size() > 5) return "目标 X/Y 需为 0..4096 的整数";
+    for (size_t i = 0; i < sx.size(); ++i) if (!isdigit((unsigned char)sx[i])) return "目标 X 需为 0..4096 的整数";
+    for (size_t i = 0; i < sy.size(); ++i) if (!isdigit((unsigned char)sy[i])) return "目标 Y 需为 0..4096 的整数";
+    tx = atoi(sx.c_str()); ty = atoi(sy.c_str());
+    if (tx < 0 || tx > 4096 || ty < 0 || ty > 4096) return "目标 X/Y 需在 0..4096 范围内";
+    if (m == MapName && (tx >= MapW() || ty >= MapH())) return "目标为当前地图时 X/Y 需在当前地图范围内";
+    return NULL;
+}
+
+void WarpApplyEdit()
+{
+    g_warpFieldFresh = false;
+    if (g_selWarp < 0 || g_selWarp >= (int)g_warps.size())
+    {
+        WarpPanelFeedback("请先在清单或地图上选择一个传送点（新增请用 A/N 或下方提示）", true);
+        return;
+    }
+    if (g_pending || g_syncing) { WarpPanelFeedback("上一个请求仍在处理，请稍候…", true); return; }
+    if (!g_syncComplete) { WarpPanelFeedback("overlay 尚未同步完成，请稍候…", true); return; }
+    int tx = 0, ty = 0;
+    const char *err = WarpValidateFields(tx, ty);
+    if (err) { WarpPanelFeedback(err, true); return; }
+    const WarpRec &w = g_warps[g_selWarp];
+    if (w.map == g_warpEditMap && w.tx == tx && w.ty == ty && w.name == g_warpEditName)
+    {
+        WarpPanelFeedback("无修改：目标地图/坐标/名称均与当前一致", false);
+        g_warpFieldFocus = WARP_NONE;
+        return;
+    }
+    char b[256];
+    snprintf(b, sizeof(b), "set %d %s %d %d %s", w.id, g_warpEditMap, tx, ty, g_warpEditName);
+    g_warpFieldFocus = WARP_NONE;
+    g_warpEditDirty = false;
+    WarpPanelFeedback("已提交修改，等待服务端回执并重同步…", false);
+    SetStatus("修改传送点 #%d → %s (%d,%d) 名称=%s", w.id, g_warpEditMap, tx, ty, g_warpEditName);
+    SendWarpCmd(b);
+}
+
+void WarpAddAtCursor()
+{
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFieldFresh = false;
+    if (g_pending || g_syncing) { WarpPanelFeedback("上一个请求仍在处理，请稍候…", true); return; }
+    if (!g_syncComplete) { WarpPanelFeedback("overlay 尚未同步完成，请稍候…", true); return; }
+    if (!InMap(g_cursorX, g_cursorY))
+    {
+        WarpPanelFeedback("光标不在有效地图格：请先把鼠标移到地图上，再按 A/N（或用地图按钮）", true);
+        return;
+    }
+    if (g_warps.size() >= 64) { WarpPanelFeedback("传送点已达上限 64 条，请先删除不需要的条目", true); return; }
+    int tx = 0, ty = 0;
+    const char *err = WarpValidateFields(tx, ty);
+    if (err) { WarpPanelFeedback(err, true); return; }
+    int maxId = 0;
+    for (size_t i = 0; i < g_warps.size(); ++i) if (g_warps[i].id > maxId) maxId = g_warps[i].id;
+    g_warpWantSel = maxId + 1;
+    strncpy(g_targetMap, g_warpEditMap, sizeof(g_targetMap) - 1);
+    g_targetMap[sizeof(g_targetMap) - 1] = 0;
+    g_targetX = tx; g_targetY = ty; g_targetCustom = true;
+    char b[256];
+    snprintf(b, sizeof(b), "add %d %d 1 1 %s %d %d %s", g_cursorX, g_cursorY, g_warpEditMap, tx, ty, g_warpEditName);
+    WarpPanelFeedback("已提交新增（光标处 1×1 触发格），等待服务端回执…", false);
+    SetStatus("新增传送点 @(%d,%d) 1×1 → %s (%d,%d) 名称=%s", g_cursorX, g_cursorY, g_warpEditMap, tx, ty, g_warpEditName);
+    SendWarpCmd(b);
+}
+
+void WarpDeleteSelected()
+{
+    int id = SelectedWarpId();
+    if (id < 0) { WarpPanelFeedback("请先选择一个传送点再删除", true); return; }
+    if (g_pending || g_syncing) { WarpPanelFeedback("上一个请求仍在处理，请稍候…", true); return; }
+    char b[64]; snprintf(b, sizeof(b), "del %d", id);
+    g_selWarp = -1;
+    g_warpWantSel = -1;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFieldFresh = false;
+    g_warpEditDirty = false;
+    g_warpFeedbackErr = false;
+    WarpEditLoadFromSelection();
+    WarpPanelFeedback("已提交删除，等待回执；可按 Z 撤销恢复", false);
+    SetStatus("删除传送点 #%d（Z 可撤销）", id);
+    SendWarpCmd(b);
+}
+
+void WarpStepCoord(int which, int delta)
+{
+    char *buf = (which == 0) ? g_warpEditX : g_warpEditY;
+    int v = atoi(buf);
+    v = ClampInt(v + delta, 0, 4096);
+    snprintf(buf, sizeof(g_warpEditX), "%d", v);
+    g_warpEditDirty = true;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFieldFresh = false;
+    g_warpFeedback.clear();
+    g_warpFeedbackErr = false;
+}
+
+void WarpLocateSelected()
+{
+    g_warpFieldFocus = WARP_NONE;
+    g_warpFieldFresh = false;
+    if (g_selWarp < 0 || g_selWarp >= (int)g_warps.size())
+    {
+        WarpPanelFeedback("请先选择一个传送点再定位", true);
+        return;
+    }
+    const WarpRec &w = g_warps[g_selWarp];
+    if (w.map != MapName)
+    {
+        WarpPanelFeedback("目标地图不是当前地图，无法在当前视图定位目标点；已定位触发格", false);
+    }
+    int cx = w.x * TILE_SIZE + w.w * TILE_SIZE / 2;
+    int cy = w.y * TILE_SIZE + w.h * TILE_SIZE / 2;
+    int wantX = cx - SCREEN_WIDTH / 2;
+    int wantY = cy - SCREEN_HEIGHT / 2;
+    g_camPanX = wantX - Mapx;
+    g_camPanY = wantY - Mapy;
+    g_cursorX = w.x; g_cursorY = w.y;
+    SetStatus("定位传送点 #%d：触发格 (%d,%d) %dx%d（不修改 overlay）", w.id, w.x, w.y, w.w, w.h);
+    Trace("warp locate id=%d tile=%d,%d", w.id, w.x, w.y);
+}
+
+void WarpFocusField(int which)
+{
+    g_warpFieldFocus = which;
+    g_warpFieldFresh = true;
+    g_warpFeedback.clear();
+    g_warpFeedbackErr = false;
+    SetStatus("编辑传送点字段: 直接输入（首次输入替换原值）；Enter/应用修改 提交，Esc/取消 还原");
+}
+
+bool WarpPanelOnKeyDown(WPARAM wParam, LPARAM lParam)
+{
+    (void)lParam;
+    if (g_mode != MODE_WARP) return false;
+    if (g_warpFieldFocus != WARP_NONE)
+    {
+        if (wParam == VK_ESCAPE)
+        {
+            g_warpFieldFocus = WARP_NONE;
+            g_warpFieldFresh = false;
+            WarpEditLoadFromSelection();
+            WarpPanelFeedback("已取消字段编辑，恢复为当前传送点数值", false);
+            return true;
+        }
+        if (wParam == VK_RETURN) { g_warpFieldFocus = WARP_NONE; g_warpFieldFresh = false; WarpApplyEdit(); return true; }
+        if (wParam == VK_TAB) { g_warpFieldFocus = WARP_NONE; g_warpFieldFresh = false; return false; }
+        char *buf = NULL; size_t cap = 0; bool numeric = false;
+        if (g_warpFieldFocus == WARP_MAP) { buf = g_warpEditMap; cap = sizeof(g_warpEditMap); }
+        else if (g_warpFieldFocus == WARP_NAME) { buf = g_warpEditName; cap = sizeof(g_warpEditName); }
+        else if (g_warpFieldFocus == WARP_TX) { buf = g_warpEditX; cap = sizeof(g_warpEditX); numeric = true; }
+        else if (g_warpFieldFocus == WARP_TY) { buf = g_warpEditY; cap = sizeof(g_warpEditY); numeric = true; }
+        if (!buf) return true;
+        if (wParam == VK_BACK)
+        {
+            if (g_warpFieldFresh) { buf[0] = 0; g_warpFieldFresh = false; }
+            else { size_t n = strlen(buf); if (n > 0) buf[n - 1] = 0; }
+            g_warpEditDirty = true;
+            return true;
+        }
+        char add = 0;
+        if (numeric)
+        {
+            if (wParam >= '0' && wParam <= '9') add = (char)wParam;
+        }
+        else
+        {
+            if ((wParam >= 'A' && wParam <= 'Z') || (wParam >= '0' && wParam <= '9')) add = (char)wParam;
+            else if (wParam >= VK_NUMPAD0 && wParam <= VK_NUMPAD9) add = (char)('0' + (wParam - VK_NUMPAD0));
+            else if (wParam == VK_OEM_MINUS) add = '-';
+            else if (wParam == VK_OEM_PERIOD || wParam == VK_DECIMAL) add = '.';
+            else if (wParam == VK_OEM_2) add = '/';
+            else if (wParam == VK_OEM_PLUS) add = '+';
+        }
+        if (add)
+        {
+            if (g_warpFieldFresh) { buf[0] = 0; g_warpFieldFresh = false; }
+            size_t n = strlen(buf);
+            size_t maxLen = numeric ? 5 : (g_warpFieldFocus == WARP_MAP ? 40 : 24);
+            if (n < maxLen && n + 1 < cap) { buf[n] = add; buf[n + 1] = 0; g_warpEditDirty = true; }
+            return true;
+        }
+        return true; // swallow remaining keys while a field has focus
+    }
+    if (wParam == 'N' || wParam == 'A') { WarpAddAtCursor(); return true; }
+    if (wParam == 'T')
+    {
+        g_targetPreset = (g_targetPreset + 1) % 3;
+        g_targetCustom = false;
+        ApplyTargetPreset();
+        if (g_selWarp >= 0) { SendWarpTarget(); }
+        else { WarpEditLoadFromSelection(); SetStatus("新增目标预设: %s (%d,%d)", g_targetMap, g_targetX, g_targetY); }
+        return true;
+    }
+    if (wParam == 'G')
+    {
+        if (!Hero || !Hero->name[0]) return true;
+        strncpy(g_targetMap, MapName, sizeof(g_targetMap) - 1);
+        g_targetMap[sizeof(g_targetMap) - 1] = 0;
+        g_targetX = (int)(Hero->x >> 5);
+        g_targetY = (int)(Hero->y >> 5);
+        g_targetCustom = true;
+        if (g_selWarp >= 0) SendWarpTarget();
+        else { WarpEditLoadFromSelection(); SetStatus("新增目标=当前图 %s (%d,%d)", g_targetMap, g_targetX, g_targetY); }
+        return true;
+    }
+    if (wParam == VK_DELETE) { WarpDeleteSelected(); return true; }
+    if (wParam == VK_RETURN && g_selWarp >= 0) { WarpApplyEdit(); return true; }
+    return false; // Z/Shift+Z/R/Tab/Esc handled by the shared editor keys
+}
+
+bool WarpPanelMouse(UINT message, int lx, int ly)
+{
+    if (g_mode != MODE_WARP) return false;
+    if (message != WM_LBUTTONDOWN) return true;
+    // list rows
+    if (lx >= WP_X + 8 && lx < WP_X + WP_W - 16 && ly >= WP_LIST_Y && ly < WP_LIST_Y + WP_ROWS * WP_ROW_H)
+    {
+        int idx = g_warpScroll + (ly - WP_LIST_Y) / WP_ROW_H;
+        if (idx >= 0 && idx < (int)g_warps.size()) WarpPanelSelectIndex(idx);
+        return true;
+    }
+    if (PKInRect(lx, ly, WP_BTN_SYNC_X, WP_BTN_SYNC_Y, WP_BTN_SYNC_W, WP_BTN_SYNC_H)) { GmDevMapOnKeyDown('R', 1); return true; }
+    if (PKInRect(lx, ly, WP_BTN_UNDO_X, WP_BTN_UNDO_Y, WP_BTN_UNDO_W, WP_BTN_UNDO_H)) { GmDevMapOnKeyDown('Z', 1); return true; }
+    // field focus
+    if (PKInRect(lx, ly, WP_FLD_X - 2, WP_MAP_Y - 2, WP_FLD_MAP_W + 4, 30)) { WarpFocusField(WARP_MAP); return true; }
+    if (PKInRect(lx, ly, WP_BTN_PRESET_X, WP_MAP_Y - 1, WP_BTN_PRESET_W, 28)) { g_warpFieldFocus = WARP_NONE; g_warpFieldFresh = false; GmDevMapOnKeyDown('T', 1); return true; }
+    if (PKInRect(lx, ly, WP_FLD_X - 2, WP_X_Y - 2, WP_FLD_NUM_W + 4, 28)) { WarpFocusField(WARP_TX); return true; }
+    if (PKInRect(lx, ly, WP_BTN_MX, WP_X_Y - 1, WP_STEP_W, 26)) { WarpStepCoord(0, -1); return true; }
+    if (PKInRect(lx, ly, WP_BTN_PX, WP_X_Y - 1, WP_STEP_W, 26)) { WarpStepCoord(0, 1); return true; }
+    if (PKInRect(lx, ly, WP_FLD_X - 2, WP_Y_Y - 2, WP_FLD_NUM_W + 4, 28)) { WarpFocusField(WARP_TY); return true; }
+    if (PKInRect(lx, ly, WP_BTN_MX, WP_Y_Y - 1, WP_STEP_W, 26)) { WarpStepCoord(1, -1); return true; }
+    if (PKInRect(lx, ly, WP_BTN_PX, WP_Y_Y - 1, WP_STEP_W, 26)) { WarpStepCoord(1, 1); return true; }
+    if (PKInRect(lx, ly, WP_FLD_X - 2, WP_NAME_Y - 2, WP_FLD_NAME_W + 4, 30)) { WarpFocusField(WARP_NAME); return true; }
+    // action row: apply / cancel / locate / delete
+    if (PKInRect(lx, ly, WP_X + 14, WP_BTN_Y, 120, WP_BTN_H)) { g_warpFieldFocus = WARP_NONE; g_warpFieldFresh = false; WarpApplyEdit(); return true; }
+    if (PKInRect(lx, ly, WP_X + 140, WP_BTN_Y, 104, WP_BTN_H)) { g_warpFieldFocus = WARP_NONE; g_warpFieldFresh = false; WarpEditLoadFromSelection(); WarpPanelFeedback("已还原字段为当前传送点数值", false); return true; }
+    if (PKInRect(lx, ly, WP_X + 250, WP_BTN_Y, 72, WP_BTN_H)) { WarpLocateSelected(); return true; }
+    if (PKInRect(lx, ly, WP_X + 328, WP_BTN_Y, 76, WP_BTN_H)) { WarpDeleteSelected(); return true; }
+    // bottom: restore all / resync
+    if (PKInRect(lx, ly, WP_X + 14, WP_BOTTOM_Y, 150, 26))
+    {
+        if (g_pending) WarpPanelFeedback("请稍候，上一个请求仍在等待回执…", true);
+        else { g_warpFieldFocus = WARP_NONE; g_warpFieldFresh = false; SendMutation(GMDEV_MAP_OP_REVERT, "all"); }
+        return true;
+    }
+    if (PKInRect(lx, ly, WP_X + 170, WP_BOTTOM_Y, 96, 26)) { GmDevMapOnKeyDown('R', 1); return true; }
+    return true; // clicks on panel background are consumed (never fall through to map)
+}
+
+void WarpDrawField(HDC hdc, const drt::RGB565View &v, int x, int y, int w, int h, const char *txt, bool focused)
+{
+    const COLORREF gold = RGB(240, 214, 150);
+    FillHud(x, y, w, h, RGB(24, 30, 40));
+    HudFrameL(x, y, w, h, focused ? 2 : 1, focused ? gold : RGB(110, 130, 150));
+    char buf[160];
+    snprintf(buf, sizeof(buf), "%s%s", txt, focused ? "_" : "");
+    TextHud(hdc, v, x + 7, y + 5, buf, focused ? RGB(255, 244, 214) : RGB(232, 232, 224), false);
+}
+
+void RenderWarpPanel(HDC hdc, const drt::RGB565View &v)
+{
+    if (g_mode != MODE_WARP) return;
+    const COLORREF bg = RGB(12, 16, 22), border = RGB(196, 160, 92), gold = RGB(240, 214, 150), text = RGB(232, 232, 224);
+    const COLORREF dim = RGB(150, 158, 168), green = RGB(130, 226, 150), red = RGB(244, 140, 126);
+    FillHud(WP_X, WP_Y, WP_W, WP_H, bg);
+    HudFrameL(WP_X, WP_Y, WP_W, WP_H, 2, border);
+    HudFrameL(WP_X + 2, WP_Y + 2, WP_W - 4, WP_H - 4, 1, RGB(62, 74, 88));
+    char b[320];
+    snprintf(b, sizeof(b), "传送点编辑  %u / 64", (unsigned)g_warps.size());
+    TextHud(hdc, v, WP_X + 10, WP_Y + 8, b, gold, true);
+    FillHud(WP_BTN_SYNC_X, WP_BTN_SYNC_Y, WP_BTN_SYNC_W, WP_BTN_SYNC_H, RGB(38, 52, 62)); HudFrameL(WP_BTN_SYNC_X, WP_BTN_SYNC_Y, WP_BTN_SYNC_W, WP_BTN_SYNC_H, 1, border);
+    TextHud(hdc, v, WP_BTN_SYNC_X + 8, WP_BTN_SYNC_Y + 3, "同步 R", text, false);
+    FillHud(WP_BTN_UNDO_X, WP_BTN_UNDO_Y, WP_BTN_UNDO_W, WP_BTN_UNDO_H, RGB(38, 52, 62)); HudFrameL(WP_BTN_UNDO_X, WP_BTN_UNDO_Y, WP_BTN_UNDO_W, WP_BTN_UNDO_H, 1, border);
+    TextHud(hdc, v, WP_BTN_UNDO_X + 8, WP_BTN_UNDO_Y + 3, "撤销 Z", text, false);
+
+    // list
+    int maxScroll = WarpListMaxScroll();
+    int last = g_warpScroll + (maxScroll > 0 ? WP_ROWS : (int)g_warps.size());
+    snprintf(b, sizeof(b), "清单 %d-%d / %u · 滚轮翻页 · overlay W 行", g_warps.empty() ? 0 : g_warpScroll + 1, last, (unsigned)g_warps.size());
+    TextHud(hdc, v, WP_X + 12, WP_LIST_Y - 20, b, gold, false);
+    if (g_warps.empty())
+    {
+        TextHud(hdc, v, WP_X + 14, WP_LIST_Y + 8, "当前地图还没有 overlay 传送点（W 行）。", dim, false);
+        TextHud(hdc, v, WP_X + 14, WP_LIST_Y + 32, "把鼠标移到地图上，再按 A/N 或用「应用修改」上方字段作为新增默认值。", dim, false);
+        TextHud(hdc, v, WP_X + 14, WP_LIST_Y + 56, "说明：当前服务端传送点只来自 overlay；基础 .map 无传送点表。", dim, false);
+    }
+    for (int row = 0; row < WP_ROWS; ++row)
+    {
+        int idx = g_warpScroll + row;
+        if (idx < 0 || idx >= (int)g_warps.size()) break;
+        int y = WP_LIST_Y + row * WP_ROW_H;
+        const WarpRec &w = g_warps[idx];
+        bool sel = (idx == g_selWarp);
+        if (sel) { FillHud(WP_X + 8, y, WP_W - 30, WP_ROW_H - 1, RGB(42, 66, 86)); HudFrameL(WP_X + 8, y, WP_W - 30, WP_ROW_H - 1, 1, gold); }
+        snprintf(b, sizeof(b), "#%d %s @(%d,%d) %dx%d -> %s (%d,%d)", w.id, w.name.c_str(), w.x, w.y, w.w, w.h, w.map.c_str(), w.tx, w.ty);
+        TextHud(hdc, v, WP_X + 14, y + 2, b, sel ? gold : text, sel);
+    }
+    if (maxScroll > 0)
+    {
+        FillHud(WP_X + WP_W - 16, WP_LIST_Y, 6, WP_ROWS * WP_ROW_H, RGB(24, 30, 38));
+        int thumbH = WP_ROWS * WP_ROW_H * WP_ROWS / (int)g_warps.size();
+        if (thumbH < 20) thumbH = 20;
+        int thumbY = WP_LIST_Y + (WP_ROWS * WP_ROW_H - thumbH) * g_warpScroll / maxScroll;
+        FillHud(WP_X + WP_W - 15, thumbY, 4, thumbH, gold);
+    }
+
+    // detail / edit form
+    const bool hasSel = (g_selWarp >= 0 && g_selWarp < (int)g_warps.size());
+    if (hasSel)
+    {
+        const WarpRec &w = g_warps[g_selWarp];
+        snprintf(b, sizeof(b), "已选 #%d  —  改字段后点「应用修改」写 overlay + audit", w.id);
+        TextHud(hdc, v, WP_X + 12, WP_DETAIL_Y, b, gold, true);
+    }
+    else
+    {
+        TextHud(hdc, v, WP_X + 12, WP_DETAIL_Y, "未选传送点：点清单/地图触发框；下方字段为新增默认值", dim, false);
+    }
+    // target map row
+    TextHud(hdc, v, WP_X + 14, WP_MAP_Y + 4, "目标地图", text, false);
+    WarpDrawField(hdc, v, WP_FLD_X, WP_MAP_Y, WP_FLD_MAP_W, 26, g_warpEditMap, g_warpFieldFocus == WARP_MAP);
+    FillHud(WP_BTN_PRESET_X, WP_MAP_Y, WP_BTN_PRESET_W, 26, RGB(38, 52, 62)); HudFrameL(WP_BTN_PRESET_X, WP_MAP_Y, WP_BTN_PRESET_W, 26, 1, border);
+    TextHud(hdc, v, WP_BTN_PRESET_X + 10, WP_MAP_Y + 4, "预设 T", text, false);
+    // target X row
+    TextHud(hdc, v, WP_X + 14, WP_X_Y + 3, "目标 X", text, false);
+    WarpDrawField(hdc, v, WP_FLD_X, WP_X_Y, WP_FLD_NUM_W, 24, g_warpEditX, g_warpFieldFocus == WARP_TX);
+    FillHud(WP_BTN_MX, WP_X_Y, WP_STEP_W, 24, RGB(38, 52, 62)); HudFrameL(WP_BTN_MX, WP_X_Y, WP_STEP_W, 24, 1, border);
+    TextHud(hdc, v, WP_BTN_MX + 8, WP_X_Y + 2, "-", gold, true);
+    FillHud(WP_BTN_PX, WP_X_Y, WP_STEP_W, 24, RGB(38, 52, 62)); HudFrameL(WP_BTN_PX, WP_X_Y, WP_STEP_W, 24, 1, border);
+    TextHud(hdc, v, WP_BTN_PX + 8, WP_X_Y + 2, "+", gold, true);
+    TextHud(hdc, v, WP_X + 272, WP_X_Y + 3, "0..4096", dim, false);
+    // target Y row
+    TextHud(hdc, v, WP_X + 14, WP_Y_Y + 3, "目标 Y", text, false);
+    WarpDrawField(hdc, v, WP_FLD_X, WP_Y_Y, WP_FLD_NUM_W, 24, g_warpEditY, g_warpFieldFocus == WARP_TY);
+    FillHud(WP_BTN_MX, WP_Y_Y, WP_STEP_W, 24, RGB(38, 52, 62)); HudFrameL(WP_BTN_MX, WP_Y_Y, WP_STEP_W, 24, 1, border);
+    TextHud(hdc, v, WP_BTN_MX + 8, WP_Y_Y + 2, "-", gold, true);
+    FillHud(WP_BTN_PX, WP_Y_Y, WP_STEP_W, 24, RGB(38, 52, 62)); HudFrameL(WP_BTN_PX, WP_Y_Y, WP_STEP_W, 24, 1, border);
+    TextHud(hdc, v, WP_BTN_PX + 8, WP_Y_Y + 2, "+", gold, true);
+    TextHud(hdc, v, WP_X + 272, WP_Y_Y + 3, "0..4096", dim, false);
+    // name / type tag row
+    TextHud(hdc, v, WP_X + 14, WP_NAME_Y + 4, "名称/类型", text, false);
+    WarpDrawField(hdc, v, WP_FLD_X, WP_NAME_Y, WP_FLD_NAME_W, 26, g_warpEditName, g_warpFieldFocus == WARP_NAME);
+    // trigger rect row (read-only; right-click on map moves it)
+    if (hasSel)
+    {
+        const WarpRec &w = g_warps[g_selWarp];
+        snprintf(b, sizeof(b), "触发格 @(%d,%d) %dx%d（只读；右键地图移动）", w.x, w.y, w.w, w.h);
+    }
+    else snprintf(b, sizeof(b), "触发格：新增时=光标处 1×1（右键地图可移动已选触发格）");
+    TextHud(hdc, v, WP_X + 14, WP_RECT_Y + 3, b, dim, false);
+    // action buttons
+    FillHud(WP_X + 14, WP_BTN_Y, 120, WP_BTN_H, RGB(46, 72, 58)); HudFrameL(WP_X + 14, WP_BTN_Y, 120, WP_BTN_H, 1, gold);
+    TextHud(hdc, v, WP_X + 30, WP_BTN_Y + 6, "应用修改 Enter", text, true);
+    FillHud(WP_X + 140, WP_BTN_Y, 104, WP_BTN_H, RGB(40, 48, 60)); HudFrameL(WP_X + 140, WP_BTN_Y, 104, WP_BTN_H, 1, border);
+    TextHud(hdc, v, WP_X + 156, WP_BTN_Y + 6, "取消修改", text, false);
+    FillHud(WP_X + 250, WP_BTN_Y, 72, WP_BTN_H, RGB(40, 48, 60)); HudFrameL(WP_X + 250, WP_BTN_Y, 72, WP_BTN_H, 1, border);
+    TextHud(hdc, v, WP_X + 266, WP_BTN_Y + 6, "定位", text, false);
+    FillHud(WP_X + 328, WP_BTN_Y, 76, WP_BTN_H, hasSel ? RGB(64, 40, 40) : RGB(34, 34, 38)); HudFrameL(WP_X + 328, WP_BTN_Y, 76, WP_BTN_H, 1, hasSel ? RGB(190, 120, 100) : border);
+    TextHud(hdc, v, WP_X + 340, WP_BTN_Y + 6, "删除 Del", hasSel ? text : dim, false);
+    // feedback line
+    if (g_warpFeedback.empty())
+        TextHud(hdc, v, WP_X + 14, WP_FEED_Y, "字段校验：地图/名称限 A-Z a-z 0-9 _ - .；X/Y 0..4096；非法输入不会发送", dim, false);
+    else
+        TextHud(hdc, v, WP_X + 14, WP_FEED_Y, g_warpFeedback.c_str(), g_warpFeedbackErr ? red : green, true);
+    // hints
+    TextHud(hdc, v, WP_X + 14, WP_FEED_Y + 24, "A/N=在光标处新增 1×1（用上方目标/名称）；T=下一预设；G=当前图/角色位；T 选中时立即改目标", dim, false);
+    TextHud(hdc, v, WP_X + 14, WP_FEED_Y + 42, "Z 撤销上一步 · Shift+Z 恢复全部 · R 重同步 · 右键地图=移动触发格 · Esc 取消字段", dim, false);
+    // bottom buttons
+    FillHud(WP_X + 14, WP_BOTTOM_Y, 150, 26, RGB(40, 48, 60)); HudFrameL(WP_X + 14, WP_BOTTOM_Y, 150, 26, 1, border);
+    TextHud(hdc, v, WP_X + 26, WP_BOTTOM_Y + 5, "恢复全部 Shift+Z", text, false);
+    FillHud(WP_X + 170, WP_BOTTOM_Y, 96, 26, RGB(40, 48, 60)); HudFrameL(WP_X + 170, WP_BOTTOM_Y, 96, 26, 1, border);
+    TextHud(hdc, v, WP_X + 184, WP_BOTTOM_Y + 5, "重同步 R", text, false);
+    TextHud(hdc, v, WP_X + 276, WP_BOTTOM_Y + 5, "base 表=无（仅 overlay）", dim, false);
+    // footer: field legend
+    TextHud(hdc, v, WP_X + 14, WP_Y + WP_H - 18, "W 行字段: id x y w h -> map tx ty name；无独立 type 字段，name 兼作标签", dim, false);
+}
+
 } // namespace
 
 bool GmDevMapActive()
@@ -3160,9 +4383,16 @@ void EditorSwitchMode(int mode)
     g_selWarp = -1;
     g_placeObjId = 0;
     g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
+    TilePanelBlurState();
+    g_camSpeedDrag = false;
+    g_warpFieldFocus = WARP_NONE;
+    g_warpHoverBtn = -1;
+    g_warpEditDirty = false;
     PickerClose();
     g_spawnGlobalOpen = false;
     g_cursorX = -1; g_cursorY = -1;
+    if (g_mode == MODE_TILE) { TilePanelEnsure(); }
+    if (g_mode == MODE_WARP) { g_warpScroll = 0; WarpEditLoadFromSelection(); }
     if (g_mode == MODE_SPAWN) g_spawnWantResync = true;
     SetStatus("模式: %s", kModeName[g_mode]);
 }
@@ -3180,6 +4410,9 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
         }
         return false;
     }
+    // MAP-EDITOR-V2 (A): the left brush panel owns its own typing (search) and
+    // scroll keys first, so Esc leaves search instead of exiting the editor.
+    if (g_mode == MODE_TILE && TilePanelOnKeyDown(wParam)) return true;
     if (wParam == VK_ESCAPE && g_mode == MODE_OBJ && g_placeObjId > 0)
     {
         g_placeObjId = 0;
@@ -3206,14 +4439,6 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
         if (g_brush > 7) g_brush = 7;
         SetStatus("笔刷大小: %d", g_brush);
         return true;
-    }
-    if (g_mode == MODE_GROUND)
-    {
-        if (wParam == 'E') { PickerOpen(PK_TILE, 0); return true; }
-    }
-    if (g_mode == MODE_TILE)
-    {
-        if (wParam == 'E' || wParam == 'B') { PickerOpen(PK_TILEBRUSH, 0); return true; }
     }
     if (g_mode == MODE_SPAWN && SpawnOnKeyDown(wParam, lParam)) return true;
     if (g_mode == MODE_OBJ)
@@ -3264,52 +4489,14 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
     }
     if (g_mode == MODE_WARP)
     {
-        if (wParam == 'N')
-        {
-            if (!InMap(g_cursorX, g_cursorY)) { SetStatus("光标不在有效地图格"); return true; }
-            char b[192];
-            snprintf(b, sizeof(b), "add %d %d 1 1 %s %d %d warp", g_cursorX, g_cursorY, g_targetMap, g_targetX, g_targetY);
-            g_selWarp = -1;
-            SendWarpCmd(b);
-            return true;
-        }
-        if (wParam == 'T')
-        {
-            g_targetPreset = (g_targetPreset + 1) % 3;
-            g_targetCustom = false;
-            ApplyTargetPreset();
-            if (g_selWarp >= 0) SendWarpTarget();
-            else SetStatus("新增目标预设: %s (%d,%d)", g_targetMap, g_targetX, g_targetY);
-            return true;
-        }
-        if (wParam == 'G')
-        {
-            if (!Hero || !Hero->name[0]) return true;
-            strncpy(g_targetMap, MapName, sizeof(g_targetMap) - 1);
-            g_targetMap[sizeof(g_targetMap) - 1] = 0;
-            g_targetX = (int)(Hero->x >> 5);
-            g_targetY = (int)(Hero->y >> 5);
-            g_targetCustom = true;
-            if (g_selWarp >= 0) SendWarpTarget();
-            else SetStatus("新增目标=当前图 %s (%d,%d)", g_targetMap, g_targetX, g_targetY);
-            return true;
-        }
-        if (wParam == VK_DELETE)
-        {
-            int id = SelectedWarpId();
-            if (id >= 0)
-            {
-                char b[64]; snprintf(b, sizeof(b), "del %d", id);
-                g_selWarp = -1;
-                SendWarpCmd(b);
-            }
-            else SetStatus("先左键选择一个传送点");
-            return true;
-        }
+        if (WarpPanelOnKeyDown(wParam, lParam)) return true;
     }
     if (wParam == 'Z')
     {
         const bool all = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        Trace("key Z all=%d pending=%d syncing=%d syncComplete=%d tileSearch=%d",
+              all ? 1 : 0, g_pending ? 1 : 0, g_syncing ? 1 : 0, g_syncComplete ? 1 : 0,
+              (g_mode == MODE_TILE && g_tilePanelSearchFocus) ? 1 : 0);
         if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return true; }
         SendMutation(GMDEV_MAP_OP_REVERT, all ? "all" : "last");
         return true;
@@ -3326,14 +4513,7 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
 bool MapButtonClick(int lx, int ly)
 {
     if (ly > 120) return false;
-    if (g_mode == MODE_GROUND)
-    {
-        if (PKInRect(lx, ly, 1108, 34, 158, 26)) { PickerOpen(PK_TILE, 0); return true; }
-        if (PKInRect(lx, ly, 1108, 64, 76, 24)) { GmDevMapOnKeyDown('Z', 1); return true; }
-        if (PKInRect(lx, ly, 1188, 64, 80, 24)) { if (!g_pending) SendMutation(GMDEV_MAP_OP_REVERT, "all"); return true; }
-        if (PKInRect(lx, ly, 1108, 92, 158, 24)) { GmDevMapOnKeyDown('R', 1); return true; }
-    }
-    else if (g_mode == MODE_OBJ)
+    if (g_mode == MODE_OBJ)
     {
         if (PKInRect(lx, ly, 1000, 34, 140, 26)) { g_placeObjId = 0; PickerOpen(PK_OBJECT, 1); return true; }
         if (PKInRect(lx, ly, 1000, 62, 78, 24)) { GmDevMapOnKeyDown('E', 1); return true; }
@@ -3345,7 +4525,13 @@ bool MapButtonClick(int lx, int ly)
     }
     else if (g_mode == MODE_TILE)
     {
-        if (PKInRect(lx, ly, 1050, 32, 100, 26)) { PickerOpen(PK_TILEBRUSH, 0); return true; }
+        if (PKInRect(lx, ly, 1050, 32, 100, 26))
+        {
+            g_tilePanelOpen = true;
+            g_tilePanelSearchFocus = true;
+            SetStatus("笔刷库: 在左侧搜索框输入英文/数字/ID（如 back 8、#123）；B/E 收起/展开");
+            return true;
+        }
         if (PKInRect(lx, ly, 1154, 32, 106, 26)) { GmDevMapOnKeyDown('Z', 1); return true; }
         if (PKInRect(lx, ly, 1050, 62, 100, 26)) { if (!g_pending) SendMutation(GMDEV_MAP_OP_REVERT, "all"); else SetStatus("请稍候，上一个请求仍在等待回执…"); return true; }
         if (PKInRect(lx, ly, 1154, 62, 106, 26)) { GmDevMapOnKeyDown('R', 1); return true; }
@@ -3362,7 +4548,32 @@ bool GmDevMapMouse(UINT message, int lx, int ly)
     }
     if (!g_active) return false;
     g_pointMouseX = lx; g_pointMouseY = ly;
+    // Any left click on the editor UI / map (but not on the chat input row at
+    // the bottom-left) pulls keyboard focus from the chat EDIT to the main
+    // window so the panel search, Tab mode switch and Z/Shift+Z work at once.
+    if (message == WM_LBUTTONDOWN && !(lx < 720 && ly >= 640)) EditorTakeKeyboardFocus();
     if (g_mode == MODE_SPAWN && (g_spawnGlobalOpen || lx >= 858)) return SpawnPanelMouse(message, lx, ly);
+    // MAP-EDITOR-V2 (C): the warp editor panel owns the right dock (x>=858).
+    if (g_mode == MODE_WARP && lx >= WP_X && ly >= 122) return WarpPanelMouse(message, lx, ly);
+    // MAP-EDITOR-V2 (B): camera-speed slider lives on the HUD title row; it is
+    // hit-tested before map buttons/drawing in every mode so it never paints.
+    if (CamSpeedMouse(message, lx, ly))
+    {
+        // A click on the HUD slider is outside the brush panel: drop the
+        // search text focus so Z/Tab/letters go back to the editor shortcuts
+        // (otherwise Z would be typed into the still-focused search box).
+        if (message == WM_LBUTTONDOWN) g_tilePanelSearchFocus = false;
+        return true;
+    }
+    // MAP-EDITOR-V2 (A): persistent tile brush panel.  While a drag-paint is in
+    // progress (g_dragBtn != 0) mouse events bypass the panel so the stroke can
+    // finish anywhere; otherwise the panel consumes hits inside its rect only.
+    if (g_mode == MODE_TILE && g_tilePanelOpen && g_dragBtn == 0)
+    {
+        const bool inPanel = PKInRect(lx, ly, TP_X, TP_Y, TP_W, TP_H);
+        if (message == WM_LBUTTONDOWN && !inPanel) g_tilePanelSearchFocus = false;
+        if (TilePanelMouse(message, lx, ly)) return true;
+    }
     if (message == WM_LBUTTONDOWN && MapButtonClick(lx, ly)) return true;
     Mox = Mapx + lx; Moy = Mapy + ly;
     int tx, ty; WorldToTile(lx, ly, tx, ty);
@@ -3410,7 +4621,15 @@ bool GmDevMapOnWheel(short delta)
     if (g_picker.kind != PK_NONE) return PickerOnWheel(delta);
     if (!g_active) return false;
     if (g_mode == MODE_SPAWN) return SpawnOnWheel(delta);
-    if (g_mode != MODE_ATTR && g_mode != MODE_TILE && g_mode != MODE_GROUND) return false;
+    if (g_mode == MODE_WARP)
+    {
+        int maxScroll = WarpListMaxScroll();
+        g_warpScroll -= (delta > 0) ? 1 : -1;
+        g_warpScroll = ClampInt(g_warpScroll, 0, maxScroll);
+        return true;
+    }
+    if (g_mode == MODE_TILE && TilePanelOnWheel(delta)) return true;
+    if (g_mode != MODE_ATTR && g_mode != MODE_TILE) return false;
     g_brush += (delta > 0) ? 1 : -1;
     g_brush = ClampInt(g_brush, 1, 7);
     SetStatus("笔刷大小: %d", g_brush);
@@ -3442,6 +4661,12 @@ void GmDevMapOnAck(const unsigned char *data, int size)
         if (op == GMDEV_MAP_OP_SYNC) { g_syncing = false; g_wantResync = true; }
         else g_wantResync = true;
         g_objPanelWantSel = -1;
+        if (g_mode == MODE_WARP)
+        {
+            g_warpWantSel = -1;
+            g_warpFieldFresh = false;
+            WarpPanelFeedback(body.empty() ? "server error" : body.c_str(), true);
+        }
         return;
     }
     if (op == GMDEV_MAP_OP_SYNC)
@@ -3463,6 +4688,7 @@ void GmDevMapOnAck(const unsigned char *data, int size)
             }
             g_syncComplete = true;
             g_syncBuf.clear();
+            if (g_mode == MODE_WARP) WarpPanelAfterSync();
             SetStatus("地图 overlay 已同步: 属性 %u 格, 地块 %u 格, 地表 %u 格, 传送点 %u, 物件命令 %u",
                       (unsigned)g_attr.size(), (unsigned)g_tiles.size(), (unsigned)g_ground.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size());
             Trace("sync complete attrs=%u tiles=%u ground=%u warps=%u objs=%u", (unsigned)g_attr.size(), (unsigned)g_tiles.size(), (unsigned)g_ground.size(), (unsigned)g_warps.size(), (unsigned)g_objLines.size());
@@ -3497,6 +4723,16 @@ void GmDevMapTick()
         ClearObjectBase();
         return;
     }
+    // MAP-EDITOR-V2 P0 (focus): keep keyboard focus on the game main window for
+    // as long as the editor is open.  Clicking the HUD / speed slider / panels,
+    // or an IME / edit child holding focus, could otherwise leave the OS focus
+    // away from g_hwndMain, so Z / Shift+Z / Tab / letter keys were swallowed
+    // before GmDevMapOnKeyDown ever saw them (v3: first Z did nothing, while a
+    // later Z reached the game's DirectInput quick keys instead).  Only re-take
+    // focus while we are the foreground window, so we never steal it from the
+    // user's other applications.
+    if (GetForegroundWindow() == g_hwndMain && GetFocus() != g_hwndMain)
+        SetFocus(g_hwndMain);
     if (g_MapBuildEpoch != g_enterMapEpoch)
     {
         // Same-map MapMove also reloads MapBuild()+LoadTOI(); re-apply the overlay.
@@ -3541,7 +4777,10 @@ void GmDevMapTick()
     // Editor camera pan: arrow keys move the view independently of the hero.
     if (GetForegroundWindow() == g_hwndMain)
     {
-        int step = ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) ? 24 : 10;
+        // MAP-EDITOR-V2 (B): slider-controlled speed (8..32, default 10 px/frame);
+        // Shift keeps the old 2.4x boost (10 -> 24, identical to the old default).
+        const bool fast = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+        int step = fast ? (g_camSpeed * 12 / 5) : g_camSpeed;
         int dx = 0, dy = 0;
         if (GetAsyncKeyState(VK_LEFT) & 0x8000) dx -= step;
         if (GetAsyncKeyState(VK_RIGHT) & 0x8000) dx += step;

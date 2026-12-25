@@ -6556,7 +6556,17 @@ int QuickKeyByGameMakeMode( int menu, HWND active_hwnd )
 }	//> CSD-030324
 
 int QuickKey( int menu, HWND active_hwnd )		// 단축키 // 주의: 필드번호를 직접 참조하므로 관련된 필드번호를 바꿀땐 주의한다.
-{//021001 lsw
+{
+#ifdef GM_DEV_BUILD
+	// MAP-EDITOR-V2 P0: while the F10 map editor is active it owns the keyboard.
+	// These quick keys are sampled from DirectInput (not WM_KEYDOWN), so the editor
+	// consuming the key in its WndProc did not stop them: Z still opened the AutoPlay
+	// settings window (stealing focus), L started AutoPlay and Tab/Q/W/E... toggled
+	// game menus.  Suppress every game quick key and clear the half-pressed state so
+	// nothing fires when the editor exits.
+	if (GmDevMapActive()) { SMenu[menu].key2 = -1; return 0; }
+#endif
+//021001 lsw
 	if( y_MenuFocus && y_MenuFocus != menu ) {return 0;}
 	if(!EWndMgr.IsFocus(HWND_GAME_MAIN)){return 0;}
 	//< CSD-030509

@@ -1,0 +1,1669 @@
+{
+ "summary": {
+  "tolerance_px": {
+   "x": 1.0,
+   "y_static": 0,
+   "y_gait_bob": 1.0
+  },
+  "cells": {
+   "battle": [
+    {
+     "dir": 0,
+     "bbox": [
+      7,
+      39,
+      186,
+      346
+     ],
+     "idle_bbox": [
+      7,
+      46,
+      185,
+      346
+     ],
+     "foot_cx": 96.0,
+     "drawH": null,
+     "diff_body_px": 5426,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 288,
+     "cane_px_at_grip": 342,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      22.27,
+      240.35
+     ],
+     "fit": 1.0,
+     "A": 174.3,
+     "theta": 5.44,
+     "lean_x": 1.0,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (37<=44), lower end off ground (294<=326)",
+     "body_h_ratio": 1.0233
+    },
+    {
+     "dir": 1,
+     "bbox": [
+      19,
+      39,
+      177,
+      351
+     ],
+     "idle_bbox": [
+      18,
+      47,
+      175,
+      351
+     ],
+     "foot_cx": 88.0,
+     "drawH": null,
+     "diff_body_px": 2373,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 309,
+     "cane_px_at_grip": 443,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      150.75,
+      250.32
+     ],
+     "fit": 1.0,
+     "A": 183.3,
+     "theta": -3.82,
+     "lean_x": 3.1,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (37<=45), lower end off ground (304<=331)",
+     "body_h_ratio": 1.0263
+    },
+    {
+     "dir": 2,
+     "bbox": [
+      33,
+      40,
+      169,
+      351
+     ],
+     "idle_bbox": [
+      32,
+      49,
+      166,
+      351
+     ],
+     "foot_cx": 87.5,
+     "drawH": null,
+     "diff_body_px": 2440,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 316,
+     "cane_px_at_grip": 634,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      106.9,
+      255.3
+     ],
+     "fit": 1.0,
+     "A": 186.3,
+     "theta": -0.55,
+     "lean_x": 4.0,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (38<=47), lower end off ground (310<=331)",
+     "body_h_ratio": 1.0298
+    },
+    {
+     "dir": 3,
+     "bbox": [
+      23,
+      45,
+      170,
+      349
+     ],
+     "idle_bbox": [
+      23,
+      52,
+      168,
+      349
+     ],
+     "foot_cx": 92.0,
+     "drawH": null,
+     "diff_body_px": 4689,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 307,
+     "cane_px_at_grip": 395,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      36.72,
+      252.31
+     ],
+     "fit": 1.0,
+     "A": 180.3,
+     "theta": 4.21,
+     "lean_x": 3.1,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (43<=50), lower end off ground (307<=329)",
+     "body_h_ratio": 1.0236
+    },
+    {
+     "dir": 4,
+     "bbox": [
+      6,
+      45,
+      184,
+      346
+     ],
+     "idle_bbox": [
+      9,
+      52,
+      183,
+      346
+     ],
+     "foot_cx": 96.5,
+     "drawH": null,
+     "diff_body_px": 5483,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 216,
+     "cane_px_at_grip": 340,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      19.26,
+      244.33
+     ],
+     "fit": 1.0,
+     "A": 172.3,
+     "theta": 5.72,
+     "lean_x": 1.0,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (43<=50), lower end off ground (298<=326)",
+     "body_h_ratio": 1.0238
+    },
+    {
+     "dir": 5,
+     "bbox": [
+      23,
+      45,
+      168,
+      350
+     ],
+     "idle_bbox": [
+      24,
+      53,
+      168,
+      350
+     ],
+     "foot_cx": 100.0,
+     "drawH": null,
+     "diff_body_px": 4377,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 307,
+     "cane_px_at_grip": 374,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      154.74,
+      253.31
+     ],
+     "fit": 1.0,
+     "A": 180.3,
+     "theta": -4.2,
+     "lean_x": -1.1,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (43<=51), lower end off ground (307<=330)",
+     "body_h_ratio": 1.0269
+    },
+    {
+     "dir": 6,
+     "bbox": [
+      24,
+      40,
+      160,
+      352
+     ],
+     "idle_bbox": [
+      26,
+      49,
+      160,
+      352
+     ],
+     "foot_cx": 104.5,
+     "drawH": null,
+     "diff_body_px": 2386,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 311,
+     "cane_px_at_grip": 582,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      83.55,
+      256.3
+     ],
+     "fit": 1.0,
+     "A": 187.3,
+     "theta": 0.65,
+     "lean_x": -2.0,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (38<=47), lower end off ground (311<=332)",
+     "body_h_ratio": 1.0297
+    },
+    {
+     "dir": 7,
+     "bbox": [
+      16,
+      39,
+      174,
+      351
+     ],
+     "idle_bbox": [
+      17,
+      47,
+      174,
+      351
+     ],
+     "foot_cx": 104.0,
+     "drawH": null,
+     "diff_body_px": 2548,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 311,
+     "cane_px_at_grip": 429,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      40.74,
+      251.32
+     ],
+     "fit": 1.0,
+     "A": 184.3,
+     "theta": 3.84,
+     "lean_x": -1.1,
+     "sy": 0.995,
+     "pose_ok": true,
+     "pose": "hook above hat (37<=45), lower end off ground (305<=331)",
+     "body_h_ratio": 1.0263
+    }
+   ],
+   "attack1": [
+    {
+     "dir": 0,
+     "bbox": [
+      5,
+      25,
+      184,
+      346
+     ],
+     "idle_bbox": [
+      7,
+      46,
+      185,
+      346
+     ],
+     "foot_cx": 96.0,
+     "drawH": null,
+     "diff_body_px": 2519,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 287,
+     "cane_px_at_grip": 243,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      20.94,
+      237.9
+     ],
+     "fit": 1.0,
+     "A": 199.9,
+     "theta": 18.3,
+     "lean_x": -4.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=23, hat=46), lean back=-4",
+     "body_h_ratio": 1.07
+    },
+    {
+     "dir": 1,
+     "bbox": [
+      13,
+      18,
+      172,
+      351
+     ],
+     "idle_bbox": [
+      18,
+      47,
+      175,
+      351
+     ],
+     "foot_cx": 88.0,
+     "drawH": null,
+     "diff_body_px": 2052,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 312,
+     "cane_px_at_grip": 298,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      147.33,
+      248.05
+     ],
+     "fit": 1.0,
+     "A": 209.1,
+     "theta": -11.78,
+     "lean_x": -11.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=16, hat=47), lean back=-11",
+     "body_h_ratio": 1.0954
+    },
+    {
+     "dir": 2,
+     "bbox": [
+      28,
+      12,
+      156,
+      351
+     ],
+     "idle_bbox": [
+      32,
+      49,
+      166,
+      351
+     ],
+     "foot_cx": 87.5,
+     "drawH": null,
+     "diff_body_px": 2393,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 315,
+     "cane_px_at_grip": 552,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      102.84,
+      253.2
+     ],
+     "fit": 1.0,
+     "A": 212.2,
+     "theta": -0.87,
+     "lean_x": -14.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=10, hat=49), lean back=-14",
+     "body_h_ratio": 1.1225
+    },
+    {
+     "dir": 3,
+     "bbox": [
+      19,
+      26,
+      164,
+      349
+     ],
+     "idle_bbox": [
+      23,
+      52,
+      168,
+      349
+     ],
+     "foot_cx": 92.0,
+     "drawH": null,
+     "diff_body_px": 2094,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 304,
+     "cane_px_at_grip": 252,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      33.43,
+      250.17
+     ],
+     "fit": 1.0,
+     "A": 206.2,
+     "theta": 14.62,
+     "lean_x": -11.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=24, hat=52), lean back=-11",
+     "body_h_ratio": 1.0875
+    },
+    {
+     "dir": 4,
+     "bbox": [
+      5,
+      35,
+      182,
+      346
+     ],
+     "idle_bbox": [
+      9,
+      52,
+      183,
+      346
+     ],
+     "foot_cx": 96.5,
+     "drawH": null,
+     "diff_body_px": 2335,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 204,
+     "cane_px_at_grip": 193,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      17.97,
+      241.99
+     ],
+     "fit": 0.98,
+     "A": 194.0,
+     "theta": 19.23,
+     "lean_x": -4.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=33, hat=52), lean back=-4",
+     "body_h_ratio": 1.0578
+    },
+    {
+     "dir": 5,
+     "bbox": [
+      25,
+      27,
+      170,
+      350
+     ],
+     "idle_bbox": [
+      24,
+      53,
+      168,
+      350
+     ],
+     "foot_cx": 100.0,
+     "drawH": null,
+     "diff_body_px": 1937,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 307,
+     "cane_px_at_grip": 257,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      155.7,
+      251.17
+     ],
+     "fit": 1.0,
+     "A": 206.2,
+     "theta": -14.05,
+     "lean_x": 3.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=25, hat=53), lean back=+3",
+     "body_h_ratio": 1.0875
+    },
+    {
+     "dir": 6,
+     "bbox": [
+      30,
+      12,
+      162,
+      352
+     ],
+     "idle_bbox": [
+      26,
+      49,
+      160,
+      352
+     ],
+     "foot_cx": 104.5,
+     "drawH": null,
+     "diff_body_px": 2522,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 313,
+     "cane_px_at_grip": 465,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      85.35,
+      254.2
+     ],
+     "fit": 1.0,
+     "A": 213.2,
+     "theta": 1.73,
+     "lean_x": 6.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=10, hat=49), lean back=+6",
+     "body_h_ratio": 1.1221
+    },
+    {
+     "dir": 7,
+     "bbox": [
+      17,
+      19,
+      176,
+      351
+     ],
+     "idle_bbox": [
+      17,
+      47,
+      174,
+      351
+     ],
+     "foot_cx": 104.0,
+     "drawH": null,
+     "diff_body_px": 2081,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 313,
+     "cane_px_at_grip": 288,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      41.72,
+      249.08
+     ],
+     "fit": 1.0,
+     "A": 210.1,
+     "theta": 12.42,
+     "lean_x": 3.0,
+     "sy": 1.03,
+     "pose_ok": true,
+     "pose": "hook high above hat (top=17, hat=47), lean back=+3",
+     "body_h_ratio": 1.0921
+    }
+   ],
+   "attack2": [
+    {
+     "dir": 0,
+     "bbox": [
+      9,
+      64,
+      190,
+      346
+     ],
+     "idle_bbox": [
+      7,
+      46,
+      185,
+      346
+     ],
+     "foot_cx": 96.0,
+     "drawH": null,
+     "diff_body_px": 3638,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 287,
+     "cane_px_at_grip": 347,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      25.45,
+      244.9
+     ],
+     "fit": 0.98,
+     "A": 97.9,
+     "theta": 123.46,
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=346, boots=346), crouch sy=0.93, sweep theta=123",
+     "body_h_ratio": 0.94
+    },
+    {
+     "dir": 1,
+     "bbox": [
+      12,
+      65,
+      171,
+      351
+     ],
+     "idle_bbox": [
+      18,
+      47,
+      175,
+      351
+     ],
+     "foot_cx": 88.0,
+     "drawH": null,
+     "diff_body_px": 3380,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 300,
+     "cane_px_at_grip": 514,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      146.85,
+      254.55
+     ],
+     "fit": 0.94,
+     "A": 98.0,
+     "theta": -119.64,
+     "lean_x": -13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=350, boots=351), crouch sy=0.93, sweep theta=-120",
+     "body_h_ratio": 0.9408
+    },
+    {
+     "dir": 2,
+     "bbox": [
+      35,
+      67,
+      176,
+      351
+     ],
+     "idle_bbox": [
+      32,
+      49,
+      166,
+      351
+     ],
+     "foot_cx": 87.5,
+     "drawH": null,
+     "diff_body_px": 2847,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 313,
+     "cane_px_at_grip": 810,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      108.93,
+      259.2
+     ],
+     "fit": 1.0,
+     "A": 57.7,
+     "theta": 136.98,
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=347, boots=351), crouch sy=0.93, sweep theta=137",
+     "body_h_ratio": 0.9404
+    },
+    {
+     "dir": 3,
+     "bbox": [
+      23,
+      70,
+      174,
+      349
+     ],
+     "idle_bbox": [
+      23,
+      52,
+      168,
+      349
+     ],
+     "foot_cx": 92.0,
+     "drawH": null,
+     "diff_body_px": 3152,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 306,
+     "cane_px_at_grip": 431,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      39.04,
+      256.27
+     ],
+     "fit": 0.98,
+     "A": 75.5,
+     "theta": 126.51,
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=348, boots=349), crouch sy=0.93, sweep theta=127",
+     "body_h_ratio": 0.9394
+    },
+    {
+     "dir": 4,
+     "bbox": [
+      7,
+      70,
+      188,
+      346
+     ],
+     "idle_bbox": [
+      9,
+      52,
+      183,
+      346
+     ],
+     "foot_cx": 96.5,
+     "drawH": null,
+     "diff_body_px": 3415,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 202,
+     "cane_px_at_grip": 232,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      22.36,
+      248.69
+     ],
+     "fit": 1.0,
+     "A": 76.7,
+     "theta": 130.1,
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=345, boots=346), crouch sy=0.93, sweep theta=130",
+     "body_h_ratio": 0.9388
+    },
+    {
+     "dir": 5,
+     "bbox": [
+      18,
+      71,
+      169,
+      350
+     ],
+     "idle_bbox": [
+      24,
+      53,
+      168,
+      350
+     ],
+     "foot_cx": 100.0,
+     "drawH": null,
+     "diff_body_px": 3162,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 302,
+     "cane_px_at_grip": 417,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      151.96,
+      257.27
+     ],
+     "fit": 1.0,
+     "A": 72.3,
+     "theta": -128.72,
+     "lean_x": -13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=350, boots=350), crouch sy=0.93, sweep theta=-129",
+     "body_h_ratio": 0.9394
+    },
+    {
+     "dir": 6,
+     "bbox": [
+      16,
+      67,
+      157,
+      352
+     ],
+     "idle_bbox": [
+      26,
+      49,
+      160,
+      352
+     ],
+     "foot_cx": 104.5,
+     "drawH": null,
+     "diff_body_px": 2761,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 312,
+     "cane_px_at_grip": 739,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      81.08,
+      260.2
+     ],
+     "fit": 1.0,
+     "A": 54.4,
+     "theta": -139.8,
+     "lean_x": -13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=347, boots=352), crouch sy=0.93, sweep theta=-140",
+     "body_h_ratio": 0.9406
+    },
+    {
+     "dir": 7,
+     "bbox": [
+      21,
+      65,
+      180,
+      351
+     ],
+     "idle_bbox": [
+      17,
+      47,
+      174,
+      351
+     ],
+     "foot_cx": 104.0,
+     "drawH": null,
+     "diff_body_px": 3115,
+     "diff_outside_cane_hand": 0,
+     "face_px_changed": 0,
+     "glove_px_over_shaft": 305,
+     "cane_px_at_grip": 513,
+     "edge_alpha_px": 0,
+     "bottom_same_as_idle": true,
+     "grip": [
+      44.1,
+      255.48
+     ],
+     "fit": 1.0,
+     "A": 71.0,
+     "theta": 131.67,
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "pose_ok": true,
+     "pose": "low hook (bottom=350, boots=351), crouch sy=0.93, sweep theta=132",
+     "body_h_ratio": 0.9408
+    }
+   ]
+  },
+  "anchor": {
+   "after": {
+    "idle": [
+     {
+      "err_x": -0.5,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.5
+     },
+     {
+      "err_x": 0.16,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.4459
+     },
+     {
+      "err_x": 0.01,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.4142
+     },
+     {
+      "err_x": 0.23,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.4759
+     },
+     {
+      "err_x": 0.11,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.5029
+     },
+     {
+      "err_x": -0.11,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.5278
+     },
+     {
+      "err_x": -0.01,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.5858
+     },
+     {
+      "err_x": -0.16,
+      "err_y": 0,
+      "drawH": 65,
+      "anchor": 0.5541
+     }
+    ],
+    "walk": [
+     {
+      "err_x": -0.5,
+      "err_y": -1,
+      "drawH": 67,
+      "anchor": 0.5
+     },
+     {
+      "err_x": -0.2,
+      "err_y": -1,
+      "drawH": 66,
+      "anchor": 0.454
+     },
+     {
+      "err_x": 0.11,
+      "err_y": -1,
+      "drawH": 64,
+      "anchor": 0.4578
+     },
+     {
+      "err_x": -0.38,
+      "err_y": -1,
+      "drawH": 66,
+      "anchor": 0.4762
+     },
+     {
+      "err_x": -0.17,
+      "err_y": -1,
+      "drawH": 67,
+      "anchor": 0.5085
+     },
+     {
+      "err_x": 0.5,
+      "err_y": -1,
+      "drawH": 67,
+      "anchor": 0.5269
+     },
+     {
+      "err_x": -0.11,
+      "err_y": -1,
+      "drawH": 64,
+      "anchor": 0.5422
+     },
+     {
+      "err_x": -0.37,
+      "err_y": -1,
+      "drawH": 66,
+      "anchor": 0.5429
+     }
+    ],
+    "walkB": [
+     {
+      "err_x": 0.16,
+      "err_y": -1,
+      "drawH": 62,
+      "anchor": 0.5188
+     },
+     {
+      "err_x": -0.02,
+      "err_y": -1,
+      "drawH": 60,
+      "anchor": 0.4469
+     },
+     {
+      "err_x": -0.09,
+      "err_y": -1,
+      "drawH": 60,
+      "anchor": 0.4714
+     },
+     {
+      "err_x": 0.24,
+      "err_y": -1,
+      "drawH": 62,
+      "anchor": 0.48
+     },
+     {
+      "err_x": 0.39,
+      "err_y": -1,
+      "drawH": 63,
+      "anchor": 0.4682
+     },
+     {
+      "err_x": 0.28,
+      "err_y": -1,
+      "drawH": 63,
+      "anchor": 0.52
+     },
+     {
+      "err_x": 0.4,
+      "err_y": -1,
+      "drawH": 60,
+      "anchor": 0.5369
+     },
+     {
+      "err_x": 0.13,
+      "err_y": -1,
+      "drawH": 61,
+      "anchor": 0.5562
+     }
+    ],
+    "battle": [
+     {
+      "err_x": 0.39,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.4972
+     },
+     {
+      "err_x": -0.15,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.4367
+     },
+     {
+      "err_x": -0.38,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.4007
+     },
+     {
+      "err_x": 0.02,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.4694
+     },
+     {
+      "err_x": 0.34,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.5084
+     },
+     {
+      "err_x": -0.01,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.531
+     },
+     {
+      "err_x": 0.17,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.5919
+     },
+     {
+      "err_x": -0.06,
+      "err_y": 0,
+      "drawH": 67,
+      "anchor": 0.557
+     }
+    ],
+    "attack1": [
+     {
+      "err_x": -0.17,
+      "err_y": 0,
+      "drawH": 70,
+      "anchor": 0.5084
+     },
+     {
+      "err_x": 0.04,
+      "err_y": 0,
+      "drawH": 71,
+      "anchor": 0.4717
+     },
+     {
+      "err_x": 0.02,
+      "err_y": 0,
+      "drawH": 73,
+      "anchor": 0.4648
+     },
+     {
+      "err_x": 0.11,
+      "err_y": 0,
+      "drawH": 71,
+      "anchor": 0.5034
+     },
+     {
+      "err_x": 0.16,
+      "err_y": 0,
+      "drawH": 69,
+      "anchor": 0.5169
+     },
+     {
+      "err_x": -0.45,
+      "err_y": 0,
+      "drawH": 71,
+      "anchor": 0.5172
+     },
+     {
+      "err_x": -0.2,
+      "err_y": 0,
+      "drawH": 73,
+      "anchor": 0.5644
+     },
+     {
+      "err_x": -0.4,
+      "err_y": 0,
+      "drawH": 71,
+      "anchor": 0.5472
+     }
+    ],
+    "attack2": [
+     {
+      "err_x": -0.25,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.4807
+     },
+     {
+      "err_x": 0.25,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.478
+     },
+     {
+      "err_x": 0.17,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.3723
+     },
+     {
+      "err_x": 0.08,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.457
+     },
+     {
+      "err_x": -0.22,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.4945
+     },
+     {
+      "err_x": -0.08,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.543
+     },
+     {
+      "err_x": -0.17,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.6277
+     },
+     {
+      "err_x": -0.25,
+      "err_y": 0,
+      "drawH": 61,
+      "anchor": 0.522
+     }
+    ]
+   }
+  },
+  "before": {
+   "err_x": {
+    "idle": [
+     -0.5,
+     -1.84,
+     -2.99,
+     -0.77,
+     0.11,
+     0.89,
+     1.99,
+     1.84
+    ],
+    "walk": [
+     -0.5,
+     -2.2,
+     -1.44,
+     -0.86,
+     0.32,
+     0.97,
+     0.89,
+     1.09
+    ],
+    "walkB": [
+     0.68,
+     -2.23,
+     -1.67,
+     -0.8,
+     -1.15,
+     0.8,
+     1.01,
+     2.25
+    ],
+    "battle": [
+     0.39,
+     -2.15,
+     -2.38,
+     -0.98,
+     0.34,
+     0.99,
+     2.17,
+     1.94
+    ],
+    "attack1": [
+     -0.17,
+     -1.96,
+     -2.98,
+     -0.89,
+     0.16,
+     0.55,
+     2.8,
+     1.6
+    ],
+    "attack2": [
+     -0.25,
+     -1.75,
+     -2.83,
+     -0.92,
+     -0.22,
+     0.92,
+     2.83,
+     1.75
+    ]
+   }
+  },
+  "drift_summary": {
+   "before_range_x_px": 5.74,
+   "after_range_x_px": 1.0,
+   "after_max_abs_err_x_px": 0.5,
+   "before": {
+    "idle": [
+     -0.5,
+     -1.84,
+     -2.99,
+     -0.77,
+     0.11,
+     0.89,
+     1.99,
+     1.84
+    ],
+    "walk": [
+     -0.5,
+     -2.2,
+     -1.44,
+     -0.86,
+     0.32,
+     0.97,
+     0.89,
+     1.09
+    ],
+    "walkB": [
+     0.68,
+     -2.23,
+     -1.67,
+     -0.8,
+     -1.15,
+     0.8,
+     1.01,
+     2.25
+    ],
+    "battle": [
+     -0.5,
+     -1.84,
+     -2.99,
+     -0.77,
+     0.11,
+     0.89,
+     1.99,
+     1.84
+    ],
+    "attack1": [
+     -0.5,
+     -1.84,
+     -2.99,
+     -0.77,
+     -0.28,
+     0.89,
+     1.99,
+     1.84
+    ],
+    "attack2": [
+     0.07,
+     -1.45,
+     -2.75,
+     -0.93,
+     0.34,
+     1.15,
+     2.75,
+     1.82
+    ]
+   },
+   "after": {
+    "idle": [
+     -0.5,
+     0.16,
+     0.01,
+     0.23,
+     0.11,
+     -0.11,
+     -0.01,
+     -0.16
+    ],
+    "walk": [
+     -0.5,
+     -0.2,
+     0.11,
+     -0.38,
+     -0.17,
+     0.5,
+     -0.11,
+     -0.37
+    ],
+    "walkB": [
+     0.16,
+     -0.02,
+     -0.09,
+     0.24,
+     0.39,
+     0.28,
+     0.4,
+     0.13
+    ],
+    "battle": [
+     0.39,
+     -0.15,
+     -0.38,
+     0.02,
+     0.34,
+     -0.01,
+     0.17,
+     -0.06
+    ],
+    "attack1": [
+     -0.17,
+     0.04,
+     0.02,
+     0.11,
+     0.16,
+     -0.45,
+     -0.2,
+     -0.4
+    ],
+    "attack2": [
+     -0.25,
+     0.25,
+     0.17,
+     0.08,
+     -0.22,
+     -0.08,
+     -0.17,
+     -0.25
+    ]
+   }
+  }
+ },
+ "checks": {
+  "n": 281,
+  "ok": true
+ },
+ "lines": [
+  "PASS shared data untouched: idle  BD87019268940FDB (expect BD87019268940FDB)",
+  "PASS shared data untouched: walk  938A854A8E0A2334 (expect 938A854A8E0A2334)",
+  "PASS shared data untouched: walkB  395B130E7B4F75B3 (expect 395B130E7B4F75B3)",
+  "PASS shared data untouched: battle  280FA0CF322E36FE (expect 280FA0CF322E36FE)",
+  "PASS shared data untouched: attack1  8E9E6E6583E524A4 (expect 8E9E6E6583E524A4)",
+  "PASS shared data untouched: attack2  5F3E4B0365980340 (expect 5F3E4B0365980340)",
+  "PASS out raw idle is 768x768 RGBA (2359296 bytes)",
+  "PASS out raw walk is 768x768 RGBA (2359296 bytes)",
+  "PASS out raw walkB is 768x768 RGBA (2359296 bytes)",
+  "PASS out raw battle is 768x768 RGBA (2359296 bytes)",
+  "PASS out raw attack1 is 768x768 RGBA (2359296 bytes)",
+  "PASS out raw attack2 is 768x768 RGBA (2359296 bytes)",
+  "PASS out idle byte-identical to source",
+  "PASS out walk byte-identical to source",
+  "PASS out walkB byte-identical to source",
+  "PASS battle d0 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d0 face/hat not covered  0 px",
+  "PASS battle d0 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=288 cane_near_grip=342",
+  "PASS battle d0 cane not clipped by cell edge  0 px",
+  "PASS battle d0 boots on ground row (bbox bottom == idle)  346 vs 346",
+  "PASS battle d0 pose readable: hook above hat (37<=44), lower end off ground (294<=326)",
+  "PASS battle d0 transform applied (not idle copy)  lean=+1.0 sy=0.995",
+  "PASS battle d1 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d1 face/hat not covered  0 px",
+  "PASS battle d1 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=309 cane_near_grip=443",
+  "PASS battle d1 cane not clipped by cell edge  0 px",
+  "PASS battle d1 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS battle d1 pose readable: hook above hat (37<=45), lower end off ground (304<=331)",
+  "PASS battle d1 transform applied (not idle copy)  lean=+3.1 sy=0.995",
+  "PASS battle d2 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d2 face/hat not covered  0 px",
+  "PASS battle d2 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=316 cane_near_grip=634",
+  "PASS battle d2 cane not clipped by cell edge  0 px",
+  "PASS battle d2 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS battle d2 pose readable: hook above hat (38<=47), lower end off ground (310<=331)",
+  "PASS battle d2 transform applied (not idle copy)  lean=+4.0 sy=0.995",
+  "PASS battle d3 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d3 face/hat not covered  0 px",
+  "PASS battle d3 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=307 cane_near_grip=395",
+  "PASS battle d3 cane not clipped by cell edge  0 px",
+  "PASS battle d3 boots on ground row (bbox bottom == idle)  349 vs 349",
+  "PASS battle d3 pose readable: hook above hat (43<=50), lower end off ground (307<=329)",
+  "PASS battle d3 transform applied (not idle copy)  lean=+3.1 sy=0.995",
+  "PASS battle d4 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d4 face/hat not covered  0 px",
+  "PASS battle d4 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=216 cane_near_grip=340",
+  "PASS battle d4 cane not clipped by cell edge  0 px",
+  "PASS battle d4 boots on ground row (bbox bottom == idle)  346 vs 346",
+  "PASS battle d4 pose readable: hook above hat (43<=50), lower end off ground (298<=326)",
+  "PASS battle d4 transform applied (not idle copy)  lean=+1.0 sy=0.995",
+  "PASS battle d5 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d5 face/hat not covered  0 px",
+  "PASS battle d5 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=307 cane_near_grip=374",
+  "PASS battle d5 cane not clipped by cell edge  0 px",
+  "PASS battle d5 boots on ground row (bbox bottom == idle)  350 vs 350",
+  "PASS battle d5 pose readable: hook above hat (43<=51), lower end off ground (307<=330)",
+  "PASS battle d5 transform applied (not idle copy)  lean=-1.1 sy=0.995",
+  "PASS battle d6 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d6 face/hat not covered  0 px",
+  "PASS battle d6 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=311 cane_near_grip=582",
+  "PASS battle d6 cane not clipped by cell edge  0 px",
+  "PASS battle d6 boots on ground row (bbox bottom == idle)  352 vs 352",
+  "PASS battle d6 pose readable: hook above hat (38<=47), lower end off ground (311<=332)",
+  "PASS battle d6 transform applied (not idle copy)  lean=-2.0 sy=0.995",
+  "PASS battle d7 body kept (diff only cane/hand)  0 px outside",
+  "PASS battle d7 face/hat not covered  0 px",
+  "PASS battle d7 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=311 cane_near_grip=429",
+  "PASS battle d7 cane not clipped by cell edge  0 px",
+  "PASS battle d7 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS battle d7 pose readable: hook above hat (37<=45), lower end off ground (305<=331)",
+  "PASS battle d7 transform applied (not idle copy)  lean=-1.1 sy=0.995",
+  "PASS attack1 d0 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d0 face/hat not covered  0 px",
+  "PASS attack1 d0 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=287 cane_near_grip=243",
+  "PASS attack1 d0 cane not clipped by cell edge  0 px",
+  "PASS attack1 d0 boots on ground row (bbox bottom == idle)  346 vs 346",
+  "PASS attack1 d0 pose readable: hook high above hat (top=23, hat=46), lean back=-4",
+  "PASS attack1 d0 transform applied (not idle copy)  lean=-4.0 sy=1.030",
+  "PASS attack1 d1 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d1 face/hat not covered  0 px",
+  "PASS attack1 d1 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=312 cane_near_grip=298",
+  "PASS attack1 d1 cane not clipped by cell edge  0 px",
+  "PASS attack1 d1 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS attack1 d1 pose readable: hook high above hat (top=16, hat=47), lean back=-11",
+  "PASS attack1 d1 transform applied (not idle copy)  lean=-11.0 sy=1.030",
+  "PASS attack1 d2 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d2 face/hat not covered  0 px",
+  "PASS attack1 d2 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=315 cane_near_grip=552",
+  "PASS attack1 d2 cane not clipped by cell edge  0 px",
+  "PASS attack1 d2 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS attack1 d2 pose readable: hook high above hat (top=10, hat=49), lean back=-14",
+  "PASS attack1 d2 transform applied (not idle copy)  lean=-14.0 sy=1.030",
+  "PASS attack1 d3 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d3 face/hat not covered  0 px",
+  "PASS attack1 d3 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=304 cane_near_grip=252",
+  "PASS attack1 d3 cane not clipped by cell edge  0 px",
+  "PASS attack1 d3 boots on ground row (bbox bottom == idle)  349 vs 349",
+  "PASS attack1 d3 pose readable: hook high above hat (top=24, hat=52), lean back=-11",
+  "PASS attack1 d3 transform applied (not idle copy)  lean=-11.0 sy=1.030",
+  "PASS attack1 d4 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d4 face/hat not covered  0 px",
+  "PASS attack1 d4 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=204 cane_near_grip=193",
+  "PASS attack1 d4 cane not clipped by cell edge  0 px",
+  "PASS attack1 d4 boots on ground row (bbox bottom == idle)  346 vs 346",
+  "PASS attack1 d4 pose readable: hook high above hat (top=33, hat=52), lean back=-4",
+  "PASS attack1 d4 transform applied (not idle copy)  lean=-4.0 sy=1.030",
+  "PASS attack1 d5 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d5 face/hat not covered  0 px",
+  "PASS attack1 d5 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=307 cane_near_grip=257",
+  "PASS attack1 d5 cane not clipped by cell edge  0 px",
+  "PASS attack1 d5 boots on ground row (bbox bottom == idle)  350 vs 350",
+  "PASS attack1 d5 pose readable: hook high above hat (top=25, hat=53), lean back=+3",
+  "PASS attack1 d5 transform applied (not idle copy)  lean=+3.0 sy=1.030",
+  "PASS attack1 d6 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d6 face/hat not covered  0 px",
+  "PASS attack1 d6 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=313 cane_near_grip=465",
+  "PASS attack1 d6 cane not clipped by cell edge  0 px",
+  "PASS attack1 d6 boots on ground row (bbox bottom == idle)  352 vs 352",
+  "PASS attack1 d6 pose readable: hook high above hat (top=10, hat=49), lean back=+6",
+  "PASS attack1 d6 transform applied (not idle copy)  lean=+6.0 sy=1.030",
+  "PASS attack1 d7 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack1 d7 face/hat not covered  0 px",
+  "PASS attack1 d7 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=313 cane_near_grip=288",
+  "PASS attack1 d7 cane not clipped by cell edge  0 px",
+  "PASS attack1 d7 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS attack1 d7 pose readable: hook high above hat (top=17, hat=47), lean back=+3",
+  "PASS attack1 d7 transform applied (not idle copy)  lean=+3.0 sy=1.030",
+  "PASS attack2 d0 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d0 face/hat not covered  0 px",
+  "PASS attack2 d0 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=287 cane_near_grip=347",
+  "PASS attack2 d0 cane not clipped by cell edge  0 px",
+  "PASS attack2 d0 boots on ground row (bbox bottom == idle)  346 vs 346",
+  "PASS attack2 d0 pose readable: low hook (bottom=346, boots=346), crouch sy=0.93, sweep theta=123",
+  "PASS attack2 d0 transform applied (not idle copy)  lean=+13.0 sy=0.930",
+  "PASS attack2 d1 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d1 face/hat not covered  0 px",
+  "PASS attack2 d1 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=300 cane_near_grip=514",
+  "PASS attack2 d1 cane not clipped by cell edge  0 px",
+  "PASS attack2 d1 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS attack2 d1 pose readable: low hook (bottom=350, boots=351), crouch sy=0.93, sweep theta=-120",
+  "PASS attack2 d1 transform applied (not idle copy)  lean=-13.0 sy=0.930",
+  "PASS attack2 d2 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d2 face/hat not covered  0 px",
+  "PASS attack2 d2 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=313 cane_near_grip=810",
+  "PASS attack2 d2 cane not clipped by cell edge  0 px",
+  "PASS attack2 d2 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS attack2 d2 pose readable: low hook (bottom=347, boots=351), crouch sy=0.93, sweep theta=137",
+  "PASS attack2 d2 transform applied (not idle copy)  lean=+13.0 sy=0.930",
+  "PASS attack2 d3 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d3 face/hat not covered  0 px",
+  "PASS attack2 d3 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=306 cane_near_grip=431",
+  "PASS attack2 d3 cane not clipped by cell edge  0 px",
+  "PASS attack2 d3 boots on ground row (bbox bottom == idle)  349 vs 349",
+  "PASS attack2 d3 pose readable: low hook (bottom=348, boots=349), crouch sy=0.93, sweep theta=127",
+  "PASS attack2 d3 transform applied (not idle copy)  lean=+13.0 sy=0.930",
+  "PASS attack2 d4 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d4 face/hat not covered  0 px",
+  "PASS attack2 d4 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=202 cane_near_grip=232",
+  "PASS attack2 d4 cane not clipped by cell edge  0 px",
+  "PASS attack2 d4 boots on ground row (bbox bottom == idle)  346 vs 346",
+  "PASS attack2 d4 pose readable: low hook (bottom=345, boots=346), crouch sy=0.93, sweep theta=130",
+  "PASS attack2 d4 transform applied (not idle copy)  lean=+13.0 sy=0.930",
+  "PASS attack2 d5 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d5 face/hat not covered  0 px",
+  "PASS attack2 d5 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=302 cane_near_grip=417",
+  "PASS attack2 d5 cane not clipped by cell edge  0 px",
+  "PASS attack2 d5 boots on ground row (bbox bottom == idle)  350 vs 350",
+  "PASS attack2 d5 pose readable: low hook (bottom=350, boots=350), crouch sy=0.93, sweep theta=-129",
+  "PASS attack2 d5 transform applied (not idle copy)  lean=-13.0 sy=0.930",
+  "PASS attack2 d6 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d6 face/hat not covered  0 px",
+  "PASS attack2 d6 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=312 cane_near_grip=739",
+  "PASS attack2 d6 cane not clipped by cell edge  0 px",
+  "PASS attack2 d6 boots on ground row (bbox bottom == idle)  352 vs 352",
+  "PASS attack2 d6 pose readable: low hook (bottom=347, boots=352), crouch sy=0.93, sweep theta=-140",
+  "PASS attack2 d6 transform applied (not idle copy)  lean=-13.0 sy=0.930",
+  "PASS attack2 d7 body kept (diff only cane/hand)  0 px outside",
+  "PASS attack2 d7 face/hat not covered  0 px",
+  "PASS attack2 d7 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=305 cane_near_grip=513",
+  "PASS attack2 d7 cane not clipped by cell edge  0 px",
+  "PASS attack2 d7 boots on ground row (bbox bottom == idle)  351 vs 351",
+  "PASS attack2 d7 pose readable: low hook (bottom=350, boots=351), crouch sy=0.93, sweep theta=132",
+  "PASS attack2 d7 transform applied (not idle copy)  lean=+13.0 sy=0.930",
+  "PASS idle d0 anchor x error -0.50px <= 1.0",
+  "PASS idle d0 anchor y offset 0px within tol",
+  "PASS idle d1 anchor x error 0.16px <= 1.0",
+  "PASS idle d1 anchor y offset 0px within tol",
+  "PASS idle d2 anchor x error 0.01px <= 1.0",
+  "PASS idle d2 anchor y offset 0px within tol",
+  "PASS idle d3 anchor x error 0.23px <= 1.0",
+  "PASS idle d3 anchor y offset 0px within tol",
+  "PASS idle d4 anchor x error 0.11px <= 1.0",
+  "PASS idle d4 anchor y offset 0px within tol",
+  "PASS idle d5 anchor x error -0.11px <= 1.0",
+  "PASS idle d5 anchor y offset 0px within tol",
+  "PASS idle d6 anchor x error -0.01px <= 1.0",
+  "PASS idle d6 anchor y offset 0px within tol",
+  "PASS idle d7 anchor x error -0.16px <= 1.0",
+  "PASS idle d7 anchor y offset 0px within tol",
+  "PASS walk d0 anchor x error -0.50px <= 1.0",
+  "PASS walk d0 anchor y offset -1px within tol",
+  "PASS walk d1 anchor x error -0.20px <= 1.0",
+  "PASS walk d1 anchor y offset -1px within tol",
+  "PASS walk d2 anchor x error 0.11px <= 1.0",
+  "PASS walk d2 anchor y offset -1px within tol",
+  "PASS walk d3 anchor x error -0.38px <= 1.0",
+  "PASS walk d3 anchor y offset -1px within tol",
+  "PASS walk d4 anchor x error -0.17px <= 1.0",
+  "PASS walk d4 anchor y offset -1px within tol",
+  "PASS walk d5 anchor x error 0.50px <= 1.0",
+  "PASS walk d5 anchor y offset -1px within tol",
+  "PASS walk d6 anchor x error -0.11px <= 1.0",
+  "PASS walk d6 anchor y offset -1px within tol",
+  "PASS walk d7 anchor x error -0.37px <= 1.0",
+  "PASS walk d7 anchor y offset -1px within tol",
+  "PASS walkB d0 anchor x error 0.16px <= 1.0",
+  "PASS walkB d0 anchor y offset -1px within tol",
+  "PASS walkB d1 anchor x error -0.02px <= 1.0",
+  "PASS walkB d1 anchor y offset -1px within tol",
+  "PASS walkB d2 anchor x error -0.09px <= 1.0",
+  "PASS walkB d2 anchor y offset -1px within tol",
+  "PASS walkB d3 anchor x error 0.24px <= 1.0",
+  "PASS walkB d3 anchor y offset -1px within tol",
+  "PASS walkB d4 anchor x error 0.39px <= 1.0",
+  "PASS walkB d4 anchor y offset -1px within tol",
+  "PASS walkB d5 anchor x error 0.28px <= 1.0",
+  "PASS walkB d5 anchor y offset -1px within tol",
+  "PASS walkB d6 anchor x error 0.40px <= 1.0",
+  "PASS walkB d6 anchor y offset -1px within tol",
+  "PASS walkB d7 anchor x error 0.13px <= 1.0",
+  "PASS walkB d7 anchor y offset -1px within tol",
+  "PASS battle d0 anchor x error 0.39px <= 1.0",
+  "PASS battle d0 anchor y offset 0px within tol",
+  "PASS battle d1 anchor x error -0.15px <= 1.0",
+  "PASS battle d1 anchor y offset 0px within tol",
+  "PASS battle d2 anchor x error -0.38px <= 1.0",
+  "PASS battle d2 anchor y offset 0px within tol",
+  "PASS battle d3 anchor x error 0.02px <= 1.0",
+  "PASS battle d3 anchor y offset 0px within tol",
+  "PASS battle d4 anchor x error 0.34px <= 1.0",
+  "PASS battle d4 anchor y offset 0px within tol",
+  "PASS battle d5 anchor x error -0.01px <= 1.0",
+  "PASS battle d5 anchor y offset 0px within tol",
+  "PASS battle d6 anchor x error 0.17px <= 1.0",
+  "PASS battle d6 anchor y offset 0px within tol",
+  "PASS battle d7 anchor x error -0.06px <= 1.0",
+  "PASS battle d7 anchor y offset 0px within tol",
+  "PASS attack1 d0 anchor x error -0.17px <= 1.0",
+  "PASS attack1 d0 anchor y offset 0px within tol",
+  "PASS attack1 d1 anchor x error 0.04px <= 1.0",
+  "PASS attack1 d1 anchor y offset 0px within tol",
+  "PASS attack1 d2 anchor x error 0.02px <= 1.0",
+  "PASS attack1 d2 anchor y offset 0px within tol",
+  "PASS attack1 d3 anchor x error 0.11px <= 1.0",
+  "PASS attack1 d3 anchor y offset 0px within tol",
+  "PASS attack1 d4 anchor x error 0.16px <= 1.0",
+  "PASS attack1 d4 anchor y offset 0px within tol",
+  "PASS attack1 d5 anchor x error -0.45px <= 1.0",
+  "PASS attack1 d5 anchor y offset 0px within tol",
+  "PASS attack1 d6 anchor x error -0.20px <= 1.0",
+  "PASS attack1 d6 anchor y offset 0px within tol",
+  "PASS attack1 d7 anchor x error -0.40px <= 1.0",
+  "PASS attack1 d7 anchor y offset 0px within tol",
+  "PASS attack2 d0 anchor x error -0.25px <= 1.0",
+  "PASS attack2 d0 anchor y offset 0px within tol",
+  "PASS attack2 d1 anchor x error 0.25px <= 1.0",
+  "PASS attack2 d1 anchor y offset 0px within tol",
+  "PASS attack2 d2 anchor x error 0.17px <= 1.0",
+  "PASS attack2 d2 anchor y offset 0px within tol",
+  "PASS attack2 d3 anchor x error 0.08px <= 1.0",
+  "PASS attack2 d3 anchor y offset 0px within tol",
+  "PASS attack2 d4 anchor x error -0.22px <= 1.0",
+  "PASS attack2 d4 anchor y offset 0px within tol",
+  "PASS attack2 d5 anchor x error -0.08px <= 1.0",
+  "PASS attack2 d5 anchor y offset 0px within tol",
+  "PASS attack2 d6 anchor x error -0.17px <= 1.0",
+  "PASS attack2 d6 anchor y offset 0px within tol",
+  "PASS attack2 d7 anchor x error -0.25px <= 1.0",
+  "PASS attack2 d7 anchor y offset 0px within tol",
+  "PASS before anchor drift reproduced (>2px)  range=5.74px",
+  "PASS after anchor drift <= 1px across all 48 cells  range=1.00px max|err|=0.50px",
+  "",
+  "TOLERANCE: horizontal anchor |err| <= 1.0 px (integer dstX rounding); vertical 0px static, 1px gait bob.",
+  "ANCHOR DRIFT across 8 dirs x 6 states: before=5.74px -> after=1.00px (max|err|=0.50px)",
+  "RESULT: 281 PASS / 0 FAIL"
+ ]
+}
