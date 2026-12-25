@@ -1,5 +1,15 @@
 # 更新记录
 
+## 2026-12-26（物件真实渲染 / 点击物件图标面板 / Santa 全 8 向 × 6 状态统一）
+
+- **合并/发布**：`feature/map-obj-final`（HEAD `aaca9f3`）fast-forward 合入 `main`（原 `5d298d4`）；无冲突、未改行为；用户脏文件（ODBC 3 文件）与 `artifacts/` 未提交/未覆盖/未丢。代码合并后仅追加文档收尾 commit（最终 `main` HEAD 见 Handoff §6）；已推 `otkdl/dragonraja`。
+- **物件真实渲染修复**（`46eabb2`）：新增视觉物件使用合法 `animationType`/`attr` 与 base 类似动画，`F` 换帧冻结并保持选中；F10 `+ 新增物件` 落位显示真实 CSP 精灵（`#7 颅骨火堆` 10 帧 57×72 等），非卡槽/占位；`R`/`D`/`Z`/`F` 渲染与选中保持。
+- **点击物件图标面板**（`9ade45b`）：F10 物件模式选中视觉物件显示 2×4 浮动图标面板（新增/替换/删除/换帧/复制/撤销/重做/恢复），悬停提示、不穿透地图、空白点击清理、避开顶栏/底栏；`E` 替换 picker、面板重同步实机通过。
+- **Santa 全向统一**（`2605594`/`417be42`/`aaca9f3`）：全 8 方向 × 6 状态（idle/walkA/walkB/battle/attack1/attack2）统一为同一红衣卡通 Santa 画风；和平↔战斗一致无跳变；`gm_santa_v2_battle/attack1/attack2.rgba` 更新，并随 `docs/santa-style-all/**` 提交报告/证据。
+- **共享部署（2026-12-26）**：GM 客户端 exe `C3DBCB8DF6AD1CDC0DCEC879D4529CCFF02C7B77401137D22909EA3537B27B51`（4,557,824 B）；Santa 3 raw battle `280FA0CF322E36FE7566B670CD4FC344D937F940FDF100D69A1FE16E1C55CE4A`/attack1 `8E9E6E6583E524A470D1E721BB84A6CD39FB3CC3E4263C6BBC1497C5048A5E0C`/attack2 `5F3E4B036598034010CAF9A5058151B5901153217FB5154FD7DC231082569B58`；`idle`/`walk`/`walkB` 不变；98 图 MapServer `FDC35935…` 未变、未重启。
+- **备份（全部保留）**：旧 exe `9E5C35B901249E3F6CEEA76A03E2441A083DD451E48193795E799D4EEB189C5C`（`D:\DragonRajaGM\gm-client\dragonraja-gm.exe.9E5C35B9-objpanel.bak`）；旧 3 raw `A3E94356…`/`4A7EFC7B…`/`2E613ABA…`（`D:\DragonRajaServer\backups\batch-20261225\gm-client-data-pre-objfinal\`）。
+- **QA**：最终独立 QA `D:\BuildTools\qa-batch\REPORT-map-obj-final.md` **通过（非阻断）**；部署/回滚记录 `D:\DragonRajaGM\docs\MAP-OBJ-FINAL-DEPLOY.md`；发布说明 [docs/MAP-OBJ-FINAL-物件渲染与Santa统一-发布说明.md](docs/MAP-OBJ-FINAL-物件渲染与Santa统一-发布说明.md)。残余（非阻断）：`attack1/attack2` 新 raw 共享实机未触发（前序全矩阵/hash 覆盖）、F9/ON/OFF/免伤/aggro 未本轮重跑、编辑替换落位/复制/右键移动/恢复全部/右缘翻转引用前序 QA、picker 滚轮/搜索/范围/地块笔刷/悬停 Lv/倍率/M4b 引用前序、920/F11/长挂机/O 256 行未覆盖；**共享 overlay 被外部操作/疑似 QA 误点改动（601 B/`7741DC51…`，非部署基线，含 4 条历史 O 行；共享客户端 289888 已退出）——收尾未动共享/overlay/进程，待 lead 处理**。
+
 ## 2026-12-25（F10 地图编辑 UX 增强 / 纵向镜头修复 / Santa 正面修复）
 
 - **合并/发布**：`feature/map-editor-ux-release`（HEAD `bbb03ca`）fast-forward 合入 `main`（原 `a9ade05`）；合并提交 `a4d5998`（纵向修复 `afcd9a6`）、`bbb03ca`（Santa 正面 `e3b4e15`）；无冲突、未改行为；用户脏文件未提交/未覆盖。已推 `otkdl/dragonraja`。

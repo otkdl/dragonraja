@@ -19,6 +19,17 @@
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
 
+## 2026-12-26 · 物件真实渲染、物件图标面板与 Santa 全向统一
+
+已合入 `main`（`aaca9f3`，自 `5d298d4` fast-forward）并部署共享，最终独立 QA **通过（非阻断）**：
+
+- **物件真实渲染修复**：F10 物件模式 `+ 新增物件` 落位后按真实 CSP 精灵渲染（非卡槽/占位）；新增视觉物件使用合法 `animationType`/`attr` 与 base 类似动画，`F` 换帧冻结并保持选中（`46eabb2`）。
+- **点击物件图标面板**：F10 物件模式点选视觉物件出现 2×4 浮动图标面板（新增/替换/删除/换帧/复制/撤销/重做/恢复），悬停提示、不穿透地图、空白点击清理、避开顶栏/底栏；`E` 替换 picker、`F`/`Delete`/`Z` 与按钮操作实机通过（`9ade45b`）。
+- **Santa 全 8 向 × 6 状态统一**：idle/walkA/walkB/battle/attack1/attack2 统一为同一红衣卡通 Santa；和平↔战斗画风一致无跳变，8 向转向实机确认（`2605594`/`417be42`）。
+- **共享部署**：GM 客户端 exe `C3DBCB8D…`（4,557,824 B）；Santa 3 个新 combat raw battle `280FA0CF…`/attack1 `8E9E6E65…`/attack2 `5F3E4B03…`；98 图 MapServer `FDC35935…` **未变、未重启**。备份：旧 exe `9E5C35B9…`（`gm-client\dragonraja-gm.exe.9E5C35B9-objpanel.bak`）、旧 3 raw `A3E94356…`/`4A7EFC7B…`/`2E613ABA…`（`D:\DragonRajaServer\backups\batch-20261225\gm-client-data-pre-objfinal\`）。
+- **QA**：`D:\BuildTools\qa-batch\REPORT-map-obj-final.md`（通过、非阻断）；部署/回滚：`D:\DragonRajaGM\docs\MAP-OBJ-FINAL-DEPLOY.md`；残余（非阻断）：`attack1/attack2` 新帧共享实机未触发（前序全矩阵覆盖）、F9/ON/OFF/免伤/aggro 本轮未重跑、部分面板/ picker 操作引用前序 QA、920/F11/长挂机未覆盖；**共享 overlay 现被外部操作/疑似 QA 误点改动（601 B/`7741DC51…`，非部署基线，含 4 条历史 O 行），收尾未擅动，待 lead 处理**。
+- 发布说明与提交范围：[MAP-OBJ-FINAL 物件真实渲染与 Santa 统一发布说明](docs/MAP-OBJ-FINAL-物件渲染与Santa统一-发布说明.md)；Santa 单项报告 `docs/santa-style-all/SANTA-STYLE-ALL报告.md`。
+
 ## 2026-12-25 · F10 地图编辑 UX 增强与 Santa 正面修复
 
 已合入 `main`（`bbb03ca`，自 `a9ade05` fast-forward）并部署共享，最终独立 QA **通过（非阻断）**：
