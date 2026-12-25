@@ -1,0 +1,285 @@
+PASS shared data untouched: idle  BD87019268940FDB (expect BD87019268940FDB)
+PASS shared data untouched: walk  938A854A8E0A2334 (expect 938A854A8E0A2334)
+PASS shared data untouched: walkB  395B130E7B4F75B3 (expect 395B130E7B4F75B3)
+PASS shared data untouched: battle  280FA0CF322E36FE (expect 280FA0CF322E36FE)
+PASS shared data untouched: attack1  8E9E6E6583E524A4 (expect 8E9E6E6583E524A4)
+PASS shared data untouched: attack2  5F3E4B0365980340 (expect 5F3E4B0365980340)
+PASS out raw idle is 768x768 RGBA (2359296 bytes)
+PASS out raw walk is 768x768 RGBA (2359296 bytes)
+PASS out raw walkB is 768x768 RGBA (2359296 bytes)
+PASS out raw battle is 768x768 RGBA (2359296 bytes)
+PASS out raw attack1 is 768x768 RGBA (2359296 bytes)
+PASS out raw attack2 is 768x768 RGBA (2359296 bytes)
+PASS out idle byte-identical to source
+PASS out walk byte-identical to source
+PASS out walkB byte-identical to source
+PASS battle d0 body kept (diff only cane/hand)  0 px outside
+PASS battle d0 face/hat not covered  0 px
+PASS battle d0 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=288 cane_near_grip=342
+PASS battle d0 cane not clipped by cell edge  0 px
+PASS battle d0 boots on ground row (bbox bottom == idle)  346 vs 346
+PASS battle d0 pose readable: hook above hat (37<=44), lower end off ground (294<=326)
+PASS battle d0 transform applied (not idle copy)  lean=+1.0 sy=0.995
+PASS battle d1 body kept (diff only cane/hand)  0 px outside
+PASS battle d1 face/hat not covered  0 px
+PASS battle d1 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=309 cane_near_grip=443
+PASS battle d1 cane not clipped by cell edge  0 px
+PASS battle d1 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS battle d1 pose readable: hook above hat (37<=45), lower end off ground (304<=331)
+PASS battle d1 transform applied (not idle copy)  lean=+3.1 sy=0.995
+PASS battle d2 body kept (diff only cane/hand)  0 px outside
+PASS battle d2 face/hat not covered  0 px
+PASS battle d2 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=316 cane_near_grip=634
+PASS battle d2 cane not clipped by cell edge  0 px
+PASS battle d2 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS battle d2 pose readable: hook above hat (38<=47), lower end off ground (310<=331)
+PASS battle d2 transform applied (not idle copy)  lean=+4.0 sy=0.995
+PASS battle d3 body kept (diff only cane/hand)  0 px outside
+PASS battle d3 face/hat not covered  0 px
+PASS battle d3 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=307 cane_near_grip=395
+PASS battle d3 cane not clipped by cell edge  0 px
+PASS battle d3 boots on ground row (bbox bottom == idle)  349 vs 349
+PASS battle d3 pose readable: hook above hat (43<=50), lower end off ground (307<=329)
+PASS battle d3 transform applied (not idle copy)  lean=+3.1 sy=0.995
+PASS battle d4 body kept (diff only cane/hand)  0 px outside
+PASS battle d4 face/hat not covered  0 px
+PASS battle d4 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=216 cane_near_grip=340
+PASS battle d4 cane not clipped by cell edge  0 px
+PASS battle d4 boots on ground row (bbox bottom == idle)  346 vs 346
+PASS battle d4 pose readable: hook above hat (43<=50), lower end off ground (298<=326)
+PASS battle d4 transform applied (not idle copy)  lean=+1.0 sy=0.995
+PASS battle d5 body kept (diff only cane/hand)  0 px outside
+PASS battle d5 face/hat not covered  0 px
+PASS battle d5 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=307 cane_near_grip=374
+PASS battle d5 cane not clipped by cell edge  0 px
+PASS battle d5 boots on ground row (bbox bottom == idle)  350 vs 350
+PASS battle d5 pose readable: hook above hat (43<=51), lower end off ground (307<=330)
+PASS battle d5 transform applied (not idle copy)  lean=-1.1 sy=0.995
+PASS battle d6 body kept (diff only cane/hand)  0 px outside
+PASS battle d6 face/hat not covered  0 px
+PASS battle d6 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=311 cane_near_grip=582
+PASS battle d6 cane not clipped by cell edge  0 px
+PASS battle d6 boots on ground row (bbox bottom == idle)  352 vs 352
+PASS battle d6 pose readable: hook above hat (38<=47), lower end off ground (311<=332)
+PASS battle d6 transform applied (not idle copy)  lean=-2.0 sy=0.995
+PASS battle d7 body kept (diff only cane/hand)  0 px outside
+PASS battle d7 face/hat not covered  0 px
+PASS battle d7 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=311 cane_near_grip=429
+PASS battle d7 cane not clipped by cell edge  0 px
+PASS battle d7 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS battle d7 pose readable: hook above hat (37<=45), lower end off ground (305<=331)
+PASS battle d7 transform applied (not idle copy)  lean=-1.1 sy=0.995
+PASS attack1 d0 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d0 face/hat not covered  0 px
+PASS attack1 d0 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=287 cane_near_grip=243
+PASS attack1 d0 cane not clipped by cell edge  0 px
+PASS attack1 d0 boots on ground row (bbox bottom == idle)  346 vs 346
+PASS attack1 d0 pose readable: hook high above hat (top=23, hat=46), lean back=-4
+PASS attack1 d0 transform applied (not idle copy)  lean=-4.0 sy=1.030
+PASS attack1 d1 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d1 face/hat not covered  0 px
+PASS attack1 d1 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=312 cane_near_grip=298
+PASS attack1 d1 cane not clipped by cell edge  0 px
+PASS attack1 d1 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS attack1 d1 pose readable: hook high above hat (top=16, hat=47), lean back=-11
+PASS attack1 d1 transform applied (not idle copy)  lean=-11.0 sy=1.030
+PASS attack1 d2 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d2 face/hat not covered  0 px
+PASS attack1 d2 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=315 cane_near_grip=552
+PASS attack1 d2 cane not clipped by cell edge  0 px
+PASS attack1 d2 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS attack1 d2 pose readable: hook high above hat (top=10, hat=49), lean back=-14
+PASS attack1 d2 transform applied (not idle copy)  lean=-14.0 sy=1.030
+PASS attack1 d3 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d3 face/hat not covered  0 px
+PASS attack1 d3 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=304 cane_near_grip=252
+PASS attack1 d3 cane not clipped by cell edge  0 px
+PASS attack1 d3 boots on ground row (bbox bottom == idle)  349 vs 349
+PASS attack1 d3 pose readable: hook high above hat (top=24, hat=52), lean back=-11
+PASS attack1 d3 transform applied (not idle copy)  lean=-11.0 sy=1.030
+PASS attack1 d4 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d4 face/hat not covered  0 px
+PASS attack1 d4 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=204 cane_near_grip=193
+PASS attack1 d4 cane not clipped by cell edge  0 px
+PASS attack1 d4 boots on ground row (bbox bottom == idle)  346 vs 346
+PASS attack1 d4 pose readable: hook high above hat (top=33, hat=52), lean back=-4
+PASS attack1 d4 transform applied (not idle copy)  lean=-4.0 sy=1.030
+PASS attack1 d5 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d5 face/hat not covered  0 px
+PASS attack1 d5 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=307 cane_near_grip=257
+PASS attack1 d5 cane not clipped by cell edge  0 px
+PASS attack1 d5 boots on ground row (bbox bottom == idle)  350 vs 350
+PASS attack1 d5 pose readable: hook high above hat (top=25, hat=53), lean back=+3
+PASS attack1 d5 transform applied (not idle copy)  lean=+3.0 sy=1.030
+PASS attack1 d6 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d6 face/hat not covered  0 px
+PASS attack1 d6 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=313 cane_near_grip=465
+PASS attack1 d6 cane not clipped by cell edge  0 px
+PASS attack1 d6 boots on ground row (bbox bottom == idle)  352 vs 352
+PASS attack1 d6 pose readable: hook high above hat (top=10, hat=49), lean back=+6
+PASS attack1 d6 transform applied (not idle copy)  lean=+6.0 sy=1.030
+PASS attack1 d7 body kept (diff only cane/hand)  0 px outside
+PASS attack1 d7 face/hat not covered  0 px
+PASS attack1 d7 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=313 cane_near_grip=288
+PASS attack1 d7 cane not clipped by cell edge  0 px
+PASS attack1 d7 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS attack1 d7 pose readable: hook high above hat (top=17, hat=47), lean back=+3
+PASS attack1 d7 transform applied (not idle copy)  lean=+3.0 sy=1.030
+PASS attack2 d0 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d0 face/hat not covered  0 px
+PASS attack2 d0 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=287 cane_near_grip=347
+PASS attack2 d0 cane not clipped by cell edge  0 px
+PASS attack2 d0 boots on ground row (bbox bottom == idle)  346 vs 346
+PASS attack2 d0 pose readable: low hook (bottom=346, boots=346), crouch sy=0.93, sweep theta=123
+PASS attack2 d0 transform applied (not idle copy)  lean=+13.0 sy=0.930
+PASS attack2 d1 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d1 face/hat not covered  0 px
+PASS attack2 d1 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=300 cane_near_grip=514
+PASS attack2 d1 cane not clipped by cell edge  0 px
+PASS attack2 d1 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS attack2 d1 pose readable: low hook (bottom=350, boots=351), crouch sy=0.93, sweep theta=-120
+PASS attack2 d1 transform applied (not idle copy)  lean=-13.0 sy=0.930
+PASS attack2 d2 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d2 face/hat not covered  0 px
+PASS attack2 d2 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=313 cane_near_grip=810
+PASS attack2 d2 cane not clipped by cell edge  0 px
+PASS attack2 d2 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS attack2 d2 pose readable: low hook (bottom=347, boots=351), crouch sy=0.93, sweep theta=137
+PASS attack2 d2 transform applied (not idle copy)  lean=+13.0 sy=0.930
+PASS attack2 d3 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d3 face/hat not covered  0 px
+PASS attack2 d3 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=306 cane_near_grip=431
+PASS attack2 d3 cane not clipped by cell edge  0 px
+PASS attack2 d3 boots on ground row (bbox bottom == idle)  349 vs 349
+PASS attack2 d3 pose readable: low hook (bottom=348, boots=349), crouch sy=0.93, sweep theta=127
+PASS attack2 d3 transform applied (not idle copy)  lean=+13.0 sy=0.930
+PASS attack2 d4 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d4 face/hat not covered  0 px
+PASS attack2 d4 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=202 cane_near_grip=232
+PASS attack2 d4 cane not clipped by cell edge  0 px
+PASS attack2 d4 boots on ground row (bbox bottom == idle)  346 vs 346
+PASS attack2 d4 pose readable: low hook (bottom=345, boots=346), crouch sy=0.93, sweep theta=130
+PASS attack2 d4 transform applied (not idle copy)  lean=+13.0 sy=0.930
+PASS attack2 d5 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d5 face/hat not covered  0 px
+PASS attack2 d5 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=302 cane_near_grip=417
+PASS attack2 d5 cane not clipped by cell edge  0 px
+PASS attack2 d5 boots on ground row (bbox bottom == idle)  350 vs 350
+PASS attack2 d5 pose readable: low hook (bottom=350, boots=350), crouch sy=0.93, sweep theta=-129
+PASS attack2 d5 transform applied (not idle copy)  lean=-13.0 sy=0.930
+PASS attack2 d6 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d6 face/hat not covered  0 px
+PASS attack2 d6 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=312 cane_near_grip=739
+PASS attack2 d6 cane not clipped by cell edge  0 px
+PASS attack2 d6 boots on ground row (bbox bottom == idle)  352 vs 352
+PASS attack2 d6 pose readable: low hook (bottom=347, boots=352), crouch sy=0.93, sweep theta=-140
+PASS attack2 d6 transform applied (not idle copy)  lean=-13.0 sy=0.930
+PASS attack2 d7 body kept (diff only cane/hand)  0 px outside
+PASS attack2 d7 face/hat not covered  0 px
+PASS attack2 d7 grip inside glove: glove on shaft + cane exits within 14-32px  glove_px=305 cane_near_grip=513
+PASS attack2 d7 cane not clipped by cell edge  0 px
+PASS attack2 d7 boots on ground row (bbox bottom == idle)  351 vs 351
+PASS attack2 d7 pose readable: low hook (bottom=350, boots=351), crouch sy=0.93, sweep theta=132
+PASS attack2 d7 transform applied (not idle copy)  lean=+13.0 sy=0.930
+PASS idle d0 anchor x error -0.50px <= 1.0
+PASS idle d0 anchor y offset 0px within tol
+PASS idle d1 anchor x error 0.16px <= 1.0
+PASS idle d1 anchor y offset 0px within tol
+PASS idle d2 anchor x error 0.01px <= 1.0
+PASS idle d2 anchor y offset 0px within tol
+PASS idle d3 anchor x error 0.23px <= 1.0
+PASS idle d3 anchor y offset 0px within tol
+PASS idle d4 anchor x error 0.11px <= 1.0
+PASS idle d4 anchor y offset 0px within tol
+PASS idle d5 anchor x error -0.11px <= 1.0
+PASS idle d5 anchor y offset 0px within tol
+PASS idle d6 anchor x error -0.01px <= 1.0
+PASS idle d6 anchor y offset 0px within tol
+PASS idle d7 anchor x error -0.16px <= 1.0
+PASS idle d7 anchor y offset 0px within tol
+PASS walk d0 anchor x error -0.50px <= 1.0
+PASS walk d0 anchor y offset -1px within tol
+PASS walk d1 anchor x error -0.20px <= 1.0
+PASS walk d1 anchor y offset -1px within tol
+PASS walk d2 anchor x error 0.11px <= 1.0
+PASS walk d2 anchor y offset -1px within tol
+PASS walk d3 anchor x error -0.38px <= 1.0
+PASS walk d3 anchor y offset -1px within tol
+PASS walk d4 anchor x error -0.17px <= 1.0
+PASS walk d4 anchor y offset -1px within tol
+PASS walk d5 anchor x error 0.50px <= 1.0
+PASS walk d5 anchor y offset -1px within tol
+PASS walk d6 anchor x error -0.11px <= 1.0
+PASS walk d6 anchor y offset -1px within tol
+PASS walk d7 anchor x error -0.37px <= 1.0
+PASS walk d7 anchor y offset -1px within tol
+PASS walkB d0 anchor x error 0.16px <= 1.0
+PASS walkB d0 anchor y offset -1px within tol
+PASS walkB d1 anchor x error -0.02px <= 1.0
+PASS walkB d1 anchor y offset -1px within tol
+PASS walkB d2 anchor x error -0.09px <= 1.0
+PASS walkB d2 anchor y offset -1px within tol
+PASS walkB d3 anchor x error 0.24px <= 1.0
+PASS walkB d3 anchor y offset -1px within tol
+PASS walkB d4 anchor x error 0.39px <= 1.0
+PASS walkB d4 anchor y offset -1px within tol
+PASS walkB d5 anchor x error 0.28px <= 1.0
+PASS walkB d5 anchor y offset -1px within tol
+PASS walkB d6 anchor x error 0.40px <= 1.0
+PASS walkB d6 anchor y offset -1px within tol
+PASS walkB d7 anchor x error 0.13px <= 1.0
+PASS walkB d7 anchor y offset -1px within tol
+PASS battle d0 anchor x error 0.39px <= 1.0
+PASS battle d0 anchor y offset 0px within tol
+PASS battle d1 anchor x error -0.15px <= 1.0
+PASS battle d1 anchor y offset 0px within tol
+PASS battle d2 anchor x error -0.38px <= 1.0
+PASS battle d2 anchor y offset 0px within tol
+PASS battle d3 anchor x error 0.02px <= 1.0
+PASS battle d3 anchor y offset 0px within tol
+PASS battle d4 anchor x error 0.34px <= 1.0
+PASS battle d4 anchor y offset 0px within tol
+PASS battle d5 anchor x error -0.01px <= 1.0
+PASS battle d5 anchor y offset 0px within tol
+PASS battle d6 anchor x error 0.17px <= 1.0
+PASS battle d6 anchor y offset 0px within tol
+PASS battle d7 anchor x error -0.06px <= 1.0
+PASS battle d7 anchor y offset 0px within tol
+PASS attack1 d0 anchor x error -0.17px <= 1.0
+PASS attack1 d0 anchor y offset 0px within tol
+PASS attack1 d1 anchor x error 0.04px <= 1.0
+PASS attack1 d1 anchor y offset 0px within tol
+PASS attack1 d2 anchor x error 0.02px <= 1.0
+PASS attack1 d2 anchor y offset 0px within tol
+PASS attack1 d3 anchor x error 0.11px <= 1.0
+PASS attack1 d3 anchor y offset 0px within tol
+PASS attack1 d4 anchor x error 0.16px <= 1.0
+PASS attack1 d4 anchor y offset 0px within tol
+PASS attack1 d5 anchor x error -0.45px <= 1.0
+PASS attack1 d5 anchor y offset 0px within tol
+PASS attack1 d6 anchor x error -0.20px <= 1.0
+PASS attack1 d6 anchor y offset 0px within tol
+PASS attack1 d7 anchor x error -0.40px <= 1.0
+PASS attack1 d7 anchor y offset 0px within tol
+PASS attack2 d0 anchor x error -0.25px <= 1.0
+PASS attack2 d0 anchor y offset 0px within tol
+PASS attack2 d1 anchor x error 0.25px <= 1.0
+PASS attack2 d1 anchor y offset 0px within tol
+PASS attack2 d2 anchor x error 0.17px <= 1.0
+PASS attack2 d2 anchor y offset 0px within tol
+PASS attack2 d3 anchor x error 0.08px <= 1.0
+PASS attack2 d3 anchor y offset 0px within tol
+PASS attack2 d4 anchor x error -0.22px <= 1.0
+PASS attack2 d4 anchor y offset 0px within tol
+PASS attack2 d5 anchor x error -0.08px <= 1.0
+PASS attack2 d5 anchor y offset 0px within tol
+PASS attack2 d6 anchor x error -0.17px <= 1.0
+PASS attack2 d6 anchor y offset 0px within tol
+PASS attack2 d7 anchor x error -0.25px <= 1.0
+PASS attack2 d7 anchor y offset 0px within tol
+PASS before anchor drift reproduced (>2px)  range=5.74px
+PASS after anchor drift <= 1px across all 48 cells  range=1.00px max|err|=0.50px
+
+TOLERANCE: horizontal anchor |err| <= 1.0 px (integer dstX rounding); vertical 0px static, 1px gait bob.
+ANCHOR DRIFT across 8 dirs x 6 states: before=5.74px -> after=1.00px (max|err|=0.50px)
+RESULT: 281 PASS / 0 FAIL

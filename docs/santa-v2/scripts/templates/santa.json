@@ -1,0 +1,54 @@
+{
+  "name": "santa",
+  "prefix": "gm_santa_v2_",
+  "source_dir": "D:/DragonRajaClient/data",
+  "out_dir": "D:/BuildTools/santa-v2-assets/out",
+  "cell": [192, 384],
+  "grid": [4, 2],
+  "states": ["idle", "walk", "walkB", "battle", "attack1", "attack2"],
+  "copy_states": ["idle", "walk", "walkB"],
+  "generate_states": ["battle", "attack1", "attack2"],
+  "alpha_bounds": 8,
+  "foot_band_pct": 0.14,
+  "foot_min_band": 8,
+  "foot_alpha": 64,
+  "ankle_pct": 0.12,
+  "head_top_frac": 0.32,
+  "head_margin": 4,
+  "hand_rx": 15.0,
+  "hand_ry": 17.0,
+  "hand": [[22, 240], [150, 250], [106, 255], [36, 252], [19, 244], [155, 253], [84, 256], [41, 251]],
+  "facing": [0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7],
+  "cane": {
+    "white": [245, 236, 219],
+    "red": [201, 45, 38],
+    "line": [82, 31, 25],
+    "width": 13.5,
+    "hook_r": 20.0,
+    "hook_drop": 0.86
+  },
+  "poses": {
+    "battle": {
+      "layer": "behind",
+      "shear_facing": 3.0,
+      "shear_base": 1.0,
+      "sy": 0.995,
+      "cane": {"mode": "hat_plus", "above_hat": 0, "tilt_to_center": 0.25, "B": 42}
+    },
+    "attack1": {
+      "layer": "behind",
+      "shear_facing": -10.0,
+      "shear_base": -4.0,
+      "sy": 1.03,
+      "cane": {"mode": "hat_plus", "above_hat": 28, "tilt_to_center": 0.92, "B": 10}
+    },
+    "attack2": {
+      "layer": "front",
+      "lean_mode": "sweep",
+      "shear": 13.0,
+      "sy": 0.93,
+      "cane": {"mode": "low_sweep", "dx": [100, -108, 53, 78, 74, -72, -48, 68],
+               "gap_bottom": 8, "B": 8, "min_dy": 44}
+    }
+  }
+}
