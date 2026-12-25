@@ -19,6 +19,19 @@
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
 
+## 2026-12-26 · F10 地图编辑 V2 与 Santa V2 统一（合并发布）
+
+已合入 `main`（合并提交 `cff3395`，合入 `feature/map-editor-v3` `2695263` = 地图编辑 V2 `5e994e3` + Santa V2 `acee895`）并部署共享，最终独立 QA-111 **通过（合并版核心实机，非阻断）**：
+
+- **笔刷左面板多选随机**：F10 地块模式常驻左面板（搜索、全部/地面/前景/屋顶/复合 5 分类、4 列 64px 缩略图、滚动、已选 N/8、清空）；单击缩略图多选（最多 8），落笔时每个目标格从已选笔刷中随机抽一个（server `ApplyTile` 可选第 8 段调色板，同一 undo 快照，整笔一次 `Z` 可撤销）；右键吸取保留并同步选择，`E/B` 聚焦/收起/展开。
+- **镜头速度滑杆**：HUD 标题行右侧 `镜头速度` 轨道 8..32 px/帧，默认 10，显示当前值与 `Shift` 值；点击/拖动即时生效；`Shift` 保留 2.4×（10→24），各模式共用。
+- **传送点编辑面板**：右侧面板列出当前图 overlay `W` 行，编辑目标地图/X/Y/名称，支持步进、预设 `T`、当前图 `G`、应用/取消/定位/删除、`A/N` 光标新增 1×1、撤销/恢复全部/重同步；非法输入红色提示不发送；写 overlay `W` + audit；服务端新增 `set <id> <map> <tx> <ty> <name>`（一次 undo）；修复 W 同步行 `sscanf` 10 字段解析（`5e994e3`）与编辑键盘归属 P0（`c0d028a`/`5fdecc2`）。
+- **移除地表纹理模块 UI**：`Tab` 改为 5 模式（属性→地块→物件→传送点→刷怪点），移除顶部 GM 菜单「地表纹理绘制」项与 `ID_GM_MAP_GROUND` 分发；旧 `G` 行解析/应用、`ApplyGround` 服务端能力与 legacy 数据保留兼容（不删数据、不改旧图）。
+- **Santa V2 握持/动作/8 向站位**：合成顺序改为手套盖杖、握点随持械手套变换，battle 举杖待机 / attack1 高举蓄力 / attack2 低位横劈，8 向 × 6 状态统一以 idle 脚底中心为锚点（48 格水平误差 max 0.50px、极差 1.00px）；角色模板生成 Skill `character-template-generation` 已注册并驱动本次素材生成。
+- **共享部署**：GM 客户端 exe `E911CC4F…`（4,587,008 B）；ODBC 版 98 图 MapServer `4A2E216D…`（1,756,672 B，4 运行图已重启）；Santa V2 3 raw battle `BE0DCB01…`/attack1 `650ED5CF…`/attack2 `7B8EE784…`；备份：旧 exe `C3DBCB8D…`（`.C3DBCB8D-v3pre.bak`）、旧 3 raw `280FA0CF…`/`8E9E6E65…`/`5F3E4B03…`（`batch-20261225\gm-client-data-pre-v3\`）、旧 MapServer `FDC35935…`（`.FDC35935-v3pre.bak`）。
+- **QA**：最终 QA `D:\BuildTools\qa-batch\REPORT-map-editor-v3.md` **通过（合并版核心实机，非阻断）**；部署/回滚 `D:\DragonRajaGM\docs\MAP-EDITOR-V3-DEPLOY.md`。残余（非阻断）：传送面板右缘裁切、中文 IME；未复测：Santa 攻击动画实机、传送实走、`E`/`Delete`/`C`、`Shift` 2×、旧 `G` 合并版复测（引用前序）。共享 overlay = 基线 `7741DC51…`（601 B）、audit 97 行（+15 全 OK）；共享客户端 PID 301624 保持运行。
+- 发布说明与提交范围：[MAP-EDITOR-V3 地图编辑 V2 与 Santa V2 发布说明](docs/MAP-EDITOR-V3-地图编辑V2与SantaV2-发布说明.md)；Santa V2 报告 `docs/santa-v2/SANTA-V2报告.md`；Skill `character-template-generation` 已注册。
+
 ## 2026-12-26 · 物件真实渲染、物件图标面板与 Santa 全向统一
 
 已合入 `main`（`aaca9f3`，自 `5d298d4` fast-forward）并部署共享，最终独立 QA **通过（非阻断）**：
