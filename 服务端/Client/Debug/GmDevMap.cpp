@@ -199,6 +199,7 @@ void SpawnApplyMonster(int npc);
 void SpawnApplyNewMonster(int npc);
 // MAP-EDITOR-V2 helpers (defined after the panel renderers below).
 void TilePanelEnsure();
+void EditorTakeKeyboardFocus();
 bool TilePanelAvailable();
 void TilePanelRebuild();
 void TilePanelResetState();
@@ -3355,6 +3356,17 @@ void TilePanelBlurState()
     if (g_tilePanelScrollDrag) { g_tilePanelScrollDrag = false; ReleaseCapture(); }
 }
 
+// MAP-EDITOR-V2: when the editor consumes a click it must also take keyboard
+// focus away from the in-game chat EDIT (which otherwise keeps receiving
+// letters/Tab/Z).  SetChatMode(CM_COMMAND,true) closes the chat box cleanly and
+// SetFocus(g_hwndMain) routes subsequent WM_KEYDOWN to the game window, where
+// GmDevMapOnKeyDown runs before chat shortcuts.
+void EditorTakeKeyboardFocus()
+{
+    if (IsChatBoxActive()) SetChatMode(CM_COMMAND, true);
+    if (GetFocus() != g_hwndMain) SetFocus(g_hwndMain);
+}
+
 void TilePanelSetBrush(int ci)
 {
     if (ci < 0 || ci >= (int)g_brushCatalog.size()) return;
@@ -3421,6 +3433,9 @@ void TilePanelToggleIdx(int ci)
 
 void TilePanelToggleFocus()
 {
+    // Typing into the panel needs the main window (not the chat EDIT) to own
+    // keyboard focus; otherwise letters leak into chat and Tab/Z are swallowed.
+    EditorTakeKeyboardFocus();
     if (!g_tilePanelOpen)
     {
         g_tilePanelOpen = true;
@@ -4526,6 +4541,10 @@ bool GmDevMapMouse(UINT message, int lx, int ly)
     }
     if (!g_active) return false;
     g_pointMouseX = lx; g_pointMouseY = ly;
+    // Any left click on the editor UI / map (but not on the chat input row at
+    // the bottom-left) pulls keyboard focus from the chat EDIT to the main
+    // window so the panel search, Tab mode switch and Z/Shift+Z work at once.
+    if (message == WM_LBUTTONDOWN && !(lx < 720 && ly >= 640)) EditorTakeKeyboardFocus();
     if (g_mode == MODE_SPAWN && (g_spawnGlobalOpen || lx >= 858)) return SpawnPanelMouse(message, lx, ly);
     // MAP-EDITOR-V2 (C): the warp editor panel owns the right dock (x>=858).
     if (g_mode == MODE_WARP && lx >= WP_X && ly >= 122) return WarpPanelMouse(message, lx, ly);
