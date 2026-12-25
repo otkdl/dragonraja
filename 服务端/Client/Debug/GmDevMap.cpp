@@ -92,6 +92,10 @@ enum PickerKind { PK_NONE = 0, PK_OBJECT = 1, PK_TILE = 2, PK_MONSTER = 3, PK_TI
 struct PickerItem { int id; std::string zh, en, sub; bool selectable; };
 struct PickerState { int kind; int ctx; char query[48]; int scroll; int sel; int hover; bool onlyUsed; int cat; };
 static PickerState g_picker = { PK_NONE, 0, {0}, 0, 0, -1, true, -1 };
+// MAP-UX-NAV: scrollbar thumb drag state.  Kept beside the picker state so the
+// picker layout/initialiser stay untouched; reset in PickerOpen/PickerClose.
+bool g_pickerScrollDrag = false;
+int g_pickerScrollGrab = 0;
 static std::vector<PickerItem> g_pickItems;
 static std::vector<PickerItem> g_objCatalog, g_tileCatalog, g_monsterCatalog;
 static bool g_objCatLoaded = false, g_tileCatLoaded = false, g_monCatLoaded = false;
@@ -1525,6 +1529,7 @@ void PickerClose()
     g_picker.scroll = 0;
     g_picker.sel = 0;
     g_picker.hover = -1;
+    if (g_pickerScrollDrag) { g_pickerScrollDrag = false; ReleaseCapture(); }
     g_pickItems.clear();
 }
 
@@ -1554,6 +1559,8 @@ void PickerOpen(int kind, int ctx)
     g_picker.scroll = 0;
     g_picker.sel = 0;
     g_picker.hover = -1;
+    g_pickerScrollDrag = false;
+    g_pickerScrollGrab = 0;
     g_picker.onlyUsed = (kind == PK_OBJECT && ctx != 1); // add-object defaults to 全部 3209
     g_picker.cat = -1;
     BuildPickerItems();
@@ -1631,22 +1638,110 @@ void PickerEnsureVisible()
     if (g_picker.scroll < 0) g_picker.scroll = 0;
 }
 
+// ---- MAP-UX-NAV picker navigation / scroll helpers --------------------------
+// Root cause of the dead navigation reported by task-88: CEditWndMgr::SetTxt()
+// sends a synthetic WM_KEYDOWN(VK_END, lParam=0) to EDIT children to move the
+// caret.  The M2.1 EDIT-window key forwarding routes that message into
+// PickerOnKeyDown, which treated it as a real End key and jumped sel/scroll to
+// the last item several times a second.  Every user key (real keyboard,
+// keybd_event, PostMessage/SendMessage) carries a non-zero repeat count in
+// lParam, so lParam==0 is the synthetic caret key and must not move the list.
+struct PickerScrollbarGeom { int trackX, trackY, trackW, trackH, thumbY, thumbH, maxScroll; };
+
+// Shared by drawing and hit-testing so the visible thumb and the click/drag
+// math always describe the same scroll range.  Returns false when the list fits
+// and there is nothing to scroll.
+bool PickerScrollbarGeomOf(PickerScrollbarGeom &sb)
+{
+    const int total = (int)g_pickItems.size();
+    const int vis = PickerRows();
+    sb.trackX = PK_X + PK_W - 30;
+    sb.trackY = PK_LIST_Y;
+    sb.trackW = 12;
+    sb.trackH = PickerListH();
+    sb.maxScroll = total - vis;
+    if (sb.maxScroll < 0) sb.maxScroll = 0;
+    sb.thumbY = sb.trackY;
+    sb.thumbH = 0;
+    if (total <= vis || sb.maxScroll <= 0) return false;
+    int th = sb.trackH * vis / total;
+    if (th < 24) th = 24;
+    if (th > sb.trackH) th = sb.trackH;
+    sb.thumbH = th;
+    sb.thumbY = sb.trackY + (sb.trackH - th) * g_picker.scroll / sb.maxScroll;
+    return true;
+}
+
+void PickerClampScroll()
+{
+    int maxScroll = (int)g_pickItems.size() - PickerRows();
+    if (maxScroll < 0) maxScroll = 0;
+    if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
+    if (g_picker.scroll < 0) g_picker.scroll = 0;
+}
+
+// Select idx (clamped to the list) and scroll it into the visible page.
+void PickerSelectIndex(int idx)
+{
+    const int n = (int)g_pickItems.size();
+    if (n <= 0) { g_picker.sel = 0; PickerClampScroll(); return; }
+    if (idx < 0) idx = 0;
+    if (idx >= n) idx = n - 1;
+    g_picker.sel = idx;
+    PickerEnsureVisible();
+}
+
+// After a wheel / scrollbar scroll, keep the highlighted row inside the page
+// instead of letting the selection silently disappear out of view.
+void PickerKeepSelVisible()
+{
+    const int n = (int)g_pickItems.size();
+    const int vis = PickerRows();
+    if (n <= 0) { g_picker.sel = 0; PickerClampScroll(); return; }
+    if (g_picker.sel < g_picker.scroll) g_picker.sel = g_picker.scroll;
+    if (g_picker.sel >= g_picker.scroll + vis) g_picker.sel = g_picker.scroll + vis - 1;
+    if (g_picker.sel >= n) g_picker.sel = n - 1;
+    if (g_picker.sel < 0) g_picker.sel = 0;
+}
+
+// Convert a desired thumb top position into a scroll row (nearest row).
+int PickerScrollForThumbTop(const PickerScrollbarGeom &sb, int thumbTop)
+{
+    const int travel = sb.trackH - sb.thumbH;
+    if (travel <= 0) return 0;
+    int ty = thumbTop - sb.trackY;
+    if (ty < 0) ty = 0;
+    if (ty > travel) ty = travel;
+    return (int)(((long long)ty * sb.maxScroll + travel / 2) / travel);
+}
+
 bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam)
 {
-    (void)lParam;
     if (g_picker.kind == PK_NONE) return false;
+    if (lParam == 0)
+    {
+        // Synthetic caret VK_END from CEditWndMgr::SetTxt - never a user key.
+        static DWORD lastSyntheticLog = 0;
+        if (GetTickCount() - lastSyntheticLog > 1000)
+        {
+            lastSyntheticLog = GetTickCount();
+            Trace("picker ignore synthetic caret key w=%u (lParam=0)", (unsigned)wParam);
+        }
+        return true;
+    }
+    Trace("picker key w=%u l=%ld sel=%d scroll=%d n=%u", (unsigned)wParam, (long)lParam, g_picker.sel, g_picker.scroll, (unsigned)g_pickItems.size());
     if (wParam == VK_ESCAPE || wParam == VK_F10) { PickerClose(); SetStatus("已取消选择"); return true; }
     if (wParam == VK_RETURN)
     {
         if (g_picker.sel >= 0 && g_picker.sel < (int)g_pickItems.size()) ApplyPickerSelection(g_pickItems[g_picker.sel].id);
         return true;
     }
-    if (wParam == VK_UP) { if (g_picker.sel > 0) g_picker.sel--; PickerEnsureVisible(); return true; }
-    if (wParam == VK_DOWN) { if (g_picker.sel + 1 < (int)g_pickItems.size()) g_picker.sel++; PickerEnsureVisible(); return true; }
-    if (wParam == VK_PRIOR) { g_picker.sel -= PickerRows(); if (g_picker.sel < 0) g_picker.sel = 0; PickerEnsureVisible(); return true; }
-    if (wParam == VK_NEXT) { g_picker.sel += PickerRows(); if (g_picker.sel >= (int)g_pickItems.size()) g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
-    if (wParam == VK_HOME) { g_picker.sel = 0; g_picker.scroll = 0; return true; }
-    if (wParam == VK_END) { g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
+    if (wParam == VK_UP) { PickerSelectIndex(g_picker.sel - 1); return true; }
+    if (wParam == VK_DOWN) { PickerSelectIndex(g_picker.sel + 1); return true; }
+    if (wParam == VK_PRIOR) { PickerSelectIndex(g_picker.sel - PickerRows()); return true; }
+    if (wParam == VK_NEXT) { PickerSelectIndex(g_picker.sel + PickerRows()); return true; }
+    if (wParam == VK_HOME) { PickerSelectIndex(0); return true; }
+    if (wParam == VK_END) { PickerSelectIndex((int)g_pickItems.size() - 1); return true; }
     if (wParam == VK_TAB)
     {
         if (g_picker.kind == PK_OBJECT) { g_picker.onlyUsed = !g_picker.onlyUsed; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
@@ -1682,10 +1777,9 @@ bool PickerOnWheel(short delta)
     if (g_picker.kind == PK_NONE) return false;
     const int step = PickerAddObject() ? 2 : 3; // large 80px rows: 2 rows per notch
     g_picker.scroll -= (delta > 0) ? step : -step;
-    int maxScroll = (int)g_pickItems.size() - PickerRows();
-    if (maxScroll < 0) maxScroll = 0;
-    if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
-    if (g_picker.scroll < 0) g_picker.scroll = 0;
+    PickerClampScroll();
+    PickerKeepSelVisible();
+    Trace("picker wheel delta=%d -> sel=%d scroll=%d n=%u", (int)delta, g_picker.sel, g_picker.scroll, (unsigned)g_pickItems.size());
     return true;
 }
 
@@ -1701,10 +1795,35 @@ int PickerRowAt(int lx, int ly)
 bool PickerOnMouse(UINT message, int lx, int ly)
 {
     if (g_picker.kind == PK_NONE) return false;
-    if (message == WM_MOUSEMOVE) { g_picker.hover = PickerRowAt(lx, ly); return true; }
-    if (message == WM_RBUTTONDOWN) { PickerClose(); SetStatus("已取消选择"); return true; }
+    if (message == WM_MOUSEMOVE)
+    {
+        if (g_pickerScrollDrag)
+        {
+            PickerScrollbarGeom sb;
+            if (PickerScrollbarGeomOf(sb))
+            {
+                g_picker.scroll = PickerScrollForThumbTop(sb, ly - g_pickerScrollGrab);
+                PickerClampScroll();
+                PickerKeepSelVisible();
+            }
+            return true;
+        }
+        g_picker.hover = PickerRowAt(lx, ly);
+        return true;
+    }
+    if (message == WM_LBUTTONUP)
+    {
+        if (g_pickerScrollDrag) { g_pickerScrollDrag = false; ReleaseCapture(); }
+        return true;
+    }
+    if (message == WM_RBUTTONDOWN)
+    {
+        if (g_pickerScrollDrag) { g_pickerScrollDrag = false; ReleaseCapture(); }
+        PickerClose(); SetStatus("已取消选择"); return true;
+    }
     if (message == WM_LBUTTONDOWN)
     {
+        Trace("picker click x=%d y=%d sel=%d scroll=%d n=%u", lx, ly, g_picker.sel, g_picker.scroll, (unsigned)g_pickItems.size());
         if (PKInRect(lx, ly, PK_CLOSE_X, PK_CLOSE_Y, PK_CLOSE_W, PK_CLOSE_H)) { PickerClose(); return true; }
         if (PKInRect(lx, ly, PK_TOGGLE_X, PK_TOGGLE_Y, PK_TOGGLE_W, PK_TOGGLE_H))
         {
@@ -1736,14 +1855,26 @@ bool PickerOnMouse(UINT message, int lx, int ly)
                 return true;
             }
         }
-        int maxScroll = (int)g_pickItems.size() - PickerRows();
-        if (maxScroll < 0) maxScroll = 0;
-        if (lx >= PK_X + PK_W - 40 && lx <= PK_X + PK_W - 14 && ly >= PK_LIST_Y && ly <= PK_LIST_Y + PickerListH())
+        // Scrollbar: press on the thumb to drag it, or click the track to jump
+        // the thumb there (then keep dragging until the button is released).
+        PickerScrollbarGeom sb;
+        if (PickerScrollbarGeomOf(sb) && lx >= PK_X + PK_W - 40 && lx <= PK_X + PK_W - 14 &&
+            ly >= PK_LIST_Y && ly < PK_LIST_Y + PickerListH())
         {
-            if (ly < PK_LIST_Y + PickerListH() / 2) g_picker.scroll -= PickerRows();
-            else g_picker.scroll += PickerRows();
-            if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
-            if (g_picker.scroll < 0) g_picker.scroll = 0;
+            if (ly >= sb.thumbY && ly < sb.thumbY + sb.thumbH)
+            {
+                g_pickerScrollGrab = ly - sb.thumbY;
+            }
+            else
+            {
+                // Centre the thumb on the click so track clicks land where expected.
+                g_picker.scroll = PickerScrollForThumbTop(sb, ly - sb.thumbH / 2);
+                PickerClampScroll();
+                PickerKeepSelVisible();
+                g_pickerScrollGrab = sb.thumbH / 2;
+            }
+            g_pickerScrollDrag = true;
+            SetCapture(g_hwndMain);
             return true;
         }
         int r = PickerRowAt(lx, ly);
@@ -1808,6 +1939,15 @@ void PickerDrawThumb(HDC hdc, const drt::RGB565View &v, int kind, int id, int lx
 
 void RenderPicker(HDC hdc, const drt::RGB565View &v)
 {
+    {
+        static int tSel = -1, tScroll = -1, tN = -1;
+        int tn = (int)g_pickItems.size();
+        if (tSel != g_picker.sel || tScroll != g_picker.scroll || tN != tn)
+        {
+            tSel = g_picker.sel; tScroll = g_picker.scroll; tN = tn;
+            Trace("picker render sel=%d scroll=%d n=%d", tSel, tScroll, tN);
+        }
+    }
     const COLORREF bg = RGB(12, 16, 22), border = RGB(196, 160, 92), gold = RGB(240, 214, 150);
     const COLORREF text = RGB(232, 232, 224), dim = RGB(150, 158, 168), selbg = RGB(42, 66, 86), hoverbg = RGB(28, 40, 52);
     FillHud(PK_X, PK_Y, PK_W, PK_H, bg);
@@ -1876,20 +2016,12 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v)
                 g_picker.kind == PK_TILEBRUSH ? "无匹配笔刷：Backspace 删除搜索字，或 Tab 切换分类（全部/地面/前景/屋顶/复合）。"
                                               : "无匹配结果：Backspace 删除搜索字，或 Tab 切换「全部物件」范围。", dim, false);
 
-    // scrollbar (track = visible list height: 460px for the 5 big rows, 414px otherwise)
-    const int listH = PickerListH();
-    const int visRows = PickerRows();
-    FillHud(PK_X + PK_W - 30, PK_LIST_Y, 12, listH, RGB(26, 32, 40));
-    int total = (int)g_pickItems.size();
-    if (total > visRows)
-    {
-        int trackH = listH;
-        int thumbH = trackH * visRows / total;
-        if (thumbH < 24) thumbH = 24;
-        int maxScroll = total - visRows;
-        int ty = PK_LIST_Y + (trackH - thumbH) * g_picker.scroll / (maxScroll > 0 ? maxScroll : 1);
-        FillHud(PK_X + PK_W - 29, ty, 10, thumbH, gold);
-    }
+    // scrollbar (track = visible list height: 460px for the 5 big rows, 414px otherwise);
+    // shared geometry helper keeps the painted thumb in sync with click/drag/wheel.
+    PickerScrollbarGeom sb;
+    FillHud(PK_X + PK_W - 30, PK_LIST_Y, 12, PickerListH(), RGB(26, 32, 40));
+    if (PickerScrollbarGeomOf(sb))
+        FillHud(sb.trackX + 1, sb.thumbY, 10, sb.thumbH, gold);
 
     if (g_picker.kind == PK_TILEBRUSH)
     {
