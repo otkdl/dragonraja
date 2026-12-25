@@ -100,6 +100,7 @@
 #define GT_EVENT_NPC		6 // 기간 이벤트를 통해 등장하는 NPC들	//021030 YGI
 #define GT_HUNT_MONSTER		7 // CSD-030408 : hunt monster
 #define GT_TREASUER_GUARD	8	// 보물 지킴이	// 040105 YGI 보물
+#define GT_MERCENARY		9	// task-79: player-owned persistent mercenary entity
 
 // 원천적인 속성을 의미한다
 #define	ELEMENT_FIRE					1

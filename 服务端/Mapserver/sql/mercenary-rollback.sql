@@ -1,0 +1,11 @@
+-- task-79 mercenary first slice rollback (ISOLATED TEST DB ONLY unless explicitly intended).
+-- Optional archive first (recommended before dropping):
+--   CREATE TABLE mercenary_backup_20261225 AS SELECT * FROM mercenary;
+-- or: RENAME TABLE mercenary TO mercenary_backup_20261225;
+--
+-- Rollback = remove the new table; no existing table/column was altered by the
+-- mercenary first slice, so chr_info / chr_info2 / other character data are untouched.
+DROP TABLE IF EXISTS mercenary;
+-- To restore an archived row set instead of dropping, restore the backup table:
+--   CREATE TABLE mercenary LIKE mercenary_backup_20261225;
+--   INSERT INTO mercenary SELECT * FROM mercenary_backup_20261225;

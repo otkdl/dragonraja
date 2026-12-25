@@ -10,6 +10,7 @@
 #include "Path.h"
 #include "GmMapEditor.h"
 #include "GmSpawnEditor.h"
+#include "MercenaryManager.h"
 #include "OP_Magic.h"
 #include "SealStoneGameServer.h"
 #include "SealStone.h"
@@ -344,6 +345,13 @@ int CollectPartyExpCandidates(CHARLIST* a, CHARLIST* candidates[], int capacity)
 int addEXP(CHARLIST *a, CHARLIST *d, int criteria, int damage )
 {	//< CSD-030509
 	if (a == NULL || d == NULL) return 0;
+	// task-79: a mercenary's damage/kill is credited to its owner player.
+	if (MercenaryIsEntity(a))
+	{
+		CHARLIST *mercOwner = (CHARLIST *)MercenaryGetOwnerChar(a);
+		if (mercOwner == NULL) return 0;
+		a = mercOwner;
+	}
 	if (a->GetLevel() < 0 || a->GetLevel() >= Num_Of_NPC_Lev ||
 		d->GetLevel() < 0 || d->GetLevel() >= Num_Of_NPC_Lev ||
 		(d->IsNpc() && (d->npc_index < 0 || d->npc_index >= Num_Of_NPC_Generation)))
@@ -578,6 +586,7 @@ int addEXP(CHARLIST *a, CHARLIST *d, int criteria, int damage )
 		
 END_:		
 		
+		MercenaryGrantCombatExp(a, d, exp, criteria); // task-79 independent mercenary exp
 		return exp;
 }			
 //1018 zhh
@@ -598,6 +607,14 @@ void killCharacter( CHARLIST *a,CHARLIST *d )
 	if( d->GetServerID() == LOGIN_SERVER_CONNECT || d->GetServerID() == DB_DEMON ) return;
 	
 	if( d->bAlive >= DEAD_ ) return;
+	
+	// task-79: a mercenary's kill credit belongs to its owner player.
+	if (a != NULL && MercenaryIsEntity(a))
+	{
+		CHARLIST *mercOwner = (CHARLIST *)MercenaryGetOwnerChar(a);
+		if (mercOwner != NULL) a = mercOwner;
+	}
+	const bool mercVictim = MercenaryIsEntity(d);
 	
 	if (d->IsPlayer()) CancelCombatShots(d->GetServerID());
 	d->bAlive		= DEAD_;	
@@ -712,7 +729,7 @@ void killCharacter( CHARLIST *a,CHARLIST *d )
 			{
 				UpdateGuardStoneStatus(a,d);						
 			}
-			SkillMgr.FallItemWhenNPCDie(d);
+			if (!mercVictim) SkillMgr.FallItemWhenNPCDie(d); // task-79: no loot from mercenary death
 		}
 		
 		if (!d->ChairNum)							// ?? AI? ?? NPC? ??? ?? ??? ???? ????.		// LTS DRAGON MODIFY
@@ -814,17 +831,17 @@ void killCharacter( CHARLIST *a,CHARLIST *d )
 	
 	//021030 YGI
 	extern void CheckEventWhenKillMonster( CHARLIST *pKiller, CHARLIST *pNpc );
-	if( d->IsNpc() )
+	if( d->IsNpc() && !mercVictim )
 	{
 		CheckEventWhenKillMonster( a, d );
 	}
 	
 	
-	if( a == NULL ) return;
+	if( a == NULL ) { if (mercVictim) MercenaryOnMercDeath(d, NULL); return; }
 	if( a->GetServerID() == LOGIN_SERVER_CONNECT || a->GetServerID() == DB_DEMON ) return;
 	
 	// 021023 kyo npc?? ???? ?? ??? 
-	if (a && d->IsNpc())
+	if (a && d->IsNpc() && !mercVictim)
 	{
 		//???? ???? ???? ???? ????.
 		CHARLIST *ch = a;
@@ -856,7 +873,7 @@ void killCharacter( CHARLIST *a,CHARLIST *d )
 		strcpy(d->KillerName, a->Name);
 	}
 	
-	switch (NPC_Gen_Ref[d->SprNo].nNpcRace)
+	switch (mercVictim ? -1 : NPC_Gen_Ref[d->SprNo].nNpcRace) // task-79: no kill stats for mercenary victim
 	{	//< CSD-031013					
 	case HUMAN:
 		{
@@ -912,6 +929,7 @@ void killCharacter( CHARLIST *a,CHARLIST *d )
 	{
 		EndManToManFight( a, d );
 	}
+	if (mercVictim) MercenaryOnMercDeath(d, a); // task-79: persist dead, keep level/exp/skills/equip
 }								
 
 #define PAI   3.141592

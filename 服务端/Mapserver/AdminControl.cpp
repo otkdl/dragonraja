@@ -36,6 +36,7 @@
 #include "../Library/Shared/GmDevMapProtocol.h"
 #include "HigherLayers\GmMapEditor.h"
 #include "HigherLayers\GmSpawnEditor.h"
+#include "HigherLayers\MercenaryManager.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
 extern int ExistHe(char *name);
@@ -406,9 +407,9 @@ std::string ExecGmLine(const std::string &line)
         return GmAuditReply(opAudit, target, arg64, false, "AUTH_FAILED", "ERR\tAUTH_FAILED");
     }
 
+    std::string arg;
     if (!arg64.empty())
     {
-        std::string arg;
         if (!Base64Decode(arg64, arg) || arg.size() > 1024)
             return GmAuditReply(opAudit, target, arg64, false, "BAD_REQUEST args", "ERR\tBAD_REQUEST");
     }
@@ -455,6 +456,13 @@ std::string ExecGmLine(const std::string &line)
         char detail[192];
         sprintf(detail, "WHO players=%d", count);
         return GmAuditReply(opAudit, target, arg64, true, detail, "OK\t" + Base64Encode(names));
+    }
+    if (opRaw == "MERC")
+    {
+        std::string mr = MercenaryAdminCommand(arg.c_str());
+        bool okMerc = (mr.compare(0, 2, "OK") == 0);
+        std::string detail = (mr.size() > 180) ? mr.substr(0, 180) : mr;
+        return GmAuditReply(opAudit, target, arg64, okMerc, detail, std::string(okMerc ? "OK\t" : "ERR\t") + mr);
     }
     if (opRaw.compare(0, 6, "SPAWN_") == 0 || opRaw.compare(0, 4, "NPC_") == 0 ||
         opRaw.compare(0, 4, "MAP_") == 0 || opRaw.compare(0, 5, "CHAR_") == 0 ||
@@ -1367,6 +1375,10 @@ void AdminControlStartFromIni()
     cfgBuf[0] = '\0';
     GetPrivateProfileStringA("GmDev", "AuditDir", "D:\\DragonRajaGM\\audit", cfgBuf, MAX_PATH, iniPath);
     g_gmAuditDir = cfgBuf[0] ? cfgBuf : "D:\\DragonRajaGM\\audit";
+    {
+        std::string mercAudit = g_gmAuditDir + "\\merc-audit-" + NormalizeMapKey(MapName) + ".jsonl";
+        MercenarySetAuditDir(mercAudit.c_str());
+    }
     cfgBuf[0] = '\0';
     GetPrivateProfileStringA("GmDev", "Operator", "local-gm", cfgBuf, MAX_PATH, iniPath);
     g_gmOperator = cfgBuf[0] ? cfgBuf : "local-gm";
