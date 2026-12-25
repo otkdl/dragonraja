@@ -1,4 +1,4 @@
-// GmDevMap.cpp -- M4a in-game GM map editor (GM_DEV_BUILD only).
+﻿// GmDevMap.cpp -- M4a in-game GM map editor (GM_DEV_BUILD only).
 //
 // Editor model: server-authoritative overlay.  On entering (F10) the client
 // pulls the overlay text (attrs / tile overrides / warps / opaque visual-object

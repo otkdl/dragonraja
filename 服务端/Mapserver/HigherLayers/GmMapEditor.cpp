@@ -1,4 +1,4 @@
-// GmMapEditor.cpp -- M4a in-game GM map editor: overlay persistence, attribute
+﻿// GmMapEditor.cpp -- M4a in-game GM map editor: overlay persistence, attribute
 // overrides, tile-stamp, GM warp records, backups and undo.
 //
 // Design: the original .map/.toi2 files are read-only for this feature.  All
