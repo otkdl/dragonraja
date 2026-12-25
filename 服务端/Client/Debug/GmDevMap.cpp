@@ -20,6 +20,7 @@
 #include <vector>
 #include <algorithm>
 #include <string>
+#include <math.h>
 #include "GmDevMap.h"
 #include "GmDevConfig.h"
 #include "GmDevSelf.h"
@@ -116,6 +117,13 @@ static unsigned long long g_tileBrushBits = 0; // full TILE visual bits currentl
 static int g_tileBrushUses = 0;
 // MAP-UX-1: object placement mode (0 = off, else CSP id being placed).
 static int g_placeObjId = 0;
+// MAP-OBJ-PANEL: floating object action panel state.  g_objPanelAnchored is only
+// set by an explicit left-click selection (or a panel copy that re-selects the
+// new copy) so auto-selection after A/C/D/undo never pops the panel on its own.
+enum ObjPanelBtn { OPB_ADD = 0, OPB_EDIT, OPB_DEL, OPB_FRAME, OPB_COPY, OPB_UNDO, OPB_RESTORE, OPB_RESYNC, OPB_COUNT };
+static bool g_objPanelAnchored = false;
+static int g_objPanelHover = -1;
+static int g_objPanelWantSel = -1; // object index to select after the next overlay replay (panel copy)
 static int g_spawnNpcPick = 30;
 struct SpawnPoint { int id, npc, x, y, count, range, respawn, enabled, editable, origin, edited; };
 struct SpawnGlobal { int enabled, defCount, defRange, defRespawn, maxCount, maxRange, maxTotal; };
@@ -564,7 +572,29 @@ void ReplayObjectOps()
     // Usually auto-select the last A object (old behaviour: enter, A, C, D,
     // revert).  F/M/R keep the user's current selection instead of snapping to
     // the last A object, so chained operations act on the object they chose.
-    if (!g_objKeepSel && lastA >= 0 && lastA < (int)TotalMapObject) g_selObj = lastA;
+    // MAP-OBJ-PANEL: a panel Copy re-selects the newly appended copy; the old
+    // auto-selection never anchors the floating panel (explicit click only).
+    if (g_objPanelWantSel >= 0)
+    {
+        int want = g_objPanelWantSel;
+        g_objPanelWantSel = -1;
+        if (want >= 0 && want < (int)TotalMapObject && Mo[want].objectoritem == 0)
+        {
+            g_selObj = want;
+            g_objPanelAnchored = true;
+        }
+    }
+    // NOTE: each mutation triggers two overlay syncs; a panel-anchored click
+    // selection must survive both replays (like g_objKeepSel), otherwise the
+    // second replay would snap back to the last A and close the panel after a
+    // panel Copy.  All auto-select paths (A/C/D/undo) clear g_objPanelAnchored
+    // first, so their historical 'select last A' behaviour is unchanged.
+    else if (!g_objKeepSel && !g_objPanelAnchored && lastA >= 0 && lastA < (int)TotalMapObject)
+    {
+        g_selObj = lastA;
+        g_objPanelAnchored = false;
+    }
+    g_objPanelHover = -1;
 }
 
 bool ResetRuntimeFromBase()
@@ -714,7 +744,11 @@ void SendMutation(unsigned short op, const char *payload)
     if (!g_syncComplete) { SetStatus("地图 overlay 尚未同步完成"); return; }
     // Non-object ops (tile/attr/warp/revert/...) return to the old auto-select
     // rule; only object F/M/R keep the explicit selection across replay.
-    if (op != GMDEV_MAP_OP_OBJ) g_objKeepSel = false;
+    if (op != GMDEV_MAP_OP_OBJ)
+    {
+        g_objKeepSel = false;
+        g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
+    }
     const GmDevConfig &cfg = GmDevGetConfig();
     unsigned char buf[sizeof(GmDevMapReqHeader) + GMDEV_MAP_HMAC_SIZE + GMDEV_MAP_MAX_DATA];
     unsigned int nonce = NextNonce();
@@ -750,6 +784,7 @@ bool EnsureEnter()
     g_dragBtn = 0;
     g_selObj = -1;
     g_objKeepSel = false;
+    g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
     g_selWarp = -1;
     g_tileSrcX = g_tileSrcY = -1;
     g_placeObjId = 0;
@@ -781,6 +816,7 @@ void ExitEditor()
     g_menuPendingRevert = 0;
     g_camPanX = g_camPanY = 0;
     g_placeObjId = 0;
+    g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
     PickerClose();
     if (Hero) StartSetView(Hero);
     ReleaseCapture();
@@ -888,8 +924,399 @@ void PickTile(int tx, int ty)
               (int)gt.back, (int)gt.front, (int)gt.roof);
 }
 
+// ===================== MAP-OBJ-PANEL: floating icon action panel =====================
+// F10 object mode: after an explicit left-click selection a compact dark/gold
+// floating panel anchors next to the selected visual object.  Every control is a
+// GDI-vector icon button (no emoji glyph, no external image assets), with hover
+// highlight and a Chinese hint + shortcut.  The top toolbar stays untouched.
+struct ObjPanelGeom { int x, y, w, h; int bx[OPB_COUNT], by[OPB_COUNT]; };
+
+const int OP_W = 228, OP_H = 140;
+const int OP_BTN_W = 50, OP_BTN_H = 40, OP_BTN_GAP = 4;
+const int OP_BTN_X0 = 8, OP_BTN_Y0 = 28;
+
+static const char *kObjPanelHint[OPB_COUNT] = {
+    "新增：选素材后落位（N）",
+    "编辑：替换为其它素材（E）",
+    "删除选中物件（Delete）",
+    "换帧：切到下一帧（F）",
+    "复制到旁侧地块（C）",
+    "撤销上一步（Z）",
+    "恢复全部原始（Shift+Z）",
+    "重新同步 overlay（R）"
+};
+
+// Exact on-screen footprint of a visual object: the selection marker box (the
+// legacy 14px hit anchor) unioned with the current CSP frame and, for frozen
+// base+overlay (1_*) objects, the base frame drawn underneath.
+void ObjPanelVisualBounds(int i, int &l, int &t, int &r, int &b)
+{
+    if (i < 0 || i >= (int)TotalMapObject) { l = t = r = b = 0; return; }
+    const MAPOBJECT &mo = Mo[i];
+    int px = mo.x + mo.offx - Mapx;
+    int py = mo.y + mo.offy - Mapy;
+    l = px - 12; t = py - 12; r = px + 12; b = py + 12;
+    if (mo.id < 1 || mo.id > MAX_MAPOBJECTIMAGE) return;
+    int frames = MoImage[mo.id - 1].nFrameCount;
+    if (frames <= 0) frames = 1;
+    if (frames > ITEM_FRAME_MAX_) frames = ITEM_FRAME_MAX_;
+    int f = (int)mo.curframe;
+    if (f < 0) f = 0;
+    if (f >= frames) f = frames - 1;
+    const Spr &sp = MoImage[mo.id - 1].spr[f];
+    if (sp.xl > 0 && sp.yl > 0)
+    {
+        int x0 = px - (int)sp.ox, y0 = py - (int)sp.oy;
+        if (x0 < l) l = x0;
+        if (y0 < t) t = y0;
+        if (x0 + (int)sp.xl > r) r = x0 + (int)sp.xl;
+        if (y0 + (int)sp.yl > b) b = y0 + (int)sp.yl;
+    }
+    if (mo.animationType == OBJECTANI_1_LOOP || mo.animationType == OBJECTANI_1_RETURNLOOP ||
+        mo.status == OBJECTANI_1_LOOP || mo.status == OBJECTANI_1_RETURNLOOP)
+    {
+        const Spr &b0 = MoImage[mo.id - 1].spr[0];
+        if (b0.xl > 0 && b0.yl > 0 && f != 0)
+        {
+            int x0 = px - (int)b0.ox, y0 = py - (int)b0.oy;
+            if (x0 < l) l = x0;
+            if (y0 < t) t = y0;
+            if (x0 + (int)b0.xl > r) r = x0 + (int)b0.xl;
+            if (y0 + (int)b0.yl > b) b = y0 + (int)b0.yl;
+        }
+    }
+}
+
+bool ObjPanelVisible()
+{
+    return g_active && g_mode == MODE_OBJ && g_picker.kind == PK_NONE && g_placeObjId <= 0 &&
+           g_objPanelAnchored && g_selObj >= 0 && g_selObj < (int)TotalMapObject &&
+           Mo[g_selObj].objectoritem == 0;
+}
+
+// Pick the panel position from four candidates (right / above / below / left),
+// clamped inside the safe band [8,1272]x[128,684] so it never touches the top
+// toolbar or the bottom status bar.  A candidate overlapping the selected
+// object's own silhouette is rejected first; then candidates covering another
+// object's click anchor are demoted so neighbouring objects stay clickable.
+bool ObjPanelCompute(ObjPanelGeom &g)
+{
+    g.x = 8; g.y = 128; g.w = OP_W; g.h = OP_H;
+    if (!ObjPanelVisible()) return false;
+    const MAPOBJECT &mo = Mo[g_selObj];
+    int ax = mo.x + mo.offx - Mapx;
+    int ay = mo.y + mo.offy - Mapy;
+    if (ax < 0 || ax > 1280 || ay < 124 || ay > 690) return false; // anchor scrolled off the view
+    int l, t, r, b;
+    ObjPanelVisualBounds(g_selObj, l, t, r, b);
+    const int minX = 8, maxX = 1280 - 8 - OP_W;
+    const int minY = 128, maxY = 684 - OP_H;
+    const int candX[4] = { r + 12, ax - OP_W / 2, ax - OP_W / 2, l - 12 - OP_W };
+    const int candY[4] = { ay - OP_H / 2, t - 12 - OP_H, b + 12, ay - OP_H / 2 };
+    long long bestScore = -1;
+    int bestX = minX, bestY = minY;
+    for (int k = 0; k < 4; ++k)
+    {
+        int x = ClampInt(candX[k], minX, maxX);
+        int y = ClampInt(candY[k], minY, maxY);
+        int ox0 = x > l ? x : l, ox1 = (x + OP_W) < r ? (x + OP_W) : r;
+        int oy0 = y > t ? y : t, oy1 = (y + OP_H) < b ? (y + OP_H) : b;
+        int selOverlap = (ox1 > ox0 ? ox1 - ox0 : 0) * (oy1 > oy0 ? oy1 - oy0 : 0);
+        int coveredAnchors = 0;
+        for (int i = 0; i < (int)TotalMapObject; ++i)
+        {
+            if (i == g_selObj || Mo[i].objectoritem != 0) continue;
+            int px = Mo[i].x + Mo[i].offx - Mapx;
+            int py = Mo[i].y + Mo[i].offy - Mapy;
+            if (px >= x - 12 && px <= x + OP_W + 12 && py >= y - 12 && py <= y + OP_H + 12) ++coveredAnchors;
+        }
+        long long score = (long long)k;
+        score += (long long)coveredAnchors * 100000LL;
+        if (selOverlap > 0) score += 1000000000LL + (long long)selOverlap * 1000LL;
+        if (bestScore < 0 || score < bestScore) { bestScore = score; bestX = x; bestY = y; }
+    }
+    g.x = bestX; g.y = bestY;
+    for (int i = 0; i < OPB_COUNT; ++i)
+    {
+        g.bx[i] = g.x + OP_BTN_X0 + (i % 4) * (OP_BTN_W + OP_BTN_GAP);
+        g.by[i] = g.y + OP_BTN_Y0 + (i / 4) * (OP_BTN_H + OP_BTN_GAP);
+    }
+    return true;
+}
+
+bool ObjPanelPointIn(const ObjPanelGeom &g, int lx, int ly)
+{
+    return lx >= g.x && ly >= g.y && lx < g.x + g.w && ly < g.y + g.h;
+}
+
+int ObjPanelButtonAt(const ObjPanelGeom &g, int lx, int ly)
+{
+    for (int i = 0; i < OPB_COUNT; ++i)
+        if (lx >= g.bx[i] && ly >= g.by[i] && lx < g.bx[i] + OP_BTN_W && ly < g.by[i] + OP_BTN_H) return i;
+    return -1;
+}
+
+// ----- GDI vector icons (logical 1280x720 coordinates, scaled to the surface) -----
+int ObjPanelSX(const drt::RGB565View &v, int x) { return (int)((long)x * v.width / 1280); }
+int ObjPanelSY(const drt::RGB565View &v, int y) { return (int)((long)y * v.height / 720); }
+int ObjPanelSW(const drt::RGB565View &v, int n) { int s = (int)((long)n * v.width / 1280 + 0.5); return s < 1 ? 1 : s; }
+
+void ObjPanelIconLine(HDC hdc, const drt::RGB565View &v, int x0, int y0, int x1, int y1, COLORREF c, int w)
+{
+    HPEN pen = CreatePen(PS_SOLID, ObjPanelSW(v, w), c);
+    HGDIOBJ old = SelectObject(hdc, pen);
+    MoveToEx(hdc, ObjPanelSX(v, x0), ObjPanelSY(v, y0), NULL);
+    LineTo(hdc, ObjPanelSX(v, x1), ObjPanelSY(v, y1));
+    SelectObject(hdc, old);
+    DeleteObject(pen);
+}
+
+void ObjPanelIconPoly(HDC hdc, const drt::RGB565View &v, const int *xy, int n, COLORREF outline, COLORREF fill, int ow)
+{
+    POINT pts[12];
+    if (n > 12) n = 12;
+    for (int i = 0; i < n; ++i) { pts[i].x = ObjPanelSX(v, xy[i * 2]); pts[i].y = ObjPanelSY(v, xy[i * 2 + 1]); }
+    HBRUSH br = CreateSolidBrush(fill);
+    HPEN pen = CreatePen(PS_SOLID, ObjPanelSW(v, ow), outline);
+    HGDIOBJ ob = SelectObject(hdc, br);
+    HGDIOBJ op = SelectObject(hdc, pen);
+    Polygon(hdc, pts, n);
+    SelectObject(hdc, ob);
+    SelectObject(hdc, op);
+    DeleteObject(br);
+    DeleteObject(pen);
+}
+
+void ObjPanelIconArc(HDC hdc, const drt::RGB565View &v, int cx, int cy, int r, int a0, int a1, COLORREF c, int w)
+{
+    HPEN pen = CreatePen(PS_SOLID, ObjPanelSW(v, w), c);
+    HGDIOBJ old = SelectObject(hdc, pen);
+    const int steps = 16;
+    for (int i = 0; i <= steps; ++i)
+    {
+        double a = (a0 + (a1 - a0) * i / steps) * 3.14159265358979 / 180.0;
+        int x = cx + (int)(r * cos(a) + (a >= 0 ? 0.5 : -0.5));
+        int y = cy + (int)(r * sin(a) + (a >= 0 ? 0.5 : -0.5));
+        if (i == 0) MoveToEx(hdc, ObjPanelSX(v, x), ObjPanelSY(v, y), NULL);
+        else LineTo(hdc, ObjPanelSX(v, x), ObjPanelSY(v, y));
+    }
+    SelectObject(hdc, old);
+    DeleteObject(pen);
+}
+
+void ObjPanelIconRound(HDC hdc, const drt::RGB565View &v, int x0, int y0, int x1, int y1, int rad, COLORREF c, int w)
+{
+    HPEN pen = CreatePen(PS_SOLID, ObjPanelSW(v, w), c);
+    HGDIOBJ op = SelectObject(hdc, pen);
+    HGDIOBJ ob = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+    RoundRect(hdc, ObjPanelSX(v, x0), ObjPanelSY(v, y0), ObjPanelSX(v, x1), ObjPanelSY(v, y1),
+              ObjPanelSW(v, rad), ObjPanelSW(v, rad));
+    SelectObject(hdc, op);
+    SelectObject(hdc, ob);
+    DeleteObject(pen);
+}
+
+// icon = ObjPanelBtn index.  (cx,cy) = logical icon centre, bg = current button fill
+// so occluding parts (pencil band, play cut-out, stacked sheets) blend in.
+void ObjPanelDrawIcon(HDC hdc, const drt::RGB565View &v, int icon, int cx, int cy, COLORREF c, COLORREF bg)
+{
+    switch (icon)
+    {
+    case OPB_ADD:
+        ObjPanelIconRound(hdc, v, cx - 11, cy - 11, cx + 11, cy + 11, 6, c, 2);
+        ObjPanelIconLine(hdc, v, cx, cy - 6, cx, cy + 6, c, 3);
+        ObjPanelIconLine(hdc, v, cx - 6, cy, cx + 6, cy, c, 3);
+        break;
+    case OPB_EDIT:
+    {
+        const int body[] = { cx - 4, cy + 8, cx + 10, cy - 6, cx + 6, cy - 10, cx - 8, cy + 4 };
+        ObjPanelIconPoly(hdc, v, body, 4, c, c, 1);
+        const int tip[] = { cx - 11, cy + 11, cx - 4, cy + 8, cx - 8, cy + 4 };
+        ObjPanelIconPoly(hdc, v, tip, 3, c, c, 1);
+        ObjPanelIconLine(hdc, v, cx - 7, cy + 3, cx - 3, cy + 7, bg, 1);
+        break;
+    }
+    case OPB_DEL:
+    {
+        ObjPanelIconLine(hdc, v, cx - 10, cy - 7, cx + 10, cy - 7, c, 2);
+        ObjPanelIconLine(hdc, v, cx - 4, cy - 7, cx - 4, cy - 10, c, 2);
+        ObjPanelIconLine(hdc, v, cx - 4, cy - 10, cx + 4, cy - 10, c, 2);
+        ObjPanelIconLine(hdc, v, cx + 4, cy - 10, cx + 4, cy - 7, c, 2);
+        const int body[] = { cx - 7, cy - 4, cx + 7, cy - 4, cx + 5, cy + 11, cx - 5, cy + 11 };
+        ObjPanelIconPoly(hdc, v, body, 4, c, c, 1);
+        ObjPanelIconLine(hdc, v, cx - 2, cy, cx - 2, cy + 7, bg, 2);
+        ObjPanelIconLine(hdc, v, cx + 2, cy, cx + 2, cy + 7, bg, 2);
+        break;
+    }
+    case OPB_FRAME:
+    {
+        ObjPanelIconLine(hdc, v, cx - 11, cy - 9, cx + 1, cy - 9, c, 2);
+        ObjPanelIconLine(hdc, v, cx - 11, cy - 9, cx - 11, cy + 2, c, 2);
+        ObjPanelIconLine(hdc, v, cx - 11, cy + 2, cx + 1, cy + 2, c, 2);
+        const int front[] = { cx - 4, cy - 3, cx + 11, cy - 3, cx + 11, cy + 10, cx - 4, cy + 10 };
+        ObjPanelIconPoly(hdc, v, front, 4, c, c, 1);
+        const int tri[] = { cx - 1, cy, cx - 1, cy + 7, cx + 5, cy + 3 };
+        ObjPanelIconPoly(hdc, v, tri, 3, bg, bg, 1);
+        break;
+    }
+    case OPB_COPY:
+    {
+        ObjPanelIconLine(hdc, v, cx - 10, cy - 10, cx + 2, cy - 10, c, 2);
+        ObjPanelIconLine(hdc, v, cx - 10, cy - 10, cx - 10, cy + 2, c, 2);
+        ObjPanelIconLine(hdc, v, cx + 2, cy - 10, cx + 2, cy + 2, c, 2);
+        ObjPanelIconLine(hdc, v, cx - 10, cy + 2, cx + 2, cy + 2, c, 2);
+        const int front[] = { cx - 3, cy - 3, cx + 10, cy - 3, cx + 10, cy + 10, cx - 3, cy + 10 };
+        ObjPanelIconPoly(hdc, v, front, 4, c, bg, 2);
+        break;
+    }
+    case OPB_UNDO:
+    {
+        ObjPanelIconArc(hdc, v, cx, cy + 1, 8, -10, -170, c, 2);
+        const int head[] = { cx - 12, cy + 2, cx - 5, cy - 3, cx - 5, cy + 6 };
+        ObjPanelIconPoly(hdc, v, head, 3, c, c, 1);
+        break;
+    }
+    case OPB_RESTORE:
+    {
+        ObjPanelIconLine(hdc, v, cx - 10, cy - 7, cx - 10, cy + 8, c, 2);
+        const int t1[] = { cx - 6, cy - 8, cx - 6, cy + 8, cx + 1, cy };
+        const int t2[] = { cx + 2, cy - 8, cx + 2, cy + 8, cx + 9, cy };
+        ObjPanelIconPoly(hdc, v, t1, 3, c, c, 1);
+        ObjPanelIconPoly(hdc, v, t2, 3, c, c, 1);
+        break;
+    }
+    case OPB_RESYNC:
+    {
+        ObjPanelIconArc(hdc, v, cx, cy, 8, -160, -20, c, 2);
+        ObjPanelIconArc(hdc, v, cx, cy, 8, 20, 160, c, 2);
+        const int h1[] = { cx + 10, cy + 2, cx + 4, cy - 2, cx + 11, cy - 4 };
+        const int h2[] = { cx - 10, cy - 2, cx - 4, cy + 2, cx - 11, cy + 4 };
+        ObjPanelIconPoly(hdc, v, h1, 3, c, c, 1);
+        ObjPanelIconPoly(hdc, v, h2, 3, c, c, 1);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void ObjPanelRender(HDC hdc, const drt::RGB565View &v)
+{
+    ObjPanelGeom g;
+    if (!ObjPanelCompute(g)) return;
+    const COLORREF cGold = RGB(236, 208, 144), cBorder = RGB(196, 160, 92);
+    FillHud(g.x - 2, g.y - 2, g.w + 4, g.h + 4, RGB(8, 10, 14)); // drop shadow
+    FillHud(g.x, g.y, g.w, g.h, RGB(18, 22, 28));
+    FrameWorld(g.x, g.y, g.w, g.h, 1, cBorder);
+    FrameWorld(g.x + 1, g.y + 1, g.w - 2, g.h - 2, 1, RGB(56, 50, 38));
+    FillHud(g.x + 8, g.y + 25, g.w - 16, 1, RGB(74, 64, 44));
+    FillHud(g.x + 8, g.y + 114, g.w - 16, 1, RGB(74, 64, 44));
+
+    char title[96];
+    snprintf(title, sizeof(title), "物件 #%d  ·  id=%d", g_selObj, (int)Mo[g_selObj].id);
+    TextHud(hdc, v, g.x + 10, g.y + 6, title, cGold, true);
+
+    const bool frameOk = (g_selObj >= 0 && g_selObj < (int)TotalMapObject &&
+                          Mo[g_selObj].id >= 1 && Mo[g_selObj].id <= MAX_MAPOBJECTIMAGE &&
+                          MoImage[Mo[g_selObj].id - 1].nFrameCount > 1);
+    for (int i = 0; i < OPB_COUNT; ++i)
+    {
+        const bool hov = (i == g_objPanelHover);
+        const COLORREF fill = hov ? RGB(64, 80, 102) : RGB(32, 40, 50);
+        FillHud(g.bx[i], g.by[i], OP_BTN_W, OP_BTN_H, fill);
+        FrameWorld(g.bx[i], g.by[i], OP_BTN_W, OP_BTN_H, hov ? 2 : 1,
+                   hov ? RGB(250, 214, 140) : RGB(84, 76, 58));
+        COLORREF ic;
+        if (i == OPB_DEL) ic = hov ? RGB(255, 178, 150) : RGB(236, 140, 128);
+        else if (i == OPB_FRAME && !frameOk) ic = RGB(104, 108, 114);
+        else ic = hov ? RGB(255, 240, 200) : RGB(226, 198, 138);
+        ObjPanelDrawIcon(hdc, v, i, g.bx[i] + OP_BTN_W / 2, g.by[i] + OP_BTN_H / 2, ic, fill);
+    }
+
+    const char *hint = "点击图标操作 · 右键移动";
+    if (g_objPanelHover >= 0 && g_objPanelHover < OPB_COUNT) hint = kObjPanelHint[g_objPanelHover];
+    TextHud(hdc, v, g.x + 10, g.y + 119, hint, g_objPanelHover >= 0 ? RGB(250, 226, 170) : RGB(154, 160, 168), false);
+}
+
+// Execute one panel button.  Reuses the exact keyboard/toolbar paths (F / Z /
+// Shift+Z / R / picker / D / C) so selection-preserve and replay semantics stay
+// identical; the panel only adds anchoring + auto-close on invalidation.
+void ObjPanelActivate(int btn)
+{
+    if (btn < 0 || btn >= OPB_COUNT) return;
+    if (g_selObj < 0 || g_selObj >= (int)TotalMapObject) return;
+    const int idx = g_selObj;
+    if (btn != OPB_COPY) g_objPanelWantSel = -1;
+    switch (btn)
+    {
+    case OPB_ADD:
+        g_placeObjId = 0;
+        g_objPanelHover = -1;
+        PickerOpen(PK_OBJECT, 1);
+        break;
+    case OPB_EDIT:
+        g_objPanelHover = -1;
+        PickerOpen(PK_OBJECT, 0);
+        break;
+    case OPB_DEL:
+        if (g_pending || g_syncing || !g_syncComplete) { SetStatus("请稍候，上一个请求仍在等待回执…"); return; }
+        {
+            char b[64];
+            snprintf(b, sizeof(b), "D %d", idx);
+            g_selObj = -1;
+            g_objPanelAnchored = false;
+            g_objPanelHover = -1;
+            SendObjectCmd(b);
+            Trace("panel delete idx=%d", idx);
+        }
+        break;
+    case OPB_FRAME:
+        GmDevMapOnKeyDown('F', 1);
+        break;
+    case OPB_COPY:
+        if (g_pending || g_syncing || !g_syncComplete) { SetStatus("请稍候，上一个请求仍在等待回执…"); return; }
+        {
+            int tx = (Mo[idx].x + Mo[idx].offx) / TILE_SIZE;
+            int ty = (Mo[idx].y + Mo[idx].offy) / TILE_SIZE;
+            static const int dxs[4] = { 1, -1, 0, 0 };
+            static const int dys[4] = { 0, 0, 1, -1 };
+            int dx = -1, dy = -1;
+            for (int k = 0; k < 4; ++k)
+                if (InMap(tx + dxs[k], ty + dys[k])) { dx = tx + dxs[k]; dy = ty + dys[k]; break; }
+            if (dx < 0) { SetStatus("物件旁没有可放置副本的地块"); return; }
+            char b[96];
+            snprintf(b, sizeof(b), "C %d %d %d", idx, dx * TILE_SIZE + TILE_SIZE / 2, dy * TILE_SIZE + TILE_SIZE / 2);
+            g_objPanelWantSel = (int)TotalMapObject; // new copy index after replay
+            g_selObj = -1;
+            g_objPanelAnchored = false;
+            g_objPanelHover = -1;
+            SendObjectCmd(b);
+            Trace("panel copy idx=%d -> tile(%d,%d) want=%d", idx, dx, dy, g_objPanelWantSel);
+        }
+        break;
+    case OPB_UNDO:
+        if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return; }
+        g_objPanelAnchored = false;
+        g_objPanelHover = -1;
+        SendMutation(GMDEV_MAP_OP_REVERT, "last");
+        break;
+    case OPB_RESTORE:
+        if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return; }
+        g_objPanelAnchored = false;
+        g_objPanelHover = -1;
+        SendMutation(GMDEV_MAP_OP_REVERT, "all");
+        break;
+    case OPB_RESYNC:
+        GmDevMapOnKeyDown('R', 1);
+        break;
+    default:
+        break;
+    }
+}
+
 void DoObjectSelect(int lx, int ly)
 {
+    // 1) legacy hit rule: nearest object anchor within 14px (unchanged).
     int best = -1; int bestD = 14 * 14;
     for (int i = 0; i < (int)TotalMapObject; ++i)
     {
@@ -900,8 +1327,34 @@ void DoObjectSelect(int lx, int ly)
         int d = dx * dx + dy * dy;
         if (d <= bestD) { bestD = d; best = i; }
     }
+    // 2) MAP-OBJ-PANEL: clicking anywhere on a visible sprite body (not just the
+    //    small anchor marker) now selects that object, so a painter can simply
+    //    click the cabinet/flower and get the floating action panel.  The frame
+    //    rectangle is inset 10% (max 10px) to ignore transparent sprite margins;
+    //    among overlapping bodies the smallest one wins (most specific).
+    if (best < 0)
+    {
+        int bestArea = 0x7fffffff, bestDist = 0x7fffffff;
+        for (int i = 0; i < (int)TotalMapObject; ++i)
+        {
+            if (Mo[i].objectoritem != 0) continue;
+            int l, t, r, b;
+            ObjPanelVisualBounds(i, l, t, r, b);
+            int w = r - l, h = b - t;
+            int ix = w / 10; if (ix > 10) ix = 10;
+            int iy = h / 10; if (iy > 10) iy = 10;
+            if (lx < l + ix || lx >= r - ix || ly < t + iy || ly >= b - iy) continue;
+            int px = Mo[i].x + Mo[i].offx - Mapx, py = Mo[i].y + Mo[i].offy - Mapy;
+            int dx = lx - px, dy = ly - py;
+            int d = dx * dx + dy * dy;
+            int area = w * h;
+            if (area < bestArea || (area == bestArea && d < bestDist)) { bestArea = area; bestDist = d; best = i; }
+        }
+    }
     g_selObj = best;
-    if (best >= 0) SetStatus("已选物件 #%d（视觉物件）", best);
+    g_objPanelAnchored = (best >= 0);
+    g_objPanelHover = -1;
+    if (best >= 0) SetStatus("已选物件 #%d（id=%d，视觉物件）— 浮动面板可新增/编辑/删除", best, (int)Mo[best].id);
     else SetStatus("未命中视觉物件");
 }
 
@@ -1333,6 +1786,7 @@ void RenderHudOverlay()
              g_pending ? "等待服务端回执…" : (g_syncComplete ? "已同步" : "同步中"), kModeName[g_mode], opHint);
     TextHud(hdc, v, 14, 695, line, sc, false);
     if (g_mode == MODE_SPAWN) RenderSpawnPanel(hdc, v);
+    if (g_mode == MODE_OBJ) ObjPanelRender(hdc, v);
     GdiFlush();
 }
 
@@ -1582,6 +2036,7 @@ void PickerClose()
     g_picker.hover = -1;
     if (g_pickerScrollDrag) { g_pickerScrollDrag = false; ReleaseCapture(); }
     g_pickItems.clear();
+    g_objPanelHover = -1;
 }
 
 void PickerOpen(int kind, int ctx)
@@ -1653,6 +2108,7 @@ void ApplyPickerSelection(int id)
         {
             g_placeObjId = id;
             g_selObj = -1;
+            g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
             SetStatus("放置模式: 物件 #%d；左键点击地图落位（可连续），右键/Esc 取消", id);
             return;
         }
@@ -2703,6 +3159,7 @@ void EditorSwitchMode(int mode)
     g_selObj = -1;
     g_selWarp = -1;
     g_placeObjId = 0;
+    g_objPanelAnchored = false; g_objPanelHover = -1; g_objPanelWantSel = -1;
     PickerClose();
     g_spawnGlobalOpen = false;
     g_cursorX = -1; g_cursorY = -1;
@@ -2785,6 +3242,7 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
             {
                 char b[64]; snprintf(b, sizeof(b), "D %d", g_selObj);
                 g_selObj = -1;
+                g_objPanelAnchored = false; g_objPanelHover = -1;
                 SendObjectCmd(b);
             }
             else SetStatus("先左键选择一个物件");
@@ -2797,6 +3255,7 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
                 char b[96];
                 snprintf(b, sizeof(b), "C %d %d %d", g_selObj, g_cursorX * TILE_SIZE + TILE_SIZE / 2, g_cursorY * TILE_SIZE + TILE_SIZE / 2);
                 g_selObj = -1;
+                g_objPanelAnchored = false; g_objPanelHover = -1;
                 SendObjectCmd(b);
             }
             else SetStatus("先选中物件并把光标移到目标格");
@@ -2909,6 +3368,32 @@ bool GmDevMapMouse(UINT message, int lx, int ly)
     int tx, ty; WorldToTile(lx, ly, tx, ty);
     g_cursorX = InMap(tx, ty) ? tx : -1;
     g_cursorY = InMap(tx, ty) ? ty : -1;
+    // MAP-OBJ-PANEL: the floating panel lives inside the map area, so it must be
+    // hit-tested before OnMouseDown (buttons consume the event; never moves or
+    // selects through the panel).  Hover is refreshed on every mouse move,
+    // including the synthetic moves gameproc sends while the camera pans.
+    if (g_mode == MODE_OBJ && g_picker.kind == PK_NONE)
+    {
+        ObjPanelGeom pg;
+        if (ObjPanelCompute(pg))
+        {
+            int ph = ObjPanelButtonAt(pg, lx, ly);
+            if (ph >= 0)
+            {
+                if (message == WM_MOUSEMOVE) g_objPanelHover = ph;
+                else if (message == WM_LBUTTONDOWN) { g_objPanelHover = ph; ObjPanelActivate(ph); }
+                return true;
+            }
+            if (ObjPanelPointIn(pg, lx, ly))
+            {
+                if (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN) g_objPanelHover = -1;
+                return (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN ||
+                        message == WM_LBUTTONUP || message == WM_RBUTTONDOWN || message == WM_RBUTTONUP);
+            }
+            if (message == WM_MOUSEMOVE) g_objPanelHover = -1;
+        }
+        else g_objPanelHover = -1;
+    }
     if (message == WM_LBUTTONDOWN) OnMouseDown(true, tx, ty);
     else if (message == WM_RBUTTONDOWN) OnMouseDown(false, tx, ty);
     else if (message == WM_LBUTTONUP) OnMouseUp(true, tx, ty);
@@ -2956,6 +3441,7 @@ void GmDevMapOnAck(const unsigned char *data, int size)
         Trace("ack op=%u result=%d body=%s", (unsigned)op, ack.result, body.c_str());
         if (op == GMDEV_MAP_OP_SYNC) { g_syncing = false; g_wantResync = true; }
         else g_wantResync = true;
+        g_objPanelWantSel = -1;
         return;
     }
     if (op == GMDEV_MAP_OP_SYNC)
@@ -3040,6 +3526,7 @@ void GmDevMapTick()
         if (g_pendingOp == GMDEV_MAP_OP_SPAWN_SYNC) g_spawnWantResync = true;
         if (g_pendingOp == GMDEV_MAP_OP_SPAWN || g_pendingOp == GMDEV_MAP_OP_SPAWN_GLOBAL) g_spawnWantResync = true;
         if (g_pendingOp != GMDEV_MAP_OP_SPAWN && g_pendingOp != GMDEV_MAP_OP_SPAWN_SYNC && g_pendingOp != GMDEV_MAP_OP_SPAWN_GLOBAL) g_wantResync = true;
+        g_objPanelWantSel = -1;
     }
     if (g_wantResync && !g_pending)
     {
