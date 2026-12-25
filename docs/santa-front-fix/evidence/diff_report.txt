@@ -1,0 +1,14 @@
+battle: out sha256=A3E943560A3C4F7748227D4EFDEBF0471451342A566E611CAE60FFFABDBF8D3D  len=2359296  dirs1..7==baseline:True  shared_unchanged:True  changed_dirs=[0]
+attack1: out sha256=4A7EFC7B8D37E67531D62B95A574A61F88A2AD0C1BC71B4227FD827CD88E82AD  len=2359296  dirs1..7==baseline:True  shared_unchanged:True  changed_dirs=[0]
+attack2: out sha256=2E613ABA8CC3082B5C52FA3C4505527050ACDBA1A3B37E3CEE12F61686D6730B  len=2359296  dirs1..7==baseline:True  shared_unchanged:True  changed_dirs=[0]
+idle: unchanged in shared/worktree (sha256=BD87019268940FDB)
+walk: unchanged in shared/worktree (sha256=938A854A8E0A2334)
+walkB: unchanged in shared/worktree (sha256=395B130E7B4F75B3)
+dir0 idle: before bbox=(7, 46, 185, 346)  after bbox=(7, 46, 185, 346)
+dir0 battle: before bbox=(0, 90, 168, 337)  after bbox=(3, 46, 185, 346)
+dir0 attack1: before bbox=(0, 42, 185, 345)  after bbox=(0, 24, 185, 346)
+dir0 attack2: before bbox=(38, 117, 173, 325)  after bbox=(7, 46, 189, 346)
+dir0 idle: after drawH=65 (bh=300) -> body height=65px source-body
+dir0 battle: after drawH=65 (bh=300) -> body height=65.0px source-body
+dir0 attack1: after drawH=70 (bh=322) -> body height=65.2px source-body
+dir0 attack2: after drawH=65 (bh=300) -> body height=65.0px source-body
