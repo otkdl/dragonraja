@@ -1,4 +1,4 @@
-﻿// GmDevMap.cpp -- M4a in-game GM map editor (GM_DEV_BUILD only).
+// GmDevMap.cpp -- M4a in-game GM map editor (GM_DEV_BUILD only).
 //
 // Editor model: server-authoritative overlay.  On entering (F10) the client
 // pulls the overlay text (attrs / tile overrides / warps / opaque visual-object
@@ -88,15 +88,27 @@ std::vector<WarpRec> g_warps;
 std::vector<std::string> g_objLines;
 
 // ---- M4b catalogs, modal picker and ground brush ----
-enum PickerKind { PK_NONE = 0, PK_OBJECT = 1, PK_TILE = 2, PK_MONSTER = 3 };
+enum PickerKind { PK_NONE = 0, PK_OBJECT = 1, PK_TILE = 2, PK_MONSTER = 3, PK_TILEBRUSH = 4 };
 struct PickerItem { int id; std::string zh, en, sub; bool selectable; };
-struct PickerState { int kind; int ctx; char query[48]; int scroll; int sel; int hover; bool onlyUsed; };
-static PickerState g_picker = { PK_NONE, 0, {0}, 0, 0, -1, true };
+struct PickerState { int kind; int ctx; char query[48]; int scroll; int sel; int hover; bool onlyUsed; int cat; };
+static PickerState g_picker = { PK_NONE, 0, {0}, 0, 0, -1, true, -1 };
 static std::vector<PickerItem> g_pickItems;
 static std::vector<PickerItem> g_objCatalog, g_tileCatalog, g_monsterCatalog;
 static bool g_objCatLoaded = false, g_tileCatLoaded = false, g_monCatLoaded = false;
 static std::map<int, HBITMAP> g_thumbCache;
 static int g_groundSel = -1;
+// MAP-UX-1: full-TILE brush library (back+front+roof+...), distinct from the
+// back-only ground texture picker.  Catalog is generated per map by
+// tools/tilebrush/gen_tilebrush.py (TSV + 64x64 BMPs under data/gm-thumbs/brush).
+struct BrushItem { int id, cat, back, front, roof, empty1, rooftype, show, fo, uses, sx, sy; std::string zh, en, sub; };
+static std::vector<BrushItem> g_brushCatalog;
+static bool g_brushCatLoaded = false;
+static std::string g_brushCatMap;
+static int g_tileBrushIdx = -1;          // selected catalog entry, -1 = none / ad-hoc
+static unsigned long long g_tileBrushBits = 0; // full TILE visual bits currently held by the brush
+static int g_tileBrushUses = 0;
+// MAP-UX-1: object placement mode (0 = off, else CSP id being placed).
+static int g_placeObjId = 0;
 static int g_spawnNpcPick = 30;
 struct SpawnPoint { int id, npc, x, y, count, range, respawn, enabled, editable, origin, edited; };
 struct SpawnGlobal { int enabled, defCount, defRange, defRespawn, maxCount, maxRange, maxTotal; };
@@ -128,6 +140,9 @@ bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam);
 bool PickerOnMouse(UINT message, int lx, int ly);
 bool PickerOnWheel(short delta);
 void RenderPicker(HDC hdc, const drt::RGB565View &v);
+HBITMAP PickerThumb(int kind, int id);
+void PickTile(int tx, int ty);
+void SwitchMode(int mode);
 void SpawnApplyMonster(int npc);
 void SpawnApplyNewMonster(int npc);
 unsigned char g_noAttack[kMaxDim][kMaxDim];
@@ -353,6 +368,10 @@ void ClearOverlayState()
     g_syncTotal = 0;
     g_syncing = false;
     g_syncComplete = false;
+    g_placeObjId = 0;
+    g_tileBrushIdx = -1;
+    g_tileBrushBits = 0;
+    g_tileBrushUses = 0;
     PickerClose();
 }
 
@@ -396,6 +415,13 @@ bool ParseHex16(const std::string &s, unsigned long long &v)
 TILE TileFromBits(unsigned long long v)
 {
     TILE t; memset(&t, 0, sizeof(t)); memcpy(&t, &v, 8); return t;
+}
+
+unsigned long long TileBitsOf(const TILE &t)
+{
+    unsigned long long v = 0;
+    memcpy(&v, &t, 8);
+    return v;
 }
 
 void ReplayObjectOps()
@@ -444,6 +470,35 @@ void ReplayObjectOps()
                 for (int i = a; i + 1 < (int)TotalMapObject; ++i) Mo[i] = Mo[i + 1];
                 TotalMapObject--;
             }
+            continue;
+        }
+        if (cmd == 'A')
+        {
+            // MAP-UX-1: add a brand new pure-visual object.
+            // "A <cspId> <pixelX> <pixelY>" (server stores O lines opaque).
+            int nid = 0, px = 0, py = 0;
+            if (sscanf(line.c_str(), "A %d %d %d", &nid, &px, &py) != 3) continue;
+            if (nid <= 0 || nid > MAX_MAPOBJECTIMAGE * 10) continue;
+            if (TotalMapObject >= MAX_MAPOBJECT_) continue;
+            if (MoImage[nid - 1].spr[0].img == NULL)
+            {
+                int fr = LoadMapObjectCSP(nid, &MoImage[nid - 1]);
+                if (fr) MoImage[nid - 1].nFrameCount = fr;
+            }
+            int idx = (int)TotalMapObject;
+            MAPOBJECT mo;
+            memset(&mo, 0, sizeof(mo));
+            mo.id = (WORD)nid;
+            mo.x = px;
+            mo.y = py;
+            mo.curframe = 0;
+            mo.anidir = 0;
+            mo.objectoritem = 0;
+            mo.offx = 0;
+            mo.offy = 0;
+            Mo[idx] = mo;
+            TotalMapObject++;
+            g_selObj = idx;
             continue;
         }
         if (sscanf(line.c_str(), "%*c %d %d %d", &a, &b, &c) < 3) continue;
@@ -645,6 +700,7 @@ bool EnsureEnter()
     g_selObj = -1;
     g_selWarp = -1;
     g_tileSrcX = g_tileSrcY = -1;
+    g_placeObjId = 0;
     g_cursorX = g_cursorY = -1;
     strncpy(g_enterMap, MapName, sizeof(g_enterMap) - 1);
     g_enterMap[sizeof(g_enterMap) - 1] = 0;
@@ -672,6 +728,7 @@ void ExitEditor()
     g_wantResync = false;
     g_menuPendingRevert = 0;
     g_camPanX = g_camPanY = 0;
+    g_placeObjId = 0;
     PickerClose();
     if (Hero) StartSetView(Hero);
     ReleaseCapture();
@@ -689,8 +746,11 @@ void SendAttr(int x0, int y0, int x1, int y1, int mode)
 
 void SendTile(int sx, int sy, int x0, int y0, int x1, int y1)
 {
-    char b[128];
-    snprintf(b, sizeof(b), "%d,%d,%d,%d,%d,%d", sx, sy, x0, y0, x1, y1);
+    char b[160];
+    if (g_tileBrushBits)
+        snprintf(b, sizeof(b), "%d,%d,%d,%d,%d,%d,%016llx", sx, sy, x0, y0, x1, y1, g_tileBrushBits);
+    else
+        snprintf(b, sizeof(b), "%d,%d,%d,%d,%d,%d", sx, sy, x0, y0, x1, y1);
     SendMutation(GMDEV_MAP_OP_TILE, b);
 }
 
@@ -735,11 +795,42 @@ void SendWarpTarget()
     SendWarpCmd(b);
 }
 
+const char *kBrushCatZh[4] = { "地面", "前景", "屋顶", "复合" };
+const char *kBrushCatEn[4] = { "Ground", "Front", "Roof", "Composite" };
+
+void SetTileBrush(int idx)
+{
+    if (idx < 0 || idx >= (int)g_brushCatalog.size()) return;
+    const BrushItem &b = g_brushCatalog[idx];
+    g_tileBrushIdx = idx;
+    TILE t; memset(&t, 0, sizeof(t));
+    t.back = (DWORD)b.back; t.front = (DWORD)b.front; t.roof = (DWORD)b.roof;
+    t.empty__1 = (DWORD)b.empty1; t.rooftype = (DWORD)b.rooftype;
+    t.show_roof = (DWORD)b.show; t.frontoffset = (DWORD)b.fo;
+    g_tileBrushBits = TileBitsOf(t);
+    g_tileBrushUses = b.uses;
+    g_tileSrcX = b.sx; g_tileSrcY = b.sy;
+    SetStatus("当前笔刷: %s；左键拖动落笔（整块 TILE），右键吸取", b.zh.c_str());
+}
+
 void PickTile(int tx, int ty)
 {
     if (!InMap(tx, ty)) return;
     g_tileSrcX = tx; g_tileSrcY = ty;
-    SetStatus("源格 = (%d,%d)；左键拖动绘制，右键可重新吸取", tx, ty);
+    g_tileBrushBits = TileBitsOf(TileMap[tx][ty]);
+    g_tileBrushIdx = -1;
+    g_tileBrushUses = 1;
+    TILE gt = TileFromBits(g_tileBrushBits);
+    for (size_t i = 0; i < g_brushCatalog.size(); ++i)
+    {
+        const BrushItem &b = g_brushCatalog[i];
+        if (b.back == (int)gt.back && b.front == (int)gt.front && b.roof == (int)gt.roof &&
+            b.empty1 == (int)gt.empty__1 && b.rooftype == (int)gt.rooftype &&
+            b.show == (int)gt.show_roof && b.fo == (int)gt.frontoffset)
+        { g_tileBrushIdx = (int)i; g_tileBrushUses = b.uses; break; }
+    }
+    SetStatus("已吸取 (%d,%d) 整块地块: back=%d front=%d roof=%d；左键拖动落笔", tx, ty,
+              (int)gt.back, (int)gt.front, (int)gt.roof);
 }
 
 void DoObjectSelect(int lx, int ly)
@@ -813,11 +904,23 @@ void OnMouseDown(bool left, int tx, int ty)
         }
         else if (g_mode == MODE_TILE)
         {
-            if (!InMap(g_tileSrcX, g_tileSrcY)) { PickTile(tx, ty); return; }
+            if (!g_tileBrushBits && !InMap(g_tileSrcX, g_tileSrcY)) { PickTile(tx, ty); return; }
             g_dragBtn = 1; g_dragSx = g_dragEx = tx; g_dragSy = g_dragEy = ty;
             SetCapture(g_hwndMain);
         }
-        else if (g_mode == MODE_OBJ) DoObjectSelect((int)g_pointMouseX, (int)g_pointMouseY);
+        else if (g_mode == MODE_OBJ)
+        {
+            if (g_placeObjId > 0)
+            {
+                if (!InMap(tx, ty)) { SetStatus("光标不在有效地图格"); return; }
+                if (g_pending || g_syncing) { SetStatus("上一个请求仍在处理，请稍候再落位…"); return; }
+                char b[96];
+                snprintf(b, sizeof(b), "A %d %d %d", g_placeObjId, tx * TILE_SIZE + TILE_SIZE / 2, ty * TILE_SIZE + TILE_SIZE / 2);
+                SetStatus("放置 物件 #%d 于 (%d,%d)，可继续左键连续放置；右键/Esc 取消", g_placeObjId, tx, ty);
+                SendObjectCmd(b);
+            }
+            else DoObjectSelect((int)g_pointMouseX, (int)g_pointMouseY);
+        }
         else if (g_mode == MODE_WARP) DoWarpSelect((int)g_pointMouseX, (int)g_pointMouseY);
         else if (g_mode == MODE_GROUND)
         {
@@ -842,6 +945,12 @@ void OnMouseDown(bool left, int tx, int ty)
         }
         else if (g_mode == MODE_OBJ)
         {
+            if (g_placeObjId > 0)
+            {
+                g_placeObjId = 0;
+                SetStatus("已取消放置模式；左键选择 / 右键移动 / E 替换 / Delete 删除");
+                return;
+            }
             if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
             {
                 char b[96];
@@ -899,28 +1008,32 @@ void RenderWorldOverlay()
     int ty1 = ClampInt((Mapy + v.height) / TILE_SIZE, 0, h - 1);
 
     // Editable attribute zones (hatch fills) and read-only corner dots.
-    for (int ty = ty0; ty <= ty1; ++ty)
-    for (int tx = tx0; tx <= tx1; ++tx)
+    // MAP-UX-1 (B): attribute overlays are strictly limited to the attribute mode.
+    if (g_mode == MODE_ATTR)
     {
-        int sx = tx * TILE_SIZE - Mapx;
-        int sy = ty * TILE_SIZE - Mapy;
-        unsigned char m = EffectiveMask(tx, ty);
-        for (int l = 0; l < 5; ++l)
+        for (int ty = ty0; ty <= ty1; ++ty)
+        for (int tx = tx0; tx <= tx1; ++tx)
         {
-            if (m & kLayerBit[l])
-                HatchedWorld(sx, sy, TILE_SIZE, TILE_SIZE, kLayerColor[l], kLayerHatch[l]);
+            int sx = tx * TILE_SIZE - Mapx;
+            int sy = ty * TILE_SIZE - Mapy;
+            unsigned char m = EffectiveMask(tx, ty);
+            for (int l = 0; l < 5; ++l)
+            {
+                if (m & kLayerBit[l])
+                    HatchedWorld(sx, sy, TILE_SIZE, TILE_SIZE, kLayerColor[l], kLayerHatch[l]);
+            }
+            const TILE &t = TileMap[tx][ty];
+            if (t.attr_inside)  FillWorld(sx + 2, sy + 2, 5, 5, RGB(70, 130, 255));
+            if (t.attr_river)   FillWorld(sx + 25, sy + 2, 5, 5, RGB(40, 150, 255));
+            if (t.attr_light)   FillWorld(sx + 2, sy + 25, 5, 5, RGB(235, 235, 235));
+            if (t.attr_map)     FillWorld(sx + 25, sy + 25, 5, 5, RGB(110, 235, 110));
+            if (t.attr_skill)   FillWorld(sx + 13, sy + 2, 5, 5, RGB(180, 230, 80));
+            if (t.attr_magic)   FillWorld(sx + 13, sy + 25, 5, 5, RGB(245, 120, 210));
+            if (t.attr_room)    FillWorld(sx + 13, sy + 13, 5, 5, RGB(80, 210, 190));
         }
-        const TILE &t = TileMap[tx][ty];
-        if (t.attr_inside)  FillWorld(sx + 2, sy + 2, 5, 5, RGB(70, 130, 255));
-        if (t.attr_river)   FillWorld(sx + 25, sy + 2, 5, 5, RGB(40, 150, 255));
-        if (t.attr_light)   FillWorld(sx + 2, sy + 25, 5, 5, RGB(235, 235, 235));
-        if (t.attr_map)     FillWorld(sx + 25, sy + 25, 5, 5, RGB(110, 235, 110));
-        if (t.attr_skill)   FillWorld(sx + 13, sy + 2, 5, 5, RGB(180, 230, 80));
-        if (t.attr_magic)   FillWorld(sx + 13, sy + 25, 5, 5, RGB(245, 120, 210));
-        if (t.attr_room)    FillWorld(sx + 13, sy + 13, 5, 5, RGB(80, 210, 190));
     }
 
-    // Tile source + brush preview.
+    // Tile source + brush preview (TILE mode only; ground mode never shows it).
     if (g_mode == MODE_TILE && InMap(g_tileSrcX, g_tileSrcY))
     {
         int sx = g_tileSrcX * TILE_SIZE - Mapx;
@@ -945,8 +1058,27 @@ void RenderWorldOverlay()
     }
 
     // Visual MapObject markers (editing is limited to pure visual objects).
+    // MAP-UX-1 (A): in placement mode show a ghost preview at the cursor + anchor.
     if (g_mode == MODE_OBJ)
     {
+        if (g_placeObjId > 0 && InMap(g_cursorX, g_cursorY))
+        {
+            int cx = g_cursorX * TILE_SIZE + TILE_SIZE / 2 - Mapx;
+            int cy = g_cursorY * TILE_SIZE + TILE_SIZE / 2 - Mapy;
+            HBITMAP bmp = PickerThumb(PK_OBJECT, g_placeObjId);
+            if (bmp)
+            {
+                HDC mem = CreateCompatibleDC(hdc);
+                HGDIOBJ old = SelectObject(mem, bmp);
+                SetStretchBltMode(hdc, COLORONCOLOR);
+                StretchBlt(hdc, cx - 32, cy - 32, 64, 64, mem, 0, 0, 64, 64, SRCCOPY);
+                SelectObject(mem, old);
+                DeleteDC(mem);
+            }
+            FrameWorld(cx - 12, cy - 12, 24, 24, 2, RGB(20, 16, 10));
+            FrameWorld(cx - 10, cy - 10, 20, 20, 2, RGB(130, 255, 160));
+            FillWorld(cx - 1, cy - 1, 3, 3, RGB(255, 255, 255));
+        }
         for (int i = 0; i < (int)TotalMapObject; ++i)
         {
             if (Mo[i].objectoritem != 0) continue;
@@ -1017,15 +1149,36 @@ void RenderHudOverlay()
     }
     else if (g_mode == MODE_TILE)
     {
-        if (InMap(g_tileSrcX, g_tileSrcY))
-            snprintf(line, sizeof(line), "地块绘制: 源格 (%d,%d)  左键拖动复制可视块；右键重新吸取源格；[ ] 笔刷大小=%d（只复制 back/front/roof 等，保留原属性）",
-                     g_tileSrcX, g_tileSrcY, g_brush);
-        else
-            snprintf(line, sizeof(line), "地块绘制: 右键（或左键首次点击）吸取源格，再左键拖动复制；[ ] 笔刷大小=%d；仅复制可视块，不改属性", g_brush);
+        char bdesc[128] = "（未选择：右键吸取或打开笔刷库）";
+        if (g_tileBrushBits)
+        {
+            TILE bt = TileFromBits(g_tileBrushBits);
+            snprintf(bdesc, sizeof(bdesc), "back=%d front=%d roof=%d", (int)bt.back, (int)bt.front, (int)bt.roof);
+        }
+        snprintf(line, sizeof(line), "地块绘制: 整块 TILE 笔刷 [%s] · 使用 %d 格 · 笔刷大小=%d · 左键拖动落笔 / 右键吸取",
+                 bdesc, g_tileBrushUses, g_brush);
         TextHud(hdc, v, 18, 36, line, cText, false);
-        TextHud(hdc, v, 18, 58, "说明: 源格取自当前地图已有图块；不会增加 .sou2 资源，也不写共享 map 原件。", cDim, false);
-        TextHud(hdc, v, 18, 80, "属性请切到模式 1 编辑；地块绘制后 TileMap 下一帧立即重绘。", cDim, false);
-        TextHud(hdc, v, 18, 100, "左键拖动=复制  右键=吸取   Tab=切模式   Esc/F10=退出", cDim, false);
+        TextHud(hdc, v, 18, 58, "笔刷库 E/B：当前地图已有整块 TILE（back+front+roof）缩略图 · 分类筛选 · 搜索；与「地表纹理」(back only) 分开", cGold, false);
+        TextHud(hdc, v, 18, 80, "落笔只复制可视块并保留目标格属性；右键吸取同步更新当前笔刷；Z 撤销上一步 / Shift+Z 恢复全部（多步）", cDim, false);
+        TextHud(hdc, v, 18, 100, "左键拖动=落笔  右键=吸取  E/B=笔刷库  [ ]=大小  Z=撤销  R=重同步  Tab=切模式  Esc/F10=退出", cDim, false);
+        // Current brush preview + action buttons (TILE mode only).
+        int prevKind = PK_TILE, prevId = 0;
+        if (g_tileBrushBits)
+        {
+            if (g_tileBrushIdx >= 0 && g_tileBrushIdx < (int)g_brushCatalog.size()) { prevKind = PK_TILEBRUSH; prevId = g_brushCatalog[g_tileBrushIdx].id; }
+            else prevId = (int)TileFromBits(g_tileBrushBits).back;
+            PickerDrawThumb(hdc, v, prevKind, prevId, 1000, 32, 40);
+            FrameWorld(1000, 32, 40, 40, 1, cGreen);
+        }
+        else { FillHud(1000, 32, 40, 40, RGB(30, 36, 44)); FrameWorld(1000, 32, 40, 40, 1, cDim); }
+        FillHud(1050, 32, 100, 26, RGB(34, 48, 60)); FrameWorld(1050, 32, 100, 26, 1, cBorder);
+        TextHud(hdc, v, 1060, 36, "笔刷库 B", cGold, true);
+        FillHud(1154, 32, 106, 26, RGB(34, 48, 60)); FrameWorld(1154, 32, 106, 26, 1, cBorder);
+        TextHud(hdc, v, 1166, 36, "撤销 Z", cText, false);
+        FillHud(1050, 62, 100, 26, RGB(34, 48, 60)); FrameWorld(1050, 62, 100, 26, 1, cBorder);
+        TextHud(hdc, v, 1058, 66, "恢复全部", cText, false);
+        FillHud(1154, 62, 106, 26, RGB(34, 48, 60)); FrameWorld(1154, 62, 106, 26, 1, cBorder);
+        TextHud(hdc, v, 1166, 66, "重新同步 R", cText, false);
     }
     else if (g_mode == MODE_GROUND)
     {
@@ -1049,15 +1202,29 @@ void RenderHudOverlay()
     }
     else if (g_mode == MODE_OBJ)
     {
-        snprintf(line, sizeof(line), "视觉物件: 左键选择  右键移动  C 复制  Delete 删除  E 替换（缩略图列表）  F 切换帧（多帧物件）");
-        TextHud(hdc, v, 18, 36, line, cText, false);
-        if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
-            snprintf(line, sizeof(line), "已选 #%d  id=%d  x=%d y=%d  当前 Mo 总数=%u", g_selObj, Mo[g_selObj].id, Mo[g_selObj].x, Mo[g_selObj].y, (unsigned)TotalMapObject);
+        if (g_placeObjId > 0)
+        {
+            snprintf(line, sizeof(line), "放置模式: 将添加物件 #%d  —  左键点击地图落位（可连续放置）  右键 / Esc 取消  Tab 取消并切模式", g_placeObjId);
+            TextHud(hdc, v, 18, 36, line, cGreen, true);
+            TextHud(hdc, v, 18, 58, "光标处 = 物件缩略图预览 + 绿色锚点框（锚点即落位中心）；落位写入 overlay「O A <id> <x> <y>」", cGold, false);
+            TextHud(hdc, v, 18, 80, "新物件为纯视觉物件：落位后右键/Esc 退出放置，再左键选择，可替换 E / 换帧 F / 移动 / 复制 / 删除 Delete", cDim, false);
+            TextHud(hdc, v, 18, 100, "Z 撤销上一步 / Shift+Z 恢复全部；R 重同步；F10 重新进入后新物件仍在（overlay 重放）", cDim, false);
+        }
         else
-            snprintf(line, sizeof(line), "未选物件；当前 Mo 总数=%u。标记仅在物件模式显示，移动/复制/删除后服务端 overlay 立即重放。", (unsigned)TotalMapObject);
-        TextHud(hdc, v, 18, 58, line, cGold, false);
-        TextHud(hdc, v, 18, 80, "替换 E：列表带缩略图、中文+英文名、可搜索；替换/删除只写 overlay O 行，不改原 .toi2 与服务端碰撞。", cDim, false);
-        TextHud(hdc, v, 18, 100, "E=替换物件  F=切换帧  左键=选择  右键=移动  C=复制  Delete=删除  Tab=切模式", cDim, false);
+        {
+            snprintf(line, sizeof(line), "视觉物件: 左键选择  右键移动  C 复制  Delete 删除  E 替换（缩略图列表）  F 切换帧（多帧物件）  + 新增物件");
+            TextHud(hdc, v, 18, 36, line, cText, false);
+            if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
+                snprintf(line, sizeof(line), "已选 #%d  id=%d  x=%d y=%d  当前 Mo 总数=%u", g_selObj, Mo[g_selObj].id, Mo[g_selObj].x, Mo[g_selObj].y, (unsigned)TotalMapObject);
+            else
+                snprintf(line, sizeof(line), "未选物件；当前 Mo 总数=%u。标记仅在物件模式显示，移动/复制/删除后服务端 overlay 立即重放。", (unsigned)TotalMapObject);
+            TextHud(hdc, v, 18, 58, line, cGold, false);
+            TextHud(hdc, v, 18, 80, "替换 E / 新增：列表带缩略图、中文+英文名、可搜索；替换/新增/删除只写 overlay O 行，不改原 .toi2 与服务端碰撞。", cDim, false);
+            TextHud(hdc, v, 18, 100, "E=替换物件  N=新增物件  F=切换帧  左键=选择  右键=移动  C=复制  Delete=删除  Tab=切模式", cDim, false);
+        }
+        FillHud(1000, 34, 140, 26, g_placeObjId > 0 ? RGB(38, 92, 60) : RGB(36, 62, 48));
+        FrameWorld(1000, 34, 140, 26, 1, g_placeObjId > 0 ? cGreen : cGold);
+        TextHud(hdc, v, 1010, 38, g_placeObjId > 0 ? "+ 新增物件(放置中)" : "+ 新增物件", cGold, true);
         FillHud(1000, 62, 78, 24, RGB(34, 48, 60)); FrameWorld(1000, 62, 78, 24, 1, cBorder);
         TextHud(hdc, v, 1008, 65, "替换 E", cGold, false);
         FillHud(1082, 62, 78, 24, RGB(34, 48, 60)); FrameWorld(1082, 62, 78, 24, 1, cBorder);
@@ -1100,8 +1267,15 @@ void RenderHudOverlay()
     FillHud(4, 690, 1272, 26, RGB(14, 18, 24));
     FrameWorld(4, 690, 1272, 26, 1, cBorder);
     COLORREF sc = g_pending ? cGold : (g_syncComplete ? cGreen : cRed);
-    snprintf(line, sizeof(line), "状态: %s   |   %s   |   Z 还原上次 / Shift+Z 恢复原始", g_status.c_str(),
-             g_pending ? "等待服务端回执…" : (g_syncComplete ? "已同步" : "同步中"));
+    const char *opHint = "";
+    if (g_mode == MODE_ATTR) opHint = "属性模式 · Z 撤销上一步 / Shift+Z 恢复原始";
+    else if (g_mode == MODE_TILE) opHint = "地块模式 · B/E 笔刷库 · Z 撤销上一步 / Shift+Z 恢复全部 · R 重同步";
+    else if (g_mode == MODE_OBJ) opHint = g_placeObjId > 0 ? "物件模式 · 放置中（左键落位 / 右键·Esc 取消）" : "物件模式 · N 新增 · E 替换 · Z 撤销 / Shift+Z 恢复全部";
+    else if (g_mode == MODE_WARP) opHint = "传送点模式 · Z 撤销上一步 / Shift+Z 恢复全部";
+    else if (g_mode == MODE_GROUND) opHint = "地表纹理模式（back only）· Z 撤销 / Shift+Z 恢复全部";
+    else opHint = "刷怪点模式 · Z 撤销 / Shift+Z 恢复原始";
+    snprintf(line, sizeof(line), "状态: %s   |   %s   |   [%s] %s", g_status.c_str(),
+             g_pending ? "等待服务端回执…" : (g_syncComplete ? "已同步" : "同步中"), kModeName[g_mode], opHint);
     TextHud(hdc, v, 14, 695, line, sc, false);
     if (g_mode == MODE_SPAWN) RenderSpawnPanel(hdc, v);
     GdiFlush();
@@ -1114,6 +1288,9 @@ const int PK_LIST_Y = 150, PK_ROW_H = 46, PK_ROWS = 9;
 const int PK_SEARCH_X = 80, PK_SEARCH_Y = 102, PK_SEARCH_W = 640, PK_SEARCH_H = 30;
 const int PK_TOGGLE_X = 740, PK_TOGGLE_Y = 102, PK_TOGGLE_W = 250, PK_TOGGLE_H = 30;
 const int PK_CLOSE_X = PK_X + PK_W - 100, PK_CLOSE_Y = PK_Y + 12, PK_CLOSE_W = 76, PK_CLOSE_H = 26;
+// Brush-library preview strip + undo buttons (bottom of the picker).
+const int PK_BR_UNDO_X = PK_X + PK_W - 258, PK_BR_UNDO_Y = PK_Y + PK_H - 98, PK_BR_UNDO_W = 110, PK_BR_UNDO_H = 42;
+const int PK_BR_ALL_X = PK_X + PK_W - 140, PK_BR_ALL_Y = PK_Y + PK_H - 98, PK_BR_ALL_W = 120, PK_BR_ALL_H = 42;
 
 bool PKInRect(int x, int y, int rx, int ry, int rw, int rh)
 {
@@ -1204,6 +1381,48 @@ bool EnsureTileCatalog()
     return !g_tileCatalog.empty();
 }
 
+// MAP-UX-1 full-TILE brush library.  TSV (UTF-8/ASCII, tab separated):
+//   id cat back front roof empty1 rooftype show fo uses sx sy map
+// thumbnails: data/gm-thumbs/brush/<id>.bmp (64x64).
+bool EnsureBrushCatalog()
+{
+    if (g_brushCatLoaded) return !g_brushCatalog.empty();
+    g_brushCatLoaded = true;
+    std::vector<std::string> lines;
+    if (!ReadGbkLines("data/gm-thumbs/gm-tilebrush.tsv", lines)) return false;
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        if (lines[i].empty() || lines[i][0] == '#') continue;
+        std::vector<std::string> t = SplitTab(lines[i]);
+        if (t.size() < 13) continue;
+        BrushItem b;
+        b.id = atoi(t[0].c_str()); b.cat = atoi(t[1].c_str());
+        b.back = atoi(t[2].c_str()); b.front = atoi(t[3].c_str()); b.roof = atoi(t[4].c_str());
+        b.empty1 = atoi(t[5].c_str()); b.rooftype = atoi(t[6].c_str()); b.show = atoi(t[7].c_str());
+        b.fo = atoi(t[8].c_str()); b.uses = atoi(t[9].c_str());
+        b.sx = atoi(t[10].c_str()); b.sy = atoi(t[11].c_str());
+        g_brushCatMap = t[12];
+        if (b.id <= 0 || b.cat < 0 || b.cat > 3) continue;
+        char nm[96];
+        if (b.cat == 0)
+            snprintf(nm, sizeof(nm), "地面·back %d", b.back);
+        else if (b.cat == 1)
+            snprintf(nm, sizeof(nm), "前景·back %d + front %d", b.back, b.front);
+        else if (b.cat == 2)
+            snprintf(nm, sizeof(nm), "屋顶·back %d + roof %d", b.back, b.roof);
+        else
+            snprintf(nm, sizeof(nm), "复合·back %d + front %d + roof %d", b.back, b.front, b.roof);
+        b.zh = nm;
+        b.en = kBrushCatEn[b.cat];
+        char sb[200];
+        snprintf(sb, sizeof(sb), "%s · back=%d front=%d roof=%d · 使用 %d 格 · 源格 (%d,%d)",
+                 kBrushCatZh[b.cat], b.back, b.front, b.roof, b.uses, b.sx, b.sy);
+        b.sub = sb;
+        g_brushCatalog.push_back(b);
+    }
+    return !g_brushCatalog.empty();
+}
+
 bool EnsureMonsterCatalog()
 {
     if (g_monCatLoaded) return !g_monsterCatalog.empty();
@@ -1262,6 +1481,17 @@ void BuildPickerItems()
         for (size_t i = 0; i < g_tileCatalog.size(); ++i)
             if (matches(g_tileCatalog[i])) g_pickItems.push_back(g_tileCatalog[i]);
     }
+    else if (kind == PK_TILEBRUSH)
+    {
+        for (size_t i = 0; i < g_brushCatalog.size(); ++i)
+        {
+            const BrushItem &b = g_brushCatalog[i];
+            if (g_picker.cat >= 0 && b.cat != g_picker.cat) continue;
+            PickerItem it;
+            it.id = b.id; it.zh = b.zh; it.en = b.en; it.sub = b.sub; it.selectable = true;
+            if (matches(it)) g_pickItems.push_back(it);
+        }
+    }
     else if (kind == PK_MONSTER)
     {
         for (size_t i = 0; i < g_monsterCatalog.size(); ++i)
@@ -1291,9 +1521,18 @@ void PickerOpen(int kind, int ctx)
     if (kind == PK_OBJECT) ok = EnsureObjectCatalog();
     else if (kind == PK_TILE) ok = EnsureTileCatalog();
     else if (kind == PK_MONSTER) ok = EnsureMonsterCatalog();
+    else if (kind == PK_TILEBRUSH)
+    {
+        ok = EnsureBrushCatalog();
+        if (ok && g_brushCatMap != MapName)
+        {
+            SetStatus("地块笔刷库预生成于 %s，当前地图 %s 暂无笔刷库；仍可右键吸取绘制", g_brushCatMap.c_str(), MapName);
+            return;
+        }
+    }
     if (!ok)
     {
-        SetStatus("缺少 data/gm-* 目录文件；请检查 gm-client/data 下的 gm-objects.tsv / gm-ground-tiles.tsv / gm-monsters.tsv");
+        SetStatus("缺少笔刷/素材目录文件；请检查 data/gm-* 与 data/gm-thumbs 下的目录与缩略图");
         return;
     }
     g_picker.kind = kind;
@@ -1302,16 +1541,19 @@ void PickerOpen(int kind, int ctx)
     g_picker.scroll = 0;
     g_picker.sel = 0;
     g_picker.hover = -1;
-    g_picker.onlyUsed = (kind == PK_OBJECT);
+    g_picker.onlyUsed = (kind == PK_OBJECT && ctx != 1); // add-object defaults to 全部 3209
+    g_picker.cat = -1;
     BuildPickerItems();
     // Put the currently relevant entry under the cursor so opening a picker
     // starts at the current object / texture / monster instead of the top.
     int wantId = -1;
     if (kind == PK_OBJECT)
     {
-        if (g_selObj >= 0 && g_selObj < (int)TotalMapObject) wantId = Mo[g_selObj].id;
+        if (ctx == 1 && g_placeObjId > 0) wantId = g_placeObjId;
+        else if (g_selObj >= 0 && g_selObj < (int)TotalMapObject) wantId = Mo[g_selObj].id;
     }
     else if (kind == PK_TILE) wantId = g_groundSel;
+    else if (kind == PK_TILEBRUSH && g_tileBrushIdx >= 0 && g_tileBrushIdx < (int)g_brushCatalog.size()) wantId = g_brushCatalog[g_tileBrushIdx].id;
     else if (kind == PK_MONSTER)
     {
         if (ctx == 1)
@@ -1336,6 +1578,13 @@ void ApplyPickerSelection(int id)
     PickerClose();
     if (kind == PK_OBJECT)
     {
+        if (ctx == 1)
+        {
+            g_placeObjId = id;
+            g_selObj = -1;
+            SetStatus("放置模式: 物件 #%d；左键点击地图落位（可连续），右键/Esc 取消", id);
+            return;
+        }
         if (g_selObj < 0 || g_selObj >= (int)TotalMapObject) { SetStatus("先左键选择一个物件再替换"); return; }
         char b[64]; snprintf(b, sizeof(b), "R %d %d", g_selObj, id);
         SendObjectCmd(b);
@@ -1344,6 +1593,11 @@ void ApplyPickerSelection(int id)
     {
         g_groundSel = id;
         SetStatus("已选地表纹理 #%d；左键拖动绘制，右键吸取", id);
+    }
+    else if (kind == PK_TILEBRUSH)
+    {
+        for (size_t i = 0; i < g_brushCatalog.size(); ++i)
+            if (g_brushCatalog[i].id == id) { SetTileBrush((int)i); break; }
     }
     else if (kind == PK_MONSTER)
     {
@@ -1383,6 +1637,12 @@ bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam)
     if (wParam == VK_TAB)
     {
         if (g_picker.kind == PK_OBJECT) { g_picker.onlyUsed = !g_picker.onlyUsed; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
+        else if (g_picker.kind == PK_TILEBRUSH)
+        {
+            g_picker.cat++;
+            if (g_picker.cat > 3) g_picker.cat = -1;
+            g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems();
+        }
         return true;
     }
     if (wParam == VK_BACK)
@@ -1435,7 +1695,32 @@ bool PickerOnMouse(UINT message, int lx, int ly)
         if (PKInRect(lx, ly, PK_TOGGLE_X, PK_TOGGLE_Y, PK_TOGGLE_W, PK_TOGGLE_H))
         {
             if (g_picker.kind == PK_OBJECT) { g_picker.onlyUsed = !g_picker.onlyUsed; g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems(); }
+            else if (g_picker.kind == PK_TILEBRUSH)
+            {
+                g_picker.cat++;
+                if (g_picker.cat > 3) g_picker.cat = -1;
+                g_picker.scroll = 0; g_picker.sel = 0; BuildPickerItems();
+            }
             return true;
+        }
+        if (g_picker.kind == PK_TILEBRUSH)
+        {
+            if (PKInRect(lx, ly, PK_BR_UNDO_X, PK_BR_UNDO_Y, PK_BR_UNDO_W, PK_BR_UNDO_H))
+            {
+                PickerClose();
+                if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return true; }
+                if (g_syncing || !g_syncComplete) { SetStatus("同步中，请稍候…"); return true; }
+                SendMutation(GMDEV_MAP_OP_REVERT, "last");
+                return true;
+            }
+            if (PKInRect(lx, ly, PK_BR_ALL_X, PK_BR_ALL_Y, PK_BR_ALL_W, PK_BR_ALL_H))
+            {
+                PickerClose();
+                if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return true; }
+                if (g_syncing || !g_syncComplete) { SetStatus("同步中，请稍候…"); return true; }
+                SendMutation(GMDEV_MAP_OP_REVERT, "all");
+                return true;
+            }
         }
         int maxScroll = (int)g_pickItems.size() - PK_ROWS;
         if (maxScroll < 0) maxScroll = 0;
@@ -1467,7 +1752,7 @@ HBITMAP PickerThumb(int kind, int id)
     }
     char path[FILENAME_MAX];
     snprintf(path, sizeof(path), "%s/data/gm-thumbs/%s/%d.bmp", GetCurrentWorkingDirectory(),
-             kind == PK_OBJECT ? "obj" : "tile", id);
+             kind == PK_OBJECT ? "obj" : (kind == PK_TILEBRUSH ? "brush" : "tile"), id);
     HBITMAP bmp = (HBITMAP)LoadImageA(NULL, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
     g_thumbCache[key] = bmp;
     return bmp;
@@ -1502,6 +1787,8 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v)
     FrameWorld(PK_X, PK_Y, PK_W, PK_H, 2, border);
     const char *title = "选择物件（替换当前物件）";
     if (g_picker.kind == PK_TILE) title = "选择地表纹理（缩略图素材）";
+    else if (g_picker.kind == PK_TILEBRUSH) title = "地块笔刷库（整块 TILE：back+front+roof）";
+    else if (g_picker.kind == PK_OBJECT && g_picker.ctx == 1) title = "选择要添加的物件（选中后进入放置模式）";
     else if (g_picker.kind == PK_MONSTER) title = g_picker.ctx == 2 ? "选择怪物（新增刷怪点）" : "选择怪物（替换该刷怪点模板）";
     char head[256];
     snprintf(head, sizeof(head), "%s   共 %u 项", title, (unsigned)g_pickItems.size());
@@ -1525,6 +1812,8 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v)
         snprintf(tg, sizeof(tg), "范围: %s（Tab 切换）", g_picker.onlyUsed ? "本图已用" : "全部物件");
     else if (g_picker.kind == PK_TILE)
         snprintf(tg, sizeof(tg), "本图已用 435 种地表（全部带缩略图）");
+    else if (g_picker.kind == PK_TILEBRUSH)
+        snprintf(tg, sizeof(tg), "分类: %s（Tab / 点击切换）", g_picker.cat < 0 ? "全部" : kBrushCatZh[g_picker.cat]);
     else
         snprintf(tg, sizeof(tg), "仅显示可作刷怪模板的怪物（293 项，含狂暴/附魔变体）");
     TextHud(hdc, v, PK_TOGGLE_X + 10, PK_TOGGLE_Y + 7, tg, text, false);
@@ -1546,7 +1835,9 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v)
         TextHud(hdc, v, PK_X + 74, y + 24, it.sub.c_str(), dim, false);
     }
     if (g_pickItems.empty())
-        TextHud(hdc, v, PK_X + 40, PK_LIST_Y + 30, "无匹配结果：Backspace 删除搜索字，或 Tab 切换「全部物件」范围。", dim, false);
+        TextHud(hdc, v, PK_X + 40, PK_LIST_Y + 30,
+                g_picker.kind == PK_TILEBRUSH ? "无匹配笔刷：Backspace 删除搜索字，或 Tab 切换分类（全部/地面/前景/屋顶/复合）。"
+                                              : "无匹配结果：Backspace 删除搜索字，或 Tab 切换「全部物件」范围。", dim, false);
 
     // scrollbar
     FillHud(PK_X + PK_W - 30, PK_LIST_Y, 12, PK_ROWS * PK_ROW_H, RGB(26, 32, 40));
@@ -1561,10 +1852,38 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v)
         FillHud(PK_X + PK_W - 29, ty, 10, thumbH, gold);
     }
 
-    // footer
-    TextHud(hdc, v, PK_X + 20, PK_Y + PK_H - 32,
-            "输入英文/数字/ID 搜索（不支持中文输入）；↑↓ 选择 · PgUp/PgDn · 滚轮 · 单击行/Enter 应用 · Esc 取消 · Tab 本图/全部",
-            dim, false);
+    if (g_picker.kind == PK_TILEBRUSH)
+    {
+        // Current brush preview + description (bottom strip).
+        FillHud(PK_X + 12, PK_Y + PK_H - 104, PK_W - 24, 68, RGB(22, 28, 36));
+        FrameWorld(PK_X + 12, PK_Y + PK_H - 104, PK_W - 24, 68, 1, RGB(90, 110, 130));
+        if (g_picker.sel >= 0 && g_picker.sel < (int)g_pickItems.size())
+        {
+            const PickerItem &pit = g_pickItems[g_picker.sel];
+            PickerDrawThumb(hdc, v, PK_TILEBRUSH, pit.id, PK_X + 22, PK_Y + PK_H - 98, 56);
+            char pv[320];
+            snprintf(pv, sizeof(pv), "当前笔刷: %s  /  %s", pit.zh.c_str(), pit.en.c_str());
+            TextHud(hdc, v, PK_X + 90, PK_Y + PK_H - 98, pv, gold, true);
+            TextHud(hdc, v, PK_X + 90, PK_Y + PK_H - 74, pit.sub.c_str(), text, false);
+            TextHud(hdc, v, PK_X + 90, PK_Y + PK_H - 52, "点击行 / Enter 选用 · 左键拖动落笔 · 右键吸取 · 撤销/恢复在右侧", dim, false);
+        }
+        FillHud(PK_BR_UNDO_X, PK_BR_UNDO_Y, PK_BR_UNDO_W, PK_BR_UNDO_H, RGB(46, 58, 70));
+        FrameWorld(PK_BR_UNDO_X, PK_BR_UNDO_Y, PK_BR_UNDO_W, PK_BR_UNDO_H, 1, border);
+        TextHud(hdc, v, PK_BR_UNDO_X + 14, PK_BR_UNDO_Y + 11, "撤销 Z", text, true);
+        FillHud(PK_BR_ALL_X, PK_BR_ALL_Y, PK_BR_ALL_W, PK_BR_ALL_H, RGB(46, 58, 70));
+        FrameWorld(PK_BR_ALL_X, PK_BR_ALL_Y, PK_BR_ALL_W, PK_BR_ALL_H, 1, border);
+        TextHud(hdc, v, PK_BR_ALL_X + 8, PK_BR_ALL_Y + 11, "恢复全部", text, true);
+        TextHud(hdc, v, PK_X + 20, PK_Y + PK_H - 32,
+                "搜索英文/数字/ID（如 复合、back 8、front 12）· ↑↓/PgUp/PgDn/滚轮 · 单击行/Enter 选笔刷 · Tab 切分类 · Esc 关闭（笔刷保留）",
+                dim, false);
+    }
+    else
+    {
+        // footer
+        TextHud(hdc, v, PK_X + 20, PK_Y + PK_H - 32,
+                "输入英文/数字/ID 搜索（不支持中文输入）；↑↓ 选择 · PgUp/PgDn · 滚轮 · 单击行/Enter 应用 · Esc 取消 · Tab 本图/全部",
+                dim, false);
+    }
 }
 
 
@@ -2152,6 +2471,23 @@ bool GmDevMapActive()
     return GetTickCount() < g_hotkeyGuardUntil; // consume the F10 keyup/repeat frames after exit
 }
 
+// MAP-UX-1 (B): one entry point for every mode switch (Tab / menu).  Clears all
+// transient interaction state so nothing from the previous mode lingers.
+void SwitchMode(int mode)
+{
+    if (mode < 0 || mode >= MODE_COUNT) mode = MODE_ATTR;
+    g_mode = mode;
+    if (g_dragBtn != 0) { g_dragBtn = 0; ReleaseCapture(); }
+    g_selObj = -1;
+    g_selWarp = -1;
+    g_placeObjId = 0;
+    PickerClose();
+    g_spawnGlobalOpen = false;
+    g_cursorX = -1; g_cursorY = -1;
+    if (g_mode == MODE_SPAWN) g_spawnWantResync = true;
+    SetStatus("模式: %s", kModeName[g_mode]);
+}
+
 bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
 {
     if (g_picker.kind != PK_NONE) return PickerOnKeyDown(wParam, lParam);
@@ -2165,17 +2501,20 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
         }
         return false;
     }
+    if (wParam == VK_ESCAPE && g_mode == MODE_OBJ && g_placeObjId > 0)
+    {
+        g_placeObjId = 0;
+        SetStatus("已取消放置模式；左键选择 / 右键移动 / E 替换 / Delete 删除");
+        return true;
+    }
     if (wParam == VK_F10 || wParam == VK_ESCAPE) { ExitEditor(); return true; }
     if (wParam == VK_F9 || wParam == VK_F11 || wParam == VK_F12) return false;
     if (wParam == VK_TAB)
     {
-        g_mode = (g_mode + 1) % MODE_COUNT;
-        g_dragBtn = 0; g_selObj = -1; g_selWarp = -1;
-        if (g_mode == MODE_SPAWN) { g_spawnWantResync = true; g_spawnGlobalOpen = false; }
-        SetStatus("模式: %s", kModeName[g_mode]);
+        SwitchMode((g_mode + 1) % MODE_COUNT);
         return true;
     }
-    if (wParam >= '1' && wParam <= '5')
+    if (wParam >= '1' && wParam <= '5' && g_mode == MODE_ATTR)
     {
         g_layer = (int)(wParam - '1');
         SetStatus("属性笔刷: %s", kLayerShort[g_layer]);
@@ -2193,10 +2532,15 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
     {
         if (wParam == 'E') { PickerOpen(PK_TILE, 0); return true; }
     }
+    if (g_mode == MODE_TILE)
+    {
+        if (wParam == 'E' || wParam == 'B') { PickerOpen(PK_TILEBRUSH, 0); return true; }
+    }
     if (g_mode == MODE_SPAWN && SpawnOnKeyDown(wParam, lParam)) return true;
     if (g_mode == MODE_OBJ)
     {
-        if (wParam == 'E' || wParam == VK_RETURN) { PickerOpen(PK_OBJECT, 0); return true; }
+        if (wParam == 'E' || wParam == VK_RETURN) { g_placeObjId = 0; PickerOpen(PK_OBJECT, 0); return true; }
+        if (wParam == 'N' || wParam == VK_INSERT) { g_placeObjId = 0; PickerOpen(PK_OBJECT, 1); return true; }
         if (wParam == 'F')
         {
             if (g_selObj >= 0 && g_selObj < (int)TotalMapObject)
@@ -2310,12 +2654,20 @@ bool MapButtonClick(int lx, int ly)
     }
     else if (g_mode == MODE_OBJ)
     {
+        if (PKInRect(lx, ly, 1000, 34, 140, 26)) { g_placeObjId = 0; PickerOpen(PK_OBJECT, 1); return true; }
         if (PKInRect(lx, ly, 1000, 62, 78, 24)) { GmDevMapOnKeyDown('E', 1); return true; }
         if (PKInRect(lx, ly, 1082, 62, 78, 24)) { GmDevMapOnKeyDown('F', 1); return true; }
         if (PKInRect(lx, ly, 1164, 62, 100, 24)) { GmDevMapOnKeyDown(VK_DELETE, 1); return true; }
         if (PKInRect(lx, ly, 1000, 90, 78, 24)) { GmDevMapOnKeyDown('Z', 1); return true; }
         if (PKInRect(lx, ly, 1082, 90, 78, 24)) { if (!g_pending) SendMutation(GMDEV_MAP_OP_REVERT, "all"); return true; }
         if (PKInRect(lx, ly, 1164, 90, 100, 24)) { GmDevMapOnKeyDown('R', 1); return true; }
+    }
+    else if (g_mode == MODE_TILE)
+    {
+        if (PKInRect(lx, ly, 1050, 32, 100, 26)) { PickerOpen(PK_TILEBRUSH, 0); return true; }
+        if (PKInRect(lx, ly, 1154, 32, 106, 26)) { GmDevMapOnKeyDown('Z', 1); return true; }
+        if (PKInRect(lx, ly, 1050, 62, 100, 26)) { if (!g_pending) SendMutation(GMDEV_MAP_OP_REVERT, "all"); else SetStatus("请稍候，上一个请求仍在等待回执…"); return true; }
+        if (PKInRect(lx, ly, 1154, 62, 106, 26)) { GmDevMapOnKeyDown('R', 1); return true; }
     }
     return false;
 }
@@ -2502,11 +2854,7 @@ void GmDevMapMenuOpenMode(int mode)
         if (!EnsureEnter()) return;
     }
     if (mode < 0 || mode >= MODE_COUNT) mode = MODE_ATTR;
-    g_mode = mode;
-    g_dragBtn = 0;
-    g_selObj = -1; g_selWarp = -1;
-    g_spawnGlobalOpen = false;
-    if (mode == MODE_SPAWN) g_spawnWantResync = true;
+    SwitchMode(mode);
     Trace("menu open mode=%d", mode);
 }
 

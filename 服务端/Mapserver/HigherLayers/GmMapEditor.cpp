@@ -1,4 +1,4 @@
-﻿// GmMapEditor.cpp -- M4a in-game GM map editor: overlay persistence, attribute
+// GmMapEditor.cpp -- M4a in-game GM map editor: overlay persistence, attribute
 // overrides, tile-stamp, GM warp records, backups and undo.
 //
 // Design: the original .map/.toi2 files are read-only for this feature.  All
@@ -594,6 +594,25 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
     if (!ParseInt(t[0], sx) || !ParseInt(t[1], sy) || !ParseInt(t[2], x0) || !ParseInt(t[3], y0) ||
         !ParseInt(t[4], x1) || !ParseInt(t[5], y1))
     { msg = "bad tile numbers"; return false; }
+    // MAP-UX-1: optional 7th field = 16 hex digits of the full TILE visual bits
+    // (the brush-library brush).  When present it is used as the stamp source
+    // instead of TileMap[sx][sy], so a brush stays stable even after the cell
+    // it was sampled from has been repainted.  Legacy 6-field payload unchanged.
+    bool hasBits = false;
+    unsigned long long srcBits = 0;
+    if (t.size() >= 7 && t[6].size() == 16)
+    {
+        unsigned long long v = 0;
+        bool hx = true;
+        for (size_t i = 0; i < 16; ++i)
+        {
+            int c = tolower((unsigned char)t[6][i]);
+            int d = c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1);
+            if (d < 0) { hx = false; break; }
+            v = (v << 4) | (unsigned long long)d;
+        }
+        if (hx) { hasBits = true; srcBits = v; }
+    }
     if (sx < 0 || sy < 0 || sx >= g_w || sy >= g_h) { msg = "source tile outside map"; return false; }
     if (x0 > x1) std::swap(x0, x1);
     if (y0 > y1) std::swap(y0, y1);
@@ -601,7 +620,7 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
     if (x1 >= g_w) x1 = g_w - 1; if (y1 >= g_h) y1 = g_h - 1;
     if (x0 > x1 || y0 > y1) { msg = "rect outside map"; return false; }
 
-    TILE src = TileMap[sx][sy];
+    TILE src = hasBits ? TileFromBits(srcBits) : TileMap[sx][sy];
     struct Change { int idx; TILE tile; };
     std::vector<Change> changes;
     for (int y = y0; y <= y1; ++y)
