@@ -141,8 +141,9 @@ bool PickerOnMouse(UINT message, int lx, int ly);
 bool PickerOnWheel(short delta);
 void RenderPicker(HDC hdc, const drt::RGB565View &v);
 HBITMAP PickerThumb(int kind, int id);
+void PickerDrawThumb(HDC hdc, const drt::RGB565View &v, int kind, int id, int lx, int ly, int size);
 void PickTile(int tx, int ty);
-void SwitchMode(int mode);
+void EditorSwitchMode(int mode);
 void SpawnApplyMonster(int npc);
 void SpawnApplyNewMonster(int npc);
 unsigned char g_noAttack[kMaxDim][kMaxDim];
@@ -2473,7 +2474,7 @@ bool GmDevMapActive()
 
 // MAP-UX-1 (B): one entry point for every mode switch (Tab / menu).  Clears all
 // transient interaction state so nothing from the previous mode lingers.
-void SwitchMode(int mode)
+void EditorSwitchMode(int mode)
 {
     if (mode < 0 || mode >= MODE_COUNT) mode = MODE_ATTR;
     g_mode = mode;
@@ -2511,7 +2512,7 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
     if (wParam == VK_F9 || wParam == VK_F11 || wParam == VK_F12) return false;
     if (wParam == VK_TAB)
     {
-        SwitchMode((g_mode + 1) % MODE_COUNT);
+        EditorSwitchMode((g_mode + 1) % MODE_COUNT);
         return true;
     }
     if (wParam >= '1' && wParam <= '5' && g_mode == MODE_ATTR)
@@ -2854,7 +2855,7 @@ void GmDevMapMenuOpenMode(int mode)
         if (!EnsureEnter()) return;
     }
     if (mode < 0 || mode >= MODE_COUNT) mode = MODE_ATTR;
-    SwitchMode(mode);
+    EditorSwitchMode(mode);
     Trace("menu open mode=%d", mode);
 }
 
