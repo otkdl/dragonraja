@@ -2,7 +2,7 @@
 
 **任务：** task-104（实现 + 自测 + 构建 + skill；**不部署共享、不改 main/共享 data/用户客户端、不动真实 DB/INI**；独立 QA 另派 task-107）。
 **分支 / 工作树：** `fix/santa-v2` @ `D:\Dragonraja-worktrees\fix-santa-v2`，基于 `feature/map-obj-final` @ `aaca9f3`（task-96 全向统一）。
-**新 exe：** `D:\BuildTools\santa-v2-build\out\dragonraja-gm.exe`，SHA-256 `249B61F5F90C457EAB8F22453F896499CB2F8EAD5C12107450541D75F8C9DDC1`，4,555,776 bytes（GM_DEV_BUILD，带资源；CL 13.5s / RC 0 / LINK 0.7s，rc=0）。
+**新 exe：** `D:\BuildTools\santa-v2-build\out\dragonraja-gm.exe`，SHA-256 `D4DCDF07A9D6186BAEE435ABA7F9420E81DA7B0B37F2FF0D58F5484B49058342`，4,555,776 bytes（GM_DEV_BUILD，带资源；CL 16.2s / RC 0 / LINK 0.8s，rc=0）。
 **新资产 / 脚本 / 证据：** `D:\BuildTools\santa-v2-assets\`（`out\`、`evidence\`、`analyze_before.py`、`idle_zoom.py`、`make_report_tables.py`）；worktree 副本 `docs\santa-v2\`。
 **新 skill：** `C:\Users\DELL\.dsh\skills\character-template-generation\SKILL.md`（已注册可加载）；工具包 `D:\DragonRajaGM\tools\character-template\`。
 **时间：** 2026-12-26 00:31–01:0x（约 35 分钟，含构建/自测/证据/skill）。
@@ -186,10 +186,10 @@ $T='D:\DragonRajaGM\tools\character-template'
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\gm-client\build-gm.ps1 `
   -ClientDir D:\Dragonraja-worktrees\fix-santa-v2\服务端\Client\Debug `
   -OutRoot D:\BuildTools\santa-v2-build -DevMode -Jobs 8
-PCH_EXIT=0; SOURCES=101; MP_BATCH=96 IMPORT_BATCH=5; CL_EXIT=0 (13.5s); OBJECTS=102; RC_EXIT=0; LINK_EXIT=0 (0.7s); rc=0
+PCH_EXIT=0; SOURCES=101; MP_BATCH=96 IMPORT_BATCH=5; CL_EXIT=0 (16.2s); OBJECTS=102; RC_EXIT=0; LINK_EXIT=0 (0.8s); rc=0
 EXE=D:\BuildTools\santa-v2-build\out\dragonraja-gm.exe
-SHA256=249B61F5F90C457EAB8F22453F896499CB2F8EAD5C12107450541D75F8C9DDC1  BYTES=4555776
-build-info-gm.json: gitHead=aaca9f391e6ea3efffa1bab8414dae345ae4dc34, gitDirty=true (预期 4 文件: GmDevVisual.cpp + 3 raw), defines 含 /DGM_DEV_BUILD, resources=true
+SHA256=D4DCDF07A9D6186BAEE435ABA7F9420E81DA7B0B37F2FF0D58F5484B49058342  BYTES=4555776
+build-info-gm.json: gitHead=01c9cb35b7e5c83ba979ee3b0d641d56ae4d12d9（clean HEAD，含 a574a49 代码/资产提交；gitDirty=false）, defines 含 /DGM_DEV_BUILD, resources=true；sourceSnapshot 的 GmDevVisual.cpp 与 worktree 当前文件 SHA-256 相同（F739E6F1…E8B9）
 ```
 日志：`D:\BuildTools\santa-v2-build.log`、`D:\BuildTools\santa-v2-build\logs\`。`GmDevVisual.cpp` 无新增 warning/error（cl 日志仅既有其它模块 warning）。
 
@@ -225,11 +225,11 @@ build-info-gm.json: gitHead=aaca9f391e6ea3efffa1bab8414dae345ae4dc34, gitDirty=t
 
 | 文件 | 源 | 目标 | SHA-256 |
 |---|---|---|---|
-| dragonraja-gm.exe | `D:\BuildTools\santa-v2-build\out\dragonraja-gm.exe` | `<gm-client>\dragonraja-gm.exe`（先备份旧 exe） | `249B61F5F90C457EAB8F22453F896499CB2F8EAD5C12107450541D75F8C9DDC1` |
+| dragonraja-gm.exe | `D:\BuildTools\santa-v2-build\out\dragonraja-gm.exe` | `<gm-client>\dragonraja-gm.exe`（先备份旧 exe） | `D4DCDF07A9D6186BAEE435ABA7F9420E81DA7B0B37F2FF0D58F5484B49058342` |
 | gm_santa_v2_battle.rgba | `D:\BuildTools\santa-v2-assets\out\`（同 worktree `服务端\Client\Debug\`） | `<gm-client>\data\`（junction → 共享 `D:\DragonRajaClient\data`；部署前备份） | `BE0DCB010A3D0061F2B6336ECD50A80CE4B7A240CEB6CE42DFC773C208983AFB` |
 | gm_santa_v2_attack1.rgba | 同上 | 同上 | `650ED5CFFD30FD5260D8CA2EA95B9DD340FEF15871C645FB826C227A7E9895A0` |
 | gm_santa_v2_attack2.rgba | 同上 | 同上 | `7B8EE784B4F6EFA424B9D35A0AAB8739FB6CFAA4AA61B8450C01E504419F7666` |
 
 - idle/walk/walkB/v1 不部署（未变）；3 个 raw 必须与**新 exe** 一起上线（旧 exe 仍按 bbox 中心锚点，会把新姿态算偏）；部署前备份旧 exe+旧 3 raw。
-- **提交：** 分支 `fix/santa-v2`，worktree `D:\Dragonraja-worktrees\fix-santa-v2`；代码+资产+证据：``a574a49348fe924fd9caed873c4260cc45279ca3`（代码+资产+证据+工具副本）`；本报告：```df4fa0e2f22fbc03420ebbe8de29807d647ace2b``（本报告）`（根 `D:\DragonRajaGM\docs\SANTA-V2报告.md` 同步）。
+- **提交：** 分支 `fix/santa-v2`，worktree `D:\Dragonraja-worktrees\fix-santa-v2`；代码+资产+证据：`a574a49348fe924fd9caed873c4260cc45279ca3`；报告：`df4fa0e2f22fbc03420ebbe8de29807d647ace2b`；报告 SHA/构建信息更新：见 `git log -1`（当前 HEAD；报告副本 `docs/santa-v2/SANTA-V2报告.md`，根 `D:\DragonRajaGM\docs\SANTA-V2报告.md` 同步）。
 - **未部署共享、未改 main/共享 data/用户客户端/DB/INI；未做独立 QA（task-107）。**
