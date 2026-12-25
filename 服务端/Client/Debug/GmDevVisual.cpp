@@ -21,11 +21,15 @@
 //  * Seedance Santa full body, 8 directions x [walkA, idle, walkB, idle]
 //    gait cycle (walkB is loaded automatically when gm_santa_v2_walkB.rgba
 //    exists; without it walkA is used for both stride halves);
-//  * front (direction 0) battle/attack frames are rebuilt on the idle front
-//    body in gm_santa_v2_{battle,attack1,attack2}.rgba (same hat/beard/face/
-//    torso/proportions, only the candy-cane arm + pose differ); the front
-//    combat draw height is calibrated to the 300px idle body and anchored at
-//    bbox centre like idle, so peace/battle/attack look like one Santa;
+//  * SANTA-STYLE-ALL (fix/santa-style): battle/attack1/attack2 are rebuilt on
+//    the per-direction idle body in gm_santa_v2_{battle,attack1,attack2}.rgba
+//    for ALL 8 directions (identical hat/beard/face/torso/proportions/palette
+//    to idle/walk/walkB; only the candy-cane prop differs: battle = cane
+//    planted beside the boot, attack1 = cane raised high above the hat,
+//    attack2 = cane swung down across the front). Every state/direction is
+//    mapped through the same idle 65px body height and idle body-bbox-centre
+//    anchor, compensating only the cane-widened bbox, so peace<->battle and
+//    turning across all 8 directions never changes the Santa's design;
 //  * stable per-direction anchor from native idle reference frame and fixed
 //    body height, so native per-frame ox/oy/yl variation cannot move/scale it;
 //  * own soft oval ground shadow (native base shadow is suppressed for the
@@ -282,32 +286,6 @@ static void DrawScaledRGBA(const unsigned char *sheet, const int *b, int col, in
 	}
 }
 
-// Weighted x-centre of the bottom ~15% alpha rows, relative to bbox width.
-// For battle/attack sheets the bbox may be widened by the cane; aligning this
-// foot centroid to the native body centre keeps Santa's stance from sliding
-// sideways when the cane extends left/right.
-static double FootCenterFrac(const unsigned char *sheet, const int *b, int col, int row)
-{
-	int bw = b[2] - b[0], bh = b[3] - b[1];
-	if( !sheet || bw <= 0 || bh <= 0 ) return 0.5;
-	int y0 = b[1] + (bh * 85) / 100;
-	int y1 = b[3];
-	double sum = 0.0, wsum = 0.0;
-	for( int y = y0; y < y1; ++y )
-	{
-		const unsigned char *p = sheet + ((size_t)(row * kCellH + y) * kSheetW + (size_t)(col * kCellW)) * 4u;
-		for( int x = b[0]; x < b[2]; ++x, p += 4 )
-		{
-			if( p[3] > 8 ) { double w = p[3]; sum += w * (x + 0.5); wsum += w; }
-		}
-	}
-	if( wsum <= 0.0 ) return 0.5;
-	double frac = (sum / wsum - b[0]) / (double)bw;
-	if( frac < 0.25 ) frac = 0.25;
-	if( frac > 0.75 ) frac = 0.75;
-	return frac;
-}
-
 // Soft dark oval on the ground under Santa's boots. Drawn before the body;
 // native base-shape shadow is suppressed for custom-drawn actors to avoid a
 // second (smaller, misaligned) shadow and make contact with the ground clear.
@@ -496,43 +474,34 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	}
 	if( !sheet || !bounds ) return;
 	int bw = bounds[2] - bounds[0], bh = bounds[3] - bounds[1];
-	// Battle/attack sheets may include a raised candy cane inside bbox. Keep the
-	// same source->screen scale as idle (fit idle body to 65px) instead of
-	// shrinking the whole Santa into the taller bbox.
-	// Per-sheet calibration measured from the art: idle body~300px at65;
-	// battle body~242/bbox247 -> 67; attack1 body229 inside a 303 bbox with
-	// the raised cane -> 86; attack2 lunge body208/bbox208 -> 66.
-	// Front fix (fix/santa-front): direction 0 battle/attack1/attack2 frames are
-	// rebuilt on the idle front body (300 source px tall; only the candy-cane
-	// arm and pose change), so the front uses the idle 65px body calibration for
-	// every combat pose too. Other 7 directions keep their per-pose values.
+	// SANTA-STYLE-ALL: every v2 sheet (idle/walk/walkB/battle/attack1/attack2)
+	// is drawn on the SAME per-direction idle body pixels (same 192x384 cell
+	// coordinates). Combat frames only add the candy-cane prop, so for every
+	// direction the idle body must keep its 65px height and its idle body-centre
+	// x in every state (no more "front cartoon / side realistic" switching):
+	//   drawH      = 65 * bboxH / idleBboxH[dir]
+	//                -> the idle body inside the (cane-widened) bbox is 65px tall
+	//   anchorFrac = (idle body bbox centre x - bbox left) / bbox width
+	//                -> the idle body stays on the idle x even if the cane
+	//                   extends the bbox left/right
+	// idle/walk/walkB keep drawH=65 + bbox-centre anchor exactly as before.
 	int drawH = targetH;
-	if( g_UseV2 )
+	double anchorFrac = 0.5;
+	if( g_UseV2 && pose >= 3 )
 	{
-		if( d == 0 && pose >= 3 )
-			drawH = (int)(65.0 * (double)bh / 300.0 + 0.5); // keep front body at idle height
-		else
+		int ibh = g_BoundsIdle[d][3] - g_BoundsIdle[d][1];
+		if( ibh > 0 && bh > 0 && bw > 0 )
 		{
-			switch( pose )
-			{
-				case 3: drawH = 67; break;
-				case 4: drawH = 86; break;
-				case 5: drawH = 66; break;
-				case 6: drawH = 66; break;
-				default: drawH = 65; break;
-			}
+			drawH = (int)(65.0 * (double)bh / (double)ibh + 0.5);
+			double bodyCx = 0.5 * (double)(g_BoundsIdle[d][0] + g_BoundsIdle[d][2]);
+			anchorFrac = (bodyCx - (double)bounds[0]) / (double)bw;
+			if( anchorFrac < 0.05 ) anchorFrac = 0.05;
+			if( anchorFrac > 0.95 ) anchorFrac = 0.95;
 		}
 	}
 	if( drawH < 40 ) drawH = 40;
 	if( drawH > 130 ) drawH = 130;
 	int targetW = (bw > 0 && bh > 0) ? (int)((bw * (double)drawH) / (double)bh + 0.5) : 32;
-	double anchorFrac = 0.5;
-	// Front combat frames share the idle front body at the same cell coordinates,
-	// so anchor them exactly like idle (bbox centre = body centre) instead of the
-	// cane-widened foot centroid; this keeps the Santa from sliding between
-	// peace and battle/attack and keeps the cane from shifting the body.
-	if( g_UseV2 && pose >= 3 && sheet && d != 0 )
-		anchorFrac = FootCenterFrac(sheet, bounds, col, row);
 
 	// Own soft ground shadow + body; native shadow was skipped in shadow pass.
 	DrawGroundShadow(view, baseCenterX, baseFootY, targetW);

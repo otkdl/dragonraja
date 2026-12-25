@@ -1,0 +1,142 @@
+PASS shared untouched idle  BD87019268940FDB vs BD87019268940FDB
+PASS shared untouched walk  938A854A8E0A2334 vs 938A854A8E0A2334
+PASS shared untouched walkB  395B130E7B4F75B3 vs 395B130E7B4F75B3
+PASS shared untouched battle  A3E943560A3C4F77 vs A3E943560A3C4F77
+PASS shared untouched attack1  4A7EFC7B8D37E675 vs 4A7EFC7B8D37E675
+PASS shared untouched attack2  2E613ABA8CC3082B vs 2E613ABA8CC3082B
+PASS gm-client data junction same idle
+PASS gm-client data junction same walk
+PASS gm-client data junction same walkB
+PASS gm-client data junction same battle
+PASS gm-client data junction same attack1
+PASS gm-client data junction same attack2
+PASS out idle byte-identical to source
+PASS out walk byte-identical to source
+PASS out walkB byte-identical to source
+PASS out battle new sha  280FA0CF322E36FE
+PASS out attack1 new sha  8E9E6E6583E524A4
+PASS out attack2 new sha  5F3E4B0365980340
+PASS battle d0 body kept (diff only inside cane)  changed=2228/32811 (6.8%) outside=0
+PASS battle d0 bbox bottom == idle boots bottom (no floating)  346 vs 346; boot-zone changed px=33 (cane overlay only)
+PASS battle d0 no cell clipping  edge_px=0
+PASS battle d1 body kept (diff only inside cane)  changed=4859/31092 (15.6%) outside=0
+PASS battle d1 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=128 (cane overlay only)
+PASS battle d1 no cell clipping  edge_px=0
+PASS battle d2 body kept (diff only inside cane)  changed=6975/26486 (26.3%) outside=0
+PASS battle d2 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=215 (cane overlay only)
+PASS battle d2 no cell clipping  edge_px=0
+PASS battle d3 body kept (diff only inside cane)  changed=2756/29039 (9.5%) outside=0
+PASS battle d3 bbox bottom == idle boots bottom (no floating)  349 vs 349; boot-zone changed px=213 (cane overlay only)
+PASS battle d3 no cell clipping  edge_px=0
+PASS battle d4 body kept (diff only inside cane)  changed=1802/31273 (5.8%) outside=0
+PASS battle d4 bbox bottom == idle boots bottom (no floating)  346 vs 346; boot-zone changed px=107 (cane overlay only)
+PASS battle d4 no cell clipping  edge_px=0
+PASS battle d5 body kept (diff only inside cane)  changed=2875/29113 (9.9%) outside=0
+PASS battle d5 bbox bottom == idle boots bottom (no floating)  350 vs 350; boot-zone changed px=213 (cane overlay only)
+PASS battle d5 no cell clipping  edge_px=0
+PASS battle d6 body kept (diff only inside cane)  changed=6961/26493 (26.3%) outside=0
+PASS battle d6 bbox bottom == idle boots bottom (no floating)  352 vs 352; boot-zone changed px=214 (cane overlay only)
+PASS battle d6 no cell clipping  edge_px=0
+PASS battle d7 body kept (diff only inside cane)  changed=4763/31019 (15.4%) outside=0
+PASS battle d7 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=150 (cane overlay only)
+PASS battle d7 no cell clipping  edge_px=0
+PASS attack1 d0 body kept (diff only inside cane)  changed=2320/32811 (7.1%) outside=0
+PASS attack1 d0 bbox bottom == idle boots bottom (no floating)  346 vs 346; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d0 no cell clipping  edge_px=0
+PASS attack1 d1 body kept (diff only inside cane)  changed=4913/31092 (15.8%) outside=0
+PASS attack1 d1 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d1 no cell clipping  edge_px=0
+PASS attack1 d2 body kept (diff only inside cane)  changed=4680/26486 (17.7%) outside=0
+PASS attack1 d2 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d2 no cell clipping  edge_px=0
+PASS attack1 d3 body kept (diff only inside cane)  changed=3599/29039 (12.4%) outside=0
+PASS attack1 d3 bbox bottom == idle boots bottom (no floating)  349 vs 349; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d3 no cell clipping  edge_px=0
+PASS attack1 d4 body kept (diff only inside cane)  changed=1995/31273 (6.4%) outside=0
+PASS attack1 d4 bbox bottom == idle boots bottom (no floating)  346 vs 346; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d4 no cell clipping  edge_px=0
+PASS attack1 d5 body kept (diff only inside cane)  changed=3800/29113 (13.1%) outside=0
+PASS attack1 d5 bbox bottom == idle boots bottom (no floating)  350 vs 350; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d5 no cell clipping  edge_px=0
+PASS attack1 d6 body kept (diff only inside cane)  changed=4727/26493 (17.8%) outside=0
+PASS attack1 d6 bbox bottom == idle boots bottom (no floating)  352 vs 352; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d6 no cell clipping  edge_px=0
+PASS attack1 d7 body kept (diff only inside cane)  changed=4917/31019 (15.9%) outside=0
+PASS attack1 d7 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=0 (cane overlay only)
+PASS attack1 d7 no cell clipping  edge_px=0
+PASS attack2 d0 body kept (diff only inside cane)  changed=3369/32811 (10.3%) outside=0
+PASS attack2 d0 bbox bottom == idle boots bottom (no floating)  346 vs 346; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d0 no cell clipping  edge_px=0
+PASS attack2 d1 body kept (diff only inside cane)  changed=2401/31092 (7.7%) outside=0
+PASS attack2 d1 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d1 no cell clipping  edge_px=0
+PASS attack2 d2 body kept (diff only inside cane)  changed=1497/26486 (5.7%) outside=0
+PASS attack2 d2 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d2 no cell clipping  edge_px=0
+PASS attack2 d3 body kept (diff only inside cane)  changed=2430/29039 (8.4%) outside=0
+PASS attack2 d3 bbox bottom == idle boots bottom (no floating)  349 vs 349; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d3 no cell clipping  edge_px=0
+PASS attack2 d4 body kept (diff only inside cane)  changed=3277/31273 (10.5%) outside=0
+PASS attack2 d4 bbox bottom == idle boots bottom (no floating)  346 vs 346; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d4 no cell clipping  edge_px=0
+PASS attack2 d5 body kept (diff only inside cane)  changed=2406/29113 (8.3%) outside=0
+PASS attack2 d5 bbox bottom == idle boots bottom (no floating)  350 vs 350; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d5 no cell clipping  edge_px=0
+PASS attack2 d6 body kept (diff only inside cane)  changed=1497/26493 (5.7%) outside=0
+PASS attack2 d6 bbox bottom == idle boots bottom (no floating)  352 vs 352; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d6 no cell clipping  edge_px=0
+PASS attack2 d7 body kept (diff only inside cane)  changed=3058/31019 (9.9%) outside=0
+PASS attack2 d7 bbox bottom == idle boots bottom (no floating)  351 vs 351; boot-zone changed px=0 (cane overlay only)
+PASS attack2 d7 no cell clipping  edge_px=0
+
+render rule check (drawH=65*bboxH/idleBboxH, anchorFrac=(idleCx-bboxX0)/bboxW):
+PASS battle d0 game body height=65  h=65.00px drawH=65 bboxH=300 idleH=300
+PASS battle d0 game body x offset<=0.6px  dx=-0.50px
+PASS battle d1 game body height=65  h=65.00px drawH=65 bboxH=304 idleH=304
+PASS battle d1 game body x offset<=0.6px  dx=+0.00px
+PASS battle d2 game body height=65  h=65.00px drawH=65 bboxH=302 idleH=302
+PASS battle d2 game body x offset<=0.6px  dx=-0.50px
+PASS battle d3 game body height=65  h=65.00px drawH=65 bboxH=297 idleH=297
+PASS battle d3 game body x offset<=0.6px  dx=+0.00px
+PASS battle d4 game body height=65  h=65.00px drawH=65 bboxH=294 idleH=294
+PASS battle d4 game body x offset<=0.6px  dx=+0.00px
+PASS battle d5 game body height=65  h=65.00px drawH=65 bboxH=297 idleH=297
+PASS battle d5 game body x offset<=0.6px  dx=+0.00px
+PASS battle d6 game body height=65  h=65.00px drawH=65 bboxH=303 idleH=303
+PASS battle d6 game body x offset<=0.6px  dx=-0.50px
+PASS battle d7 game body height=65  h=65.00px drawH=65 bboxH=304 idleH=304
+PASS battle d7 game body x offset<=0.6px  dx=+0.00px
+PASS attack1 d0 game body height=65  h=65.06px drawH=72 bboxH=332 idleH=300
+PASS attack1 d0 game body x offset<=0.6px  dx=-0.50px
+PASS attack1 d1 game body height=65  h=65.08px drawH=70 bboxH=327 idleH=304
+PASS attack1 d1 game body x offset<=0.6px  dx=+0.00px
+PASS attack1 d2 game body height=65  h=64.71px drawH=69 bboxH=322 idleH=302
+PASS attack1 d2 game body x offset<=0.6px  dx=-0.50px
+PASS attack1 d3 game body height=65  h=65.28px drawH=71 bboxH=323 idleH=297
+PASS attack1 d3 game body x offset<=0.6px  dx=+0.00px
+PASS attack1 d4 game body height=65  h=65.43px drawH=73 bboxH=328 idleH=294
+PASS attack1 d4 game body x offset<=0.6px  dx=-0.39px
+PASS attack1 d5 game body height=65  h=65.28px drawH=71 bboxH=323 idleH=297
+PASS attack1 d5 game body x offset<=0.6px  dx=+0.00px
+PASS attack1 d6 game body height=65  h=64.93px drawH=69 bboxH=322 idleH=303
+PASS attack1 d6 game body x offset<=0.6px  dx=-0.50px
+PASS attack1 d7 game body height=65  h=65.28px drawH=70 bboxH=326 idleH=304
+PASS attack1 d7 game body x offset<=0.6px  dx=+0.00px
+PASS attack2 d0 game body height=65  h=65.00px drawH=65 bboxH=300 idleH=300
+PASS attack2 d0 game body x offset<=0.6px  dx=+0.07px
+PASS attack2 d1 game body height=65  h=65.00px drawH=65 bboxH=304 idleH=304
+PASS attack2 d1 game body x offset<=0.6px  dx=+0.35px
+PASS attack2 d2 game body height=65  h=65.00px drawH=65 bboxH=302 idleH=302
+PASS attack2 d2 game body x offset<=0.6px  dx=-0.30px
+PASS attack2 d3 game body height=65  h=65.00px drawH=65 bboxH=297 idleH=297
+PASS attack2 d3 game body x offset<=0.6px  dx=-0.16px
+PASS attack2 d4 game body height=65  h=65.00px drawH=65 bboxH=294 idleH=294
+PASS attack2 d4 game body x offset<=0.6px  dx=+0.23px
+PASS attack2 d5 game body height=65  h=65.00px drawH=65 bboxH=297 idleH=297
+PASS attack2 d5 game body x offset<=0.6px  dx=+0.27px
+PASS attack2 d6 game body height=65  h=65.00px drawH=65 bboxH=303 idleH=303
+PASS attack2 d6 game body x offset<=0.6px  dx=+0.30px
+PASS attack2 d7 game body height=65  h=65.00px drawH=65 bboxH=304 idleH=304
+PASS attack2 d7 game body x offset<=0.6px  dx=-0.01px
+
+before/after: shared older states (task-92) vs new summary saved to evidence/verify_report.txt
