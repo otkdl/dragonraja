@@ -749,8 +749,12 @@ bool ParseSyncText(const std::string &text)
         {
             char mp[64] = {0}, nm[64] = {0};
             WarpRec w;
+            // 9 conversions: id x y w h map tx ty name (the "W" tag is literal,
+            // not a conversion).  The old ==10 check made every W line fail to
+            // parse, so a warp added/edited on the server never appeared in the
+            // panel after the post-ACK resync (v3 "0/64" root cause).
             if (sscanf(line.c_str(), "W %d %d %d %d %d %63s %d %d %63s",
-                       &w.id, &w.x, &w.y, &w.w, &w.h, mp, &w.tx, &w.ty, nm) == 10)
+                       &w.id, &w.x, &w.y, &w.w, &w.h, mp, &w.tx, &w.ty, nm) == 9)
             {
                 w.map = mp; w.name = nm;
                 if (w.w < 1) w.w = 1; if (w.h < 1) w.h = 1;
