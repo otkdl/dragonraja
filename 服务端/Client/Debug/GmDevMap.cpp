@@ -1285,6 +1285,10 @@ void RenderHudOverlay()
 // ===================== M4b modal catalog picker =====================
 const int PK_X = 60, PK_Y = 64, PK_W = 1160, PK_H = 606;
 const int PK_LIST_Y = 150, PK_ROW_H = 46, PK_ROWS = 9;
+// MAP-UX-ICON: the "+ 新增物件" picker (PK_OBJECT, ctx==1) uses 80x80
+// thumbnails (2x the 40x40 used elsewhere) with taller rows.  Five 92px rows
+// occupy 460px: list 150..610, footer at 638 -> fits 1280x720 without clipping.
+const int PK_ADD_THUMB = 80, PK_ADD_ROW_H = 92, PK_ADD_ROWS = 5;
 const int PK_SEARCH_X = 80, PK_SEARCH_Y = 102, PK_SEARCH_W = 640, PK_SEARCH_H = 30;
 const int PK_TOGGLE_X = 740, PK_TOGGLE_Y = 102, PK_TOGGLE_W = 250, PK_TOGGLE_H = 30;
 const int PK_CLOSE_X = PK_X + PK_W - 100, PK_CLOSE_Y = PK_Y + 12, PK_CLOSE_W = 76, PK_CLOSE_H = 26;
@@ -1296,6 +1300,15 @@ bool PKInRect(int x, int y, int rx, int ry, int rw, int rh)
 {
     return x >= rx && y >= ry && x < rx + rw && y < ry + rh;
 }
+
+// MAP-UX-ICON: layout selector.  Only the add-object context is enlarged; the
+// replace-object picker, tile/ground/monster/brush pickers stay on the
+// original 40px-thumb / 46px-row / 9-row geometry.
+bool PickerAddObject() { return g_picker.kind == PK_OBJECT && g_picker.ctx == 1; }
+int PickerRows() { return PickerAddObject() ? PK_ADD_ROWS : PK_ROWS; }
+int PickerRowH() { return PickerAddObject() ? PK_ADD_ROW_H : PK_ROW_H; }
+int PickerThumbPx() { return PickerAddObject() ? PK_ADD_THUMB : 40; }
+int PickerListH() { return PickerRows() * PickerRowH(); }
 
 std::string LowerStr(const std::string &in)
 {
@@ -1497,7 +1510,7 @@ void BuildPickerItems()
         for (size_t i = 0; i < g_monsterCatalog.size(); ++i)
             if (g_monsterCatalog[i].selectable && matches(g_monsterCatalog[i])) g_pickItems.push_back(g_monsterCatalog[i]);
     }
-    int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+    int maxScroll = (int)g_pickItems.size() - PickerRows();
     if (maxScroll < 0) maxScroll = 0;
     if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
     if (g_picker.scroll < 0) g_picker.scroll = 0;
@@ -1611,8 +1624,8 @@ void ApplyPickerSelection(int id)
 void PickerEnsureVisible()
 {
     if (g_picker.sel < g_picker.scroll) g_picker.scroll = g_picker.sel;
-    if (g_picker.sel >= g_picker.scroll + PK_ROWS) g_picker.scroll = g_picker.sel - PK_ROWS + 1;
-    int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+    if (g_picker.sel >= g_picker.scroll + PickerRows()) g_picker.scroll = g_picker.sel - PickerRows() + 1;
+    int maxScroll = (int)g_pickItems.size() - PickerRows();
     if (maxScroll < 0) maxScroll = 0;
     if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
     if (g_picker.scroll < 0) g_picker.scroll = 0;
@@ -1630,8 +1643,8 @@ bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam)
     }
     if (wParam == VK_UP) { if (g_picker.sel > 0) g_picker.sel--; PickerEnsureVisible(); return true; }
     if (wParam == VK_DOWN) { if (g_picker.sel + 1 < (int)g_pickItems.size()) g_picker.sel++; PickerEnsureVisible(); return true; }
-    if (wParam == VK_PRIOR) { g_picker.sel -= PK_ROWS; if (g_picker.sel < 0) g_picker.sel = 0; PickerEnsureVisible(); return true; }
-    if (wParam == VK_NEXT) { g_picker.sel += PK_ROWS; if (g_picker.sel >= (int)g_pickItems.size()) g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
+    if (wParam == VK_PRIOR) { g_picker.sel -= PickerRows(); if (g_picker.sel < 0) g_picker.sel = 0; PickerEnsureVisible(); return true; }
+    if (wParam == VK_NEXT) { g_picker.sel += PickerRows(); if (g_picker.sel >= (int)g_pickItems.size()) g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
     if (wParam == VK_HOME) { g_picker.sel = 0; g_picker.scroll = 0; return true; }
     if (wParam == VK_END) { g_picker.sel = (int)g_pickItems.size() - 1; PickerEnsureVisible(); return true; }
     if (wParam == VK_TAB)
@@ -1667,8 +1680,9 @@ bool PickerOnKeyDown(WPARAM wParam, LPARAM lParam)
 bool PickerOnWheel(short delta)
 {
     if (g_picker.kind == PK_NONE) return false;
-    g_picker.scroll -= (delta > 0) ? 3 : -3;
-    int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+    const int step = PickerAddObject() ? 2 : 3; // large 80px rows: 2 rows per notch
+    g_picker.scroll -= (delta > 0) ? step : -step;
+    int maxScroll = (int)g_pickItems.size() - PickerRows();
     if (maxScroll < 0) maxScroll = 0;
     if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
     if (g_picker.scroll < 0) g_picker.scroll = 0;
@@ -1678,8 +1692,8 @@ bool PickerOnWheel(short delta)
 int PickerRowAt(int lx, int ly)
 {
     if (lx < PK_X + 8 || lx >= PK_X + PK_W - 34) return -1;
-    if (ly < PK_LIST_Y || ly >= PK_LIST_Y + PK_ROWS * PK_ROW_H) return -1;
-    int r = (ly - PK_LIST_Y) / PK_ROW_H + g_picker.scroll;
+    if (ly < PK_LIST_Y || ly >= PK_LIST_Y + PickerListH()) return -1;
+    int r = (ly - PK_LIST_Y) / PickerRowH() + g_picker.scroll;
     if (r < 0 || r >= (int)g_pickItems.size()) return -1;
     return r;
 }
@@ -1722,12 +1736,12 @@ bool PickerOnMouse(UINT message, int lx, int ly)
                 return true;
             }
         }
-        int maxScroll = (int)g_pickItems.size() - PK_ROWS;
+        int maxScroll = (int)g_pickItems.size() - PickerRows();
         if (maxScroll < 0) maxScroll = 0;
-        if (lx >= PK_X + PK_W - 40 && lx <= PK_X + PK_W - 14 && ly >= PK_LIST_Y && ly <= PK_LIST_Y + PK_ROWS * PK_ROW_H)
+        if (lx >= PK_X + PK_W - 40 && lx <= PK_X + PK_W - 14 && ly >= PK_LIST_Y && ly <= PK_LIST_Y + PickerListH())
         {
-            if (ly < PK_LIST_Y + (PK_ROWS * PK_ROW_H) / 2) g_picker.scroll -= PK_ROWS;
-            else g_picker.scroll += PK_ROWS;
+            if (ly < PK_LIST_Y + PickerListH() / 2) g_picker.scroll -= PickerRows();
+            else g_picker.scroll += PickerRows();
             if (g_picker.scroll > maxScroll) g_picker.scroll = maxScroll;
             if (g_picker.scroll < 0) g_picker.scroll = 0;
             return true;
@@ -1773,7 +1787,20 @@ void PickerDrawThumb(HDC hdc, const drt::RGB565View &v, int kind, int id, int lx
     if (!bmp) { FillHud(lx, ly, size, size, RGB(30, 33, 38)); return; }
     HDC mem = CreateCompatibleDC(hdc);
     HGDIOBJ old = SelectObject(mem, bmp);
-    SetStretchBltMode(hdc, COLORONCOLOR);
+    if (kind == PK_OBJECT && size >= PK_ADD_THUMB - 8)
+    {
+        // MAP-UX-ICON: 64x64 source -> 80x80 display (1.25x upscale).  HALFTONE
+        // averages source pixels into the destination instead of COLORONCOLOR's
+        // blocky pixel replication, so the enlarged item/object thumbnails stay
+        // smooth and legible.  The 40px (other pickers) and 56px (brush preview)
+        // paths keep the original COLORONCOLOR behaviour.
+        SetStretchBltMode(hdc, HALFTONE);
+        SetBrushOrgEx(hdc, 0, 0, NULL);
+    }
+    else
+    {
+        SetStretchBltMode(hdc, COLORONCOLOR);
+    }
     StretchBlt(hdc, x, y, w, h, mem, 0, 0, 64, 64, SRCCOPY);
     SelectObject(mem, old);
     DeleteDC(mem);
@@ -1819,35 +1846,47 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v)
     TextHud(hdc, v, PK_TOGGLE_X + 10, PK_TOGGLE_Y + 7, tg, text, false);
 
     // rows
-    for (int row = 0; row < PK_ROWS; ++row)
+    const int rowH = PickerRowH();
+    const int rowCount = PickerRows();
+    const int thumb = PickerThumbPx();
+    const bool addObj = PickerAddObject();
+    for (int row = 0; row < rowCount; ++row)
     {
         int idx = g_picker.scroll + row;
         if (idx < 0 || idx >= (int)g_pickItems.size()) break;
-        int y = PK_LIST_Y + row * PK_ROW_H;
+        int y = PK_LIST_Y + row * rowH;
         const PickerItem &it = g_pickItems[idx];
         COLORREF rc = (idx == g_picker.sel) ? selbg : ((idx == g_picker.hover) ? hoverbg : bg);
-        if (rc != bg) FillHud(PK_X + 12, y, PK_W - 54, PK_ROW_H - 2, rc);
-        if (idx == g_picker.sel) FrameWorld(PK_X + 12, y, PK_W - 54, PK_ROW_H - 2, 1, gold);
-        PickerDrawThumb(hdc, v, g_picker.kind, it.id, PK_X + 22, y + 3, 40);
+        if (rc != bg) FillHud(PK_X + 12, y, PK_W - 54, rowH - 2, rc);
+        if (idx == g_picker.sel) FrameWorld(PK_X + 12, y, PK_W - 54, rowH - 2, 1, gold);
+        PickerDrawThumb(hdc, v, g_picker.kind, it.id, PK_X + 22, y + (rowH - thumb) / 2, thumb);
         char line[512];
         snprintf(line, sizeof(line), "%s  /  %s", it.zh.c_str(), it.en.c_str());
-        TextHud(hdc, v, PK_X + 74, y + 4, line, text, idx == g_picker.sel);
-        TextHud(hdc, v, PK_X + 74, y + 24, it.sub.c_str(), dim, false);
+        // 80px rows: text block starts beside the icon (x=178) and is vertically
+        // centred on the 80px thumbnail (lines at y+26 / y+50).  The original
+        // 40px rows keep their exact old baselines (y+4 / y+24, x=134).
+        const int textX = addObj ? (PK_X + 22 + PK_ADD_THUMB + 16) : (PK_X + 74);
+        const int lineY = addObj ? (y + 26) : (y + 4);
+        const int subY = addObj ? (y + 50) : (y + 24);
+        TextHud(hdc, v, textX, lineY, line, text, idx == g_picker.sel);
+        TextHud(hdc, v, textX, subY, it.sub.c_str(), dim, false);
     }
     if (g_pickItems.empty())
         TextHud(hdc, v, PK_X + 40, PK_LIST_Y + 30,
                 g_picker.kind == PK_TILEBRUSH ? "无匹配笔刷：Backspace 删除搜索字，或 Tab 切换分类（全部/地面/前景/屋顶/复合）。"
                                               : "无匹配结果：Backspace 删除搜索字，或 Tab 切换「全部物件」范围。", dim, false);
 
-    // scrollbar
-    FillHud(PK_X + PK_W - 30, PK_LIST_Y, 12, PK_ROWS * PK_ROW_H, RGB(26, 32, 40));
+    // scrollbar (track = visible list height: 460px for the 5 big rows, 414px otherwise)
+    const int listH = PickerListH();
+    const int visRows = PickerRows();
+    FillHud(PK_X + PK_W - 30, PK_LIST_Y, 12, listH, RGB(26, 32, 40));
     int total = (int)g_pickItems.size();
-    if (total > PK_ROWS)
+    if (total > visRows)
     {
-        int trackH = PK_ROWS * PK_ROW_H;
-        int thumbH = trackH * PK_ROWS / total;
+        int trackH = listH;
+        int thumbH = trackH * visRows / total;
         if (thumbH < 24) thumbH = 24;
-        int maxScroll = total - PK_ROWS;
+        int maxScroll = total - visRows;
         int ty = PK_LIST_Y + (trackH - thumbH) * g_picker.scroll / (maxScroll > 0 ? maxScroll : 1);
         FillHud(PK_X + PK_W - 29, ty, 10, thumbH, gold);
     }
