@@ -1,0 +1,881 @@
+{
+ "battle": {
+  "sha256": "280FA0CF322E36FE7566B670CD4FC344D937F940FDF100D69A1FE16E1C55CE4A",
+  "dirs": [
+   {
+    "dir": 0,
+    "grip": [
+     22,
+     240
+    ],
+    "grip_after": [
+     22,
+     240
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     7,
+     46,
+     185,
+     346
+    ],
+    "cell_bbox": [
+     7,
+     46,
+     185,
+     346
+    ],
+    "cane_bbox": [
+     10,
+     58,
+     74,
+     330
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 1,
+    "grip": [
+     150,
+     250
+    ],
+    "grip_after": [
+     150,
+     250
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     18,
+     47,
+     175,
+     351
+    ],
+    "cell_bbox": [
+     18,
+     47,
+     175,
+     351
+    ],
+    "cane_bbox": [
+     98,
+     68,
+     162,
+     340
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 2,
+    "grip": [
+     106,
+     255
+    ],
+    "grip_after": [
+     106,
+     255
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     32,
+     49,
+     166,
+     351
+    ],
+    "cell_bbox": [
+     32,
+     49,
+     166,
+     351
+    ],
+    "cane_bbox": [
+     54,
+     73,
+     118,
+     345
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 3,
+    "grip": [
+     36,
+     252
+    ],
+    "grip_after": [
+     36,
+     252
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     23,
+     52,
+     168,
+     349
+    ],
+    "cell_bbox": [
+     23,
+     52,
+     168,
+     349
+    ],
+    "cane_bbox": [
+     24,
+     70,
+     88,
+     342
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 4,
+    "grip": [
+     19,
+     244
+    ],
+    "grip_after": [
+     19,
+     244
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     9,
+     52,
+     183,
+     346
+    ],
+    "cell_bbox": [
+     7,
+     52,
+     183,
+     346
+    ],
+    "cane_bbox": [
+     7,
+     62,
+     71,
+     334
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 5,
+    "grip": [
+     155,
+     253
+    ],
+    "grip_after": [
+     155,
+     253
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     24,
+     53,
+     168,
+     350
+    ],
+    "cell_bbox": [
+     24,
+     53,
+     168,
+     350
+    ],
+    "cane_bbox": [
+     103,
+     71,
+     167,
+     343
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 6,
+    "grip": [
+     84,
+     256
+    ],
+    "grip_after": [
+     84,
+     256
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     26,
+     49,
+     160,
+     352
+    ],
+    "cell_bbox": [
+     26,
+     49,
+     160,
+     352
+    ],
+    "cane_bbox": [
+     72,
+     74,
+     136,
+     346
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 7,
+    "grip": [
+     41,
+     251
+    ],
+    "grip_after": [
+     41,
+     251
+    ],
+    "theta": 0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     17,
+     47,
+     174,
+     351
+    ],
+    "cell_bbox": [
+     17,
+     47,
+     174,
+     351
+    ],
+    "cane_bbox": [
+     29,
+     69,
+     93,
+     341
+    ],
+    "body_pixel_identical": null
+   }
+  ]
+ },
+ "attack1": {
+  "sha256": "8E9E6E6583E524A470D1E721BB84A6CD39FB3CC3E4263C6BBC1497C5048A5E0C",
+  "dirs": [
+   {
+    "dir": 0,
+    "grip": [
+     22,
+     240
+    ],
+    "grip_after": [
+     22,
+     240
+    ],
+    "theta": 7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     7,
+     46,
+     185,
+     346
+    ],
+    "cell_bbox": [
+     7,
+     12,
+     185,
+     346
+    ],
+    "cane_bbox": [
+     9,
+     12,
+     98,
+     260
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 1,
+    "grip": [
+     150,
+     250
+    ],
+    "grip_after": [
+     150,
+     250
+    ],
+    "theta": -7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     18,
+     47,
+     175,
+     351
+    ],
+    "cell_bbox": [
+     18,
+     22,
+     175,
+     351
+    ],
+    "cane_bbox": [
+     74,
+     22,
+     163,
+     270
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 2,
+    "grip": [
+     106,
+     255
+    ],
+    "grip_after": [
+     106,
+     255
+    ],
+    "theta": -7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     32,
+     49,
+     166,
+     351
+    ],
+    "cell_bbox": [
+     30,
+     27,
+     166,
+     351
+    ],
+    "cane_bbox": [
+     30,
+     27,
+     119,
+     275
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 3,
+    "grip": [
+     36,
+     252
+    ],
+    "grip_after": [
+     36,
+     252
+    ],
+    "theta": 7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     23,
+     52,
+     168,
+     349
+    ],
+    "cell_bbox": [
+     23,
+     24,
+     168,
+     349
+    ],
+    "cane_bbox": [
+     23,
+     24,
+     112,
+     272
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 4,
+    "grip": [
+     19,
+     244
+    ],
+    "grip_after": [
+     19,
+     244
+    ],
+    "theta": 7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     9,
+     52,
+     183,
+     346
+    ],
+    "cell_bbox": [
+     6,
+     16,
+     183,
+     346
+    ],
+    "cane_bbox": [
+     6,
+     16,
+     95,
+     264
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 5,
+    "grip": [
+     155,
+     253
+    ],
+    "grip_after": [
+     155,
+     253
+    ],
+    "theta": -7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     24,
+     53,
+     168,
+     350
+    ],
+    "cell_bbox": [
+     24,
+     25,
+     168,
+     350
+    ],
+    "cane_bbox": [
+     79,
+     25,
+     168,
+     273
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 6,
+    "grip": [
+     84,
+     256
+    ],
+    "grip_after": [
+     84,
+     256
+    ],
+    "theta": 7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     26,
+     49,
+     160,
+     352
+    ],
+    "cell_bbox": [
+     26,
+     28,
+     160,
+     352
+    ],
+    "cane_bbox": [
+     71,
+     28,
+     160,
+     276
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 7,
+    "grip": [
+     41,
+     251
+    ],
+    "grip_after": [
+     41,
+     251
+    ],
+    "theta": 7.0,
+    "fit": 1.0,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     17,
+     47,
+     174,
+     351
+    ],
+    "cell_bbox": [
+     17,
+     23,
+     174,
+     351
+    ],
+    "cane_bbox": [
+     28,
+     23,
+     117,
+     271
+    ],
+    "body_pixel_identical": null
+   }
+  ]
+ },
+ "attack2": {
+  "sha256": "5F3E4B036598034010CAF9A5058151B5901153217FB5154FD7DC231082569B58",
+  "dirs": [
+   {
+    "dir": 0,
+    "grip": [
+     169,
+     240
+    ],
+    "grip_after": [
+     167,
+     240
+    ],
+    "theta": -100.0,
+    "fit": 0.639,
+    "shift": [
+     -2,
+     0
+    ],
+    "idle_bbox": [
+     7,
+     46,
+     185,
+     346
+    ],
+    "cell_bbox": [
+     7,
+     46,
+     190,
+     346
+    ],
+    "cane_bbox": [
+     42,
+     227,
+     190,
+     299
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 1,
+    "grip": [
+     150,
+     250
+    ],
+    "grip_after": [
+     150,
+     250
+    ],
+    "theta": -100.0,
+    "fit": 0.801,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     18,
+     47,
+     175,
+     351
+    ],
+    "cell_bbox": [
+     8,
+     47,
+     176,
+     351
+    ],
+    "cane_bbox": [
+     8,
+     237,
+     176,
+     313
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 2,
+    "grip": [
+     106,
+     255
+    ],
+    "grip_after": [
+     108,
+     255
+    ],
+    "theta": -100.0,
+    "fit": 0.626,
+    "shift": [
+     2,
+     0
+    ],
+    "idle_bbox": [
+     32,
+     49,
+     166,
+     351
+    ],
+    "cell_bbox": [
+     2,
+     49,
+     166,
+     351
+    ],
+    "cane_bbox": [
+     2,
+     242,
+     132,
+     314
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 3,
+    "grip": [
+     36,
+     252
+    ],
+    "grip_after": [
+     36,
+     252
+    ],
+    "theta": 100.0,
+    "fit": 0.864,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     23,
+     52,
+     168,
+     349
+    ],
+    "cell_bbox": [
+     8,
+     52,
+     189,
+     349
+    ],
+    "cane_bbox": [
+     8,
+     238,
+     189,
+     320
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 4,
+    "grip": [
+     171,
+     245
+    ],
+    "grip_after": [
+     169,
+     245
+    ],
+    "theta": -100.0,
+    "fit": 0.639,
+    "shift": [
+     -2,
+     0
+    ],
+    "idle_bbox": [
+     9,
+     52,
+     183,
+     346
+    ],
+    "cell_bbox": [
+     9,
+     52,
+     190,
+     346
+    ],
+    "cane_bbox": [
+     44,
+     232,
+     190,
+     304
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 5,
+    "grip": [
+     155,
+     253
+    ],
+    "grip_after": [
+     155,
+     253
+    ],
+    "theta": -100.0,
+    "fit": 0.863,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     24,
+     53,
+     168,
+     350
+    ],
+    "cell_bbox": [
+     2,
+     53,
+     183,
+     350
+    ],
+    "cane_bbox": [
+     2,
+     239,
+     183,
+     321
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 6,
+    "grip": [
+     84,
+     256
+    ],
+    "grip_after": [
+     82,
+     256
+    ],
+    "theta": 100.0,
+    "fit": 0.627,
+    "shift": [
+     -2,
+     0
+    ],
+    "idle_bbox": [
+     26,
+     49,
+     160,
+     352
+    ],
+    "cell_bbox": [
+     26,
+     49,
+     190,
+     352
+    ],
+    "cane_bbox": [
+     58,
+     243,
+     190,
+     315
+    ],
+    "body_pixel_identical": null
+   },
+   {
+    "dir": 7,
+    "grip": [
+     164,
+     232
+    ],
+    "grip_after": [
+     164,
+     232
+    ],
+    "theta": -100.0,
+    "fit": 0.803,
+    "shift": [
+     0,
+     0
+    ],
+    "idle_bbox": [
+     17,
+     47,
+     174,
+     351
+    ],
+    "cell_bbox": [
+     17,
+     47,
+     190,
+     351
+    ],
+    "cane_bbox": [
+     21,
+     219,
+     190,
+     295
+    ],
+    "body_pixel_identical": null
+   }
+  ]
+ }
+}
