@@ -226,6 +226,10 @@ void DisplayMapObject( LPMAPOBJECT mo )
 	switch( mo->animationType )		
 	{									
 	case OBJECTANI_NO			:	
+		/* GM map-editor F freeze: ReplayObjectOps() stores the original 1_* type in status; keep drawing the base frame under the chosen overlay frame. */
+		if( mo->status == OBJECTANI_1_LOOP || mo->status == OBJECTANI_1_RETURNLOOP )
+			PutCompressedImage( mx, my, fsp );
+		/* fall through */
 	case OBJECTANI_RETURNLOOP	:	
 	case OBJECTANI_LOOP			:	
 	case OBJECTANI_TOGGLE_ANI	:	switch( mo->attr1 & 0x0003)

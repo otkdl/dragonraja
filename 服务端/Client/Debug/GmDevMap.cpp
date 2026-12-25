@@ -73,6 +73,9 @@ int g_cursorX = -1, g_cursorY = -1;
 int g_dragBtn = 0; // 1 left, 2 right
 int g_dragSx = 0, g_dragSy = 0, g_dragEx = 0, g_dragEy = 0;
 int g_selObj = -1;
+// OBJECT FIX (selection): set by SendObjectCmd for F/M/R so replay preserves
+// the current selection instead of re-selecting the last A object.
+static bool g_objKeepSel = false;
 int g_selWarp = -1;
 char g_enterMap[40] = {0};
 LPCHARACTER g_enterHero = NULL;
@@ -430,6 +433,12 @@ unsigned long long TileBitsOf(const TILE &t)
 
 void ReplayObjectOps()
 {
+    // OBJECT FIX (selection): previously every A line overwrote g_selObj, so
+    // after any mutation resync (F/M/R/...) the selection jumped to the last A
+    // object and a following F/M/E acted on the wrong object when several A
+    // objects exist.  Collect the last A here; F/M/R keep the current selection
+    // across replay (g_objKeepSel), all other paths keep the old auto-select.
+    int lastA = -1;
     for (size_t k = 0; k < g_objLines.size(); ++k)
     {
         const std::string &line = g_objLines[k];
@@ -461,7 +470,15 @@ void ReplayObjectOps()
                     if (val < 0) val = 0;
                     if (val >= total) val = total - 1;
                     Mo[idx].curframe = (char)val;
-                    Mo[idx].animationType = 0; // freeze so the chosen frame stays visible
+                    // OBJECT FIX (F): freeze on the chosen frame.  OBJECTANI_NO (1)
+                    // is "no animation"; 0 matches no case in DisplayMapObject() and
+                    // therefore drew nothing.  For base+overlay (1_*) objects remember
+                    // the original type in the otherwise unused status byte so
+                    // DisplayMapObject() still draws the base frame underneath.
+                    BYTE was = Mo[idx].animationType;
+                    if (was == OBJECTANI_1_LOOP || was == OBJECTANI_1_RETURNLOOP) Mo[idx].status = was;
+                    else if (was != OBJECTANI_NO) Mo[idx].status = 0;
+                    Mo[idx].animationType = (BYTE)OBJECTANI_NO; // freeze so the chosen frame stays visible
                 }
             }
             continue;
@@ -495,6 +512,29 @@ void ReplayObjectOps()
             mo.id = (WORD)nid;
             mo.x = px;
             mo.y = py;
+            // OBJECT FIX (A): DisplayMapObject() only draws animationType 1..6;
+            // the zero-initialised 0 matched no case, so a placed object was
+            // never drawn (only the editor's marker/ghost).  Use a real draw
+            // layer + OBJECTANI_NO(1) by default, and when this CSP is already on
+            // the base map copy an instance's attr/attr1/animationType so the new
+            // object looks/animates like existing instances (e.g. 1_LOOP campfire
+            // = base frame + flame overlay frames).
+            BYTE anim = (BYTE)OBJECTANI_NO, attr = OBJECTATTR_FRONT_ABOVE, attr1 = OBJECTSPRITE_NORMAL;
+            for (int bi = 0; bi < g_baseObjCount; ++bi)
+            {
+                if (g_baseMo[bi].id != (WORD)nid) continue;
+                BYTE ba = g_baseMo[bi].attr, bn = g_baseMo[bi].animationType;
+                if ((ba == OBJECTATTR_BACK_ABOVE || ba == OBJECTATTR_BACK_BELOW || ba == OBJECTATTR_FRONT_ABOVE) &&
+                    bn >= OBJECTANI_NO && bn <= OBJECTANI_TOGGLE_ANI)
+                {
+                    attr = ba; attr1 = g_baseMo[bi].attr1; anim = bn;
+                    break;
+                }
+            }
+            mo.attr = attr;
+            mo.attr1 = attr1;
+            mo.attr2 = 0;
+            mo.animationType = anim;
             mo.curframe = 0;
             mo.anidir = 0;
             mo.objectoritem = 0;
@@ -502,7 +542,7 @@ void ReplayObjectOps()
             mo.offy = 0;
             Mo[idx] = mo;
             TotalMapObject++;
-            g_selObj = idx;
+            lastA = idx;
             continue;
         }
         if (sscanf(line.c_str(), "%*c %d %d %d", &a, &b, &c) < 3) continue;
@@ -521,6 +561,10 @@ void ReplayObjectOps()
             }
         }
     }
+    // Usually auto-select the last A object (old behaviour: enter, A, C, D,
+    // revert).  F/M/R keep the user's current selection instead of snapping to
+    // the last A object, so chained operations act on the object they chose.
+    if (!g_objKeepSel && lastA >= 0 && lastA < (int)TotalMapObject) g_selObj = lastA;
 }
 
 bool ResetRuntimeFromBase()
@@ -668,6 +712,9 @@ void SendMutation(unsigned short op, const char *payload)
     if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return; }
     if (g_syncing) { SetStatus("地图 overlay 同步中，请稍候…"); return; }
     if (!g_syncComplete) { SetStatus("地图 overlay 尚未同步完成"); return; }
+    // Non-object ops (tile/attr/warp/revert/...) return to the old auto-select
+    // rule; only object F/M/R keep the explicit selection across replay.
+    if (op != GMDEV_MAP_OP_OBJ) g_objKeepSel = false;
     const GmDevConfig &cfg = GmDevGetConfig();
     unsigned char buf[sizeof(GmDevMapReqHeader) + GMDEV_MAP_HMAC_SIZE + GMDEV_MAP_MAX_DATA];
     unsigned int nonce = NextNonce();
@@ -702,6 +749,7 @@ bool EnsureEnter()
     g_brush = 3;
     g_dragBtn = 0;
     g_selObj = -1;
+    g_objKeepSel = false;
     g_selWarp = -1;
     g_tileSrcX = g_tileSrcY = -1;
     g_placeObjId = 0;
@@ -767,6 +815,9 @@ void SendGround(int x0, int y0, int x1, int y1, int back)
 
 void SendObjectCmd(const char *cmd)
 {
+    // F/M/R operate on the object the user selected: keep that selection after
+    // the ACK resync.  A/C/D keep the historical "select last A" behaviour.
+    g_objKeepSel = (cmd && (cmd[0] == 'F' || cmd[0] == 'M' || cmd[0] == 'R'));
     SendMutation(GMDEV_MAP_OP_OBJ, cmd);
 }
 
