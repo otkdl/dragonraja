@@ -4490,6 +4490,9 @@ bool GmDevMapOnKeyDown(WPARAM wParam, LPARAM lParam)
     if (wParam == 'Z')
     {
         const bool all = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        Trace("key Z all=%d pending=%d syncing=%d syncComplete=%d tileSearch=%d",
+              all ? 1 : 0, g_pending ? 1 : 0, g_syncing ? 1 : 0, g_syncComplete ? 1 : 0,
+              (g_mode == MODE_TILE && g_tilePanelSearchFocus) ? 1 : 0);
         if (g_pending) { SetStatus("请稍候，上一个请求仍在等待回执…"); return true; }
         SendMutation(GMDEV_MAP_OP_REVERT, all ? "all" : "last");
         return true;
@@ -4550,7 +4553,14 @@ bool GmDevMapMouse(UINT message, int lx, int ly)
     if (g_mode == MODE_WARP && lx >= WP_X && ly >= 122) return WarpPanelMouse(message, lx, ly);
     // MAP-EDITOR-V2 (B): camera-speed slider lives on the HUD title row; it is
     // hit-tested before map buttons/drawing in every mode so it never paints.
-    if (CamSpeedMouse(message, lx, ly)) return true;
+    if (CamSpeedMouse(message, lx, ly))
+    {
+        // A click on the HUD slider is outside the brush panel: drop the
+        // search text focus so Z/Tab/letters go back to the editor shortcuts
+        // (otherwise Z would be typed into the still-focused search box).
+        if (message == WM_LBUTTONDOWN) g_tilePanelSearchFocus = false;
+        return true;
+    }
     // MAP-EDITOR-V2 (A): persistent tile brush panel.  While a drag-paint is in
     // progress (g_dragBtn != 0) mouse events bypass the panel so the stroke can
     // finish anywhere; otherwise the panel consumes hits inside its rect only.
@@ -4709,6 +4719,16 @@ void GmDevMapTick()
         ClearObjectBase();
         return;
     }
+    // MAP-EDITOR-V2 P0 (focus): keep keyboard focus on the game main window for
+    // as long as the editor is open.  Clicking the HUD / speed slider / panels,
+    // or an IME / edit child holding focus, could otherwise leave the OS focus
+    // away from g_hwndMain, so Z / Shift+Z / Tab / letter keys were swallowed
+    // before GmDevMapOnKeyDown ever saw them (v3: first Z did nothing, while a
+    // later Z reached the game's DirectInput quick keys instead).  Only re-take
+    // focus while we are the foreground window, so we never steal it from the
+    // user's other applications.
+    if (GetForegroundWindow() == g_hwndMain && GetFocus() != g_hwndMain)
+        SetFocus(g_hwndMain);
     if (g_MapBuildEpoch != g_enterMapEpoch)
     {
         // Same-map MapMove also reloads MapBuild()+LoadTOI(); re-apply the overlay.
