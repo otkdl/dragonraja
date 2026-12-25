@@ -143,7 +143,6 @@ void RenderPicker(HDC hdc, const drt::RGB565View &v);
 HBITMAP PickerThumb(int kind, int id);
 void PickerDrawThumb(HDC hdc, const drt::RGB565View &v, int kind, int id, int lx, int ly, int size);
 void PickTile(int tx, int ty);
-void EditorSwitchMode(int mode);
 void SpawnApplyMonster(int npc);
 void SpawnApplyNewMonster(int npc);
 unsigned char g_noAttack[kMaxDim][kMaxDim];
