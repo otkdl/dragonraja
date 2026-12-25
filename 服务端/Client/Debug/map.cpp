@@ -454,11 +454,7 @@ void  MapDisplay( int nType )
 		mapx = Mapx / TILE_SIZE;
 		displayPoint_X = mapx * TILE_SIZE - Mapx;
 		mapTileWidth = SCREEN_WIDTH;
-		mapy = Mapy / TILE_SIZE;
-		displayPoint_Y = mapy * TILE_SIZE - Mapy;
-		mapTileHeight = GAME_SCREEN_YSIZE;
 		temp_X = mapx;
-		temp_Y = mapy;
 	}
 	else
 #endif
@@ -482,6 +478,20 @@ void  MapDisplay( int nType )
 	}
 	temp_X			= mapx;
 	
+#ifdef GM_DEV_BUILD
+	// M4b-fix2: the vertical camera chain below must not overwrite the panned
+	// pixel origin (Mapx/Mapy).  M4b-fix guarded only the g_Map.oX chain, so
+	// g_Map.oY kept resetting mapy/displayPoint_Y/mapTileHeight and the ground
+	// stayed on the old rows while entities/overlays panned vertically.
+	if (GmDevMapActive())
+	{
+		mapy = Mapy / TILE_SIZE;
+		displayPoint_Y = mapy * TILE_SIZE - Mapy;
+		mapTileHeight = GAME_SCREEN_YSIZE;
+		temp_Y = mapy;
+	}
+	else
+#endif
 	if(g_Map.oY==0)
 	{
 		mapy		 = g_Map.y;

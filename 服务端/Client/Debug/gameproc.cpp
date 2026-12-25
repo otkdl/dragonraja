@@ -1094,6 +1094,33 @@ void MouseProc( void )
 
 	Mox =  Mapx + g_pointMouseX;
 	Moy =  Mapy + g_pointMouseY;
+#ifdef GM_DEV_BUILD
+	// M4b-fix2: MouseProc runs every frame and is where Mapx/Mapy (and the GM
+	// camera) are refreshed. While the editor pans with the arrow keys the
+	// mouse does not move, so GmDevMapMouse() is never called and the editor's
+	// hovered tile (HUD ¹â±ê, brush preview, A/N/Delete targets) stayed on the
+	// old world tile. Replay a synthetic WM_MOUSEMOVE for the current pointer
+	// position whenever the camera changes (or the editor just became active).
+	// GmDevMapMouse() already owns the editor's panel/picker/drag hit rules, so
+	// this keeps exactly the same cursor semantics as a real mouse move.
+	{
+		static int gmCursorMapx = -1, gmCursorMapy = -1;
+		static bool gmCursorWasActive = false;
+		if (GmDevMapActive())
+		{
+			if (!gmCursorWasActive || Mapx != gmCursorMapx || Mapy != gmCursorMapy)
+			{
+				gmCursorWasActive = true;
+				gmCursorMapx = Mapx; gmCursorMapy = Mapy;
+				GmDevMapMouse(WM_MOUSEMOVE, (int)g_pointMouseX, (int)g_pointMouseY);
+			}
+		}
+		else
+		{
+			gmCursorWasActive = false;
+		}
+	}
+#endif
 	
 //	if( AutoAttackFlag )
 ////	{
