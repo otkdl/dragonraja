@@ -21,6 +21,11 @@
 //  * Seedance Santa full body, 8 directions x [walkA, idle, walkB, idle]
 //    gait cycle (walkB is loaded automatically when gm_santa_v2_walkB.rgba
 //    exists; without it walkA is used for both stride halves);
+//  * front (direction 0) battle/attack frames are rebuilt on the idle front
+//    body in gm_santa_v2_{battle,attack1,attack2}.rgba (same hat/beard/face/
+//    torso/proportions, only the candy-cane arm + pose differ); the front
+//    combat draw height is calibrated to the 300px idle body and anchored at
+//    bbox centre like idle, so peace/battle/attack look like one Santa;
 //  * stable per-direction anchor from native idle reference frame and fixed
 //    body height, so native per-frame ox/oy/yl variation cannot move/scale it;
 //  * own soft oval ground shadow (native base shadow is suppressed for the
@@ -497,23 +502,36 @@ void GmDevVisual_DrawSanta(CCharacter *ch, int x, int y, int dir, int sprc)
 	// Per-sheet calibration measured from the art: idle body~300px at65;
 	// battle body~242/bbox247 -> 67; attack1 body229 inside a 303 bbox with
 	// the raised cane -> 86; attack2 lunge body208/bbox208 -> 66.
+	// Front fix (fix/santa-front): direction 0 battle/attack1/attack2 frames are
+	// rebuilt on the idle front body (300 source px tall; only the candy-cane
+	// arm and pose change), so the front uses the idle 65px body calibration for
+	// every combat pose too. Other 7 directions keep their per-pose values.
 	int drawH = targetH;
 	if( g_UseV2 )
 	{
-		switch( pose )
+		if( d == 0 && pose >= 3 )
+			drawH = (int)(65.0 * (double)bh / 300.0 + 0.5); // keep front body at idle height
+		else
 		{
-			case 3: drawH = 67; break;
-			case 4: drawH = 86; break;
-			case 5: drawH = 66; break;
-			case 6: drawH = 66; break;
-			default: drawH = 65; break;
+			switch( pose )
+			{
+				case 3: drawH = 67; break;
+				case 4: drawH = 86; break;
+				case 5: drawH = 66; break;
+				case 6: drawH = 66; break;
+				default: drawH = 65; break;
+			}
 		}
 	}
 	if( drawH < 40 ) drawH = 40;
 	if( drawH > 130 ) drawH = 130;
 	int targetW = (bw > 0 && bh > 0) ? (int)((bw * (double)drawH) / (double)bh + 0.5) : 32;
 	double anchorFrac = 0.5;
-	if( g_UseV2 && pose >= 3 && sheet )
+	// Front combat frames share the idle front body at the same cell coordinates,
+	// so anchor them exactly like idle (bbox centre = body centre) instead of the
+	// cane-widened foot centroid; this keeps the Santa from sliding between
+	// peace and battle/attack and keeps the cane from shifting the body.
+	if( g_UseV2 && pose >= 3 && sheet && d != 0 )
 		anchorFrac = FootCenterFrac(sheet, bounds, col, row);
 
 	// Own soft ground shadow + body; native shadow was skipped in shadow pass.
