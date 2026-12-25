@@ -4,7 +4,7 @@
 **分支 / 工作树：** `fix/santa-style` @ `D:\Dragonraja-worktrees\fix-santa-style`（基于 main `5d298d4`）。
 **新 exe：** `D:\BuildTools\santa-style-unify-build\out\dragonraja-gm.exe`
 **exe SHA-256：** `C7A229B5DE1600CBC8993204C3CBAC4DD7901AC18C30C0BEDAF84C7317205BBE`（4,548,608 bytes，GM_DEV_BUILD，带资源，20.6s，rc=0 / link=0）。
-**提交：** `fix/santa-style` @ `ef7f054152a4d777d75244ca2c633f2e82b9cb91`（父 `5d298d4`）。
+**提交：** `fix/santa-style` @ `2605594fd8ea4b5e5101e6893431f2923b224c08`（父 `5d298d4`）。
 **新资产 / 脚本 / 证据：** `D:\BuildTools\santa-style-unify-assets\`（`out/`、`gen_santa_style_unify.py`、`make_sheets.py`、`verify.py`、`evidence/`、`DEPLOY.md`）；worktree 副本 `docs/santa-style-all/`。
 **时间：** 2026-12-25 22:40–23:05（约 24 分钟）。
 
@@ -130,7 +130,7 @@ build-info-gm.json: gitHead=5d298d4aaf4a845fc25738abcd81ac47762aed4c, gitDirty=t
 
 ## 9. 提交与交付
 
-- 分支：`fix/santa-style`（worktree `D:\Dragonraja-worktrees\fix-santa-style`）；父 `5d298d4`；commit：**`ef7f054152a4d777d75244ca2c633f2e82b9cb91`**（`ef7f054`，24 files: 源码 1 + raw 3 + `docs/santa-style-all/` 20）。
+- 分支：`fix/santa-style`（worktree `D:\Dragonraja-worktrees\fix-santa-style`）；父 `5d298d4`；commit：**`2605594fd8ea4b5e5101e6893431f2923b224c08`**（`2605594`，24 files: 源码 1 + raw 3 + `docs/santa-style-all/` 20）。
 - exe：`D:\BuildTools\santa-style-unify-build\out\dragonraja-gm.exe`，SHA-256 `C7A229B5DE1600CBC8993204C3CBAC4DD7901AC18C30C0BEDAF84C7317205BBE`，4,548,608 bytes。
 - 新资产/脚本/证据：`D:\BuildTools\santa-style-unify-assets\`；worktree 副本 `docs/santa-style-all/`。
 - **未部署共享、未覆盖用户 gm-client、未改 main、未动真实 DB/INI、未做独立 QA（task-97）。**
