@@ -231,5 +231,5 @@ build-info-gm.json: gitHead=aaca9f391e6ea3efffa1bab8414dae345ae4dc34, gitDirty=t
 | gm_santa_v2_attack2.rgba | 同上 | 同上 | `7B8EE784B4F6EFA424B9D35A0AAB8739FB6CFAA4AA61B8450C01E504419F7666` |
 
 - idle/walk/walkB/v1 不部署（未变）；3 个 raw 必须与**新 exe** 一起上线（旧 exe 仍按 bbox 中心锚点，会把新姿态算偏）；部署前备份旧 exe+旧 3 raw。
-- **提交：** 分支 `fix/santa-v2`，worktree `D:\Dragonraja-worktrees\fix-santa-v2`；代码+资产+证据：``a574a49348fe924fd9caed873c4260cc45279ca3`（代码+资产+证据+工具副本）`；本报告：``__C2__`（本报告）`（根 `D:\DragonRajaGM\docs\SANTA-V2报告.md` 同步）。
+- **提交：** 分支 `fix/santa-v2`，worktree `D:\Dragonraja-worktrees\fix-santa-v2`；代码+资产+证据：``a574a49348fe924fd9caed873c4260cc45279ca3`（代码+资产+证据+工具副本）`；本报告：```df4fa0e2f22fbc03420ebbe8de29807d647ace2b``（本报告）`（根 `D:\DragonRajaGM\docs\SANTA-V2报告.md` 同步）。
 - **未部署共享、未改 main/共享 data/用户客户端/DB/INI；未做独立 QA（task-107）。**
