@@ -1,4 +1,14 @@
-﻿# 更新记录
+# 更新记录
+
+## 2026-12-25（F10 地图编辑 UX 增强 / 纵向镜头修复 / Santa 正面修复）
+
+- **合并/发布**：`feature/map-editor-ux-release`（HEAD `bbb03ca`）fast-forward 合入 `main`（原 `a9ade05`）；合并提交 `a4d5998`（纵向修复 `afcd9a6`）、`bbb03ca`（Santa 正面 `e3b4e15`）；无冲突、未改行为；用户脏文件未提交/未覆盖。已推 `otkdl/dragonraja`。
+- **F10 地图编辑 UX**（`047ec38`…`d01f29f`）：六模式隔离；物件 `+ 新增物件` 放置（picker 3209 项、缩略图 80×80/5 行、键盘/滚轮/滚动条导航 → 选中放置 → `Z` 撤销）；地块笔刷库 8166 项（整块 TILE back+front+roof、分类/搜索/64×64 预览、落笔/拖涂/右键吸取/撤销与恢复全部按钮）；新增 `tools/tilebrush` 生成/校验脚本；T 第 7 段旧服务端兼容。
+- **F10 纵向镜头修复**（`afcd9a6`）：编辑模式 `MapDisplay` / `smallmap_CalcOrder` front 层改用 `Mapx/Mapy` 相机范围，上下移镜头时地面/屋顶/前景/属性/物件/NPC/光标格同步，退出回正。
+- **Santa 正面修复**（`e3b4e15`）：重建 dir0 battle/attack 帧（基于 idle 身体）并校准 dir0 战斗 drawH/锚点，修正面战斗/攻击错位；`gm_santa_v2_battle/attack1/attack2.rgba` 更新。
+- **共享部署（2026-12-25）**：GM 客户端 `9E5C35B901249E3F6CEEA76A03E2441A083DD451E48193795E799D4EEB189C5C`（4,550,144 B）；98 图 Map `FDC35935ABB83996E976AAE27E51143239FF9BD3E463460606D47CDB13923BB1`（1,754,624 B，ODBC 版，4 运行图已重启）；笔刷库 `gm-tilebrush.tsv` 353,262 B `B0964249…` + 8166 BMP；Santa 3 raw battle `A3E94356…`/attack1 `4A7EFC7B…`/attack2 `2E613ABA…`。
+- **备份（全部保留）**：旧客户端 `633D4E45…`、旧 Map `3FC20136…`、旧 Santa `BFCE0C1C…`/`8BAE6B7E…`/`1E0D4C19…`；位置 `D:\DragonRajaServer\backups\batch-20261225\` 与 `D:\DragonRajaGM\gm-client\dragonraja-gm.exe.633D4E45-uxpre.bak`。
+- **QA**：最终独立 QA `D:\BuildTools\qa-batch\REPORT-map-ux-final.md` **通过（非阻断）**；部署/回滚记录 `D:\DragonRajaGM\docs\MAP-UX-INTEGRATE-DEPLOY.md`；发布说明 [docs/F10-地图编辑UX增强与Santa正面修复-发布说明.md](docs/F10-地图编辑UX增强与Santa正面修复-发布说明.md)。残余：最终版边界补绘未重跑、T 第 7 段源格稳定性、Santa 全方向沿用 task-93、Shift+Z 最终 audit、隔离 quick8 overlay 9 格 A 残留（非共享）、LoadEffect 一次性异常未复现；均非阻断。
 
 ## 2026-12-25（新需求批次：悬停等级 / 倍率 100 倍 / 缩略图 / Help / NPC 原型 / 佣兵首切）
 

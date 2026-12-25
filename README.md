@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="docs/images/dragonraja-logo.png" width="420" alt="DragonRaja 龙族 logo"/>
 </p>
 
@@ -15,9 +15,20 @@
 
 <img src="docs/images/dragonraja-game-home.png" alt="真实 DragonRaja 游戏画面：自绘圣诞老人、[GM] 与原生 [龙族官方] 并存" width="100%"/>
 
-更新日期：2026-12-24。本仓库提供游戏客户端、服务端源码和MySQL数据库安装文件。
+更新日期：2026-12-25。本仓库提供游戏客户端、服务端源码和MySQL数据库安装文件。
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
+
+## 2026-12-25 · F10 地图编辑 UX 增强与 Santa 正面修复
+
+已合入 `main`（`bbb03ca`，自 `a9ade05` fast-forward）并部署共享，最终独立 QA **通过（非阻断）**：
+
+- **F10 地图编辑 UX**：六模式隔离；`+ 新增物件` → 3209 项 picker（80×80 缩略图、5 行、键盘/滚轮/滚动条导航）→ 放置 → `Z` 撤销；地块模式 `E` 打开 8166 项整块 TILE 笔刷库（分类/搜索/预览/落笔/拖涂/右键吸取/撤销恢复按钮）；T 第 7 段旧服务端兼容。
+- **纵向镜头修复**：F10 上下移镜头时地面/屋顶/前景/属性叠加/物件/NPC/光标格同步移动，退出回正。
+- **Santa 正面修复**：dir0 战斗/攻击帧按 idle 身体重建并校准 drawH/锚点。
+- **共享部署**：GM 客户端 `9E5C35B9…`、98 图 Map `FDC35935…`（ODBC 版，4 运行图已重启）、笔刷库 8166 项/`B0964249…`、Santa 3 raw `A3E94356…`/`4A7EFC7B…`/`2E613ABA…`；旧客户端 `633D4E45…`、旧 Map `3FC20136…`、旧 Santa 3 raw 均有备份（`D:\DragonRajaServer\backups\batch-20261225\`、`gm-client\*.uxpre.bak`）。
+- **QA**：`D:\BuildTools\qa-batch\REPORT-map-ux-final.md`（通过、非阻断）；部署/回滚：`D:\DragonRajaGM\docs\MAP-UX-INTEGRATE-DEPLOY.md`；残余（非阻断）：最终版边界补绘未重跑、T 第 7 段源格稳定性、Santa 全方向沿用 task-93、Shift+Z 最终 audit、隔离 quick8 overlay 9 格 A 未清、1920/F11/IME/长时挂机未覆盖。
+- 发布说明与提交范围：[F10 地图编辑 UX 增强与 Santa 正面修复发布说明](docs/F10-地图编辑UX增强与Santa正面修复-发布说明.md)。
 
 ## 2026-12-24 · GM 圣诞增强版
 
