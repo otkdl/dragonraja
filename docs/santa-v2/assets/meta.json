@@ -1,0 +1,1411 @@
+{
+ "config": {
+  "name": "santa",
+  "prefix": "gm_santa_v2_",
+  "source_dir": "D:/DragonRajaClient/data",
+  "out_dir": "D:/BuildTools/santa-v2-assets/out",
+  "cell": [
+   192,
+   384
+  ],
+  "grid": [
+   4,
+   2
+  ],
+  "states": [
+   "idle",
+   "walk",
+   "walkB",
+   "battle",
+   "attack1",
+   "attack2"
+  ],
+  "copy_states": [
+   "idle",
+   "walk",
+   "walkB"
+  ],
+  "generate_states": [
+   "battle",
+   "attack1",
+   "attack2"
+  ],
+  "alpha_bounds": 8,
+  "foot_band_pct": 0.14,
+  "foot_min_band": 8,
+  "foot_alpha": 64,
+  "ankle_pct": 0.12,
+  "head_top_frac": 0.32,
+  "head_margin": 4,
+  "hand_rx": 15.0,
+  "hand_ry": 17.0,
+  "hand": [
+   [
+    22,
+    240
+   ],
+   [
+    150,
+    250
+   ],
+   [
+    106,
+    255
+   ],
+   [
+    36,
+    252
+   ],
+   [
+    19,
+    244
+   ],
+   [
+    155,
+    253
+   ],
+   [
+    84,
+    256
+   ],
+   [
+    41,
+    251
+   ]
+  ],
+  "facing": [
+   0.0,
+   0.7,
+   1.0,
+   0.7,
+   0.0,
+   -0.7,
+   -1.0,
+   -0.7
+  ],
+  "cane": {
+   "white": [
+    245,
+    236,
+    219
+   ],
+   "red": [
+    201,
+    45,
+    38
+   ],
+   "line": [
+    82,
+    31,
+    25
+   ],
+   "width": 13.5,
+   "hook_r": 20.0,
+   "hook_drop": 0.86
+  },
+  "poses": {
+   "battle": {
+    "layer": "behind",
+    "shear_facing": 3.0,
+    "shear_base": 1.0,
+    "sy": 0.995,
+    "cane": {
+     "mode": "hat_plus",
+     "above_hat": 0,
+     "tilt_to_center": 0.25,
+     "B": 42
+    }
+   },
+   "attack1": {
+    "layer": "behind",
+    "shear_facing": -10.0,
+    "shear_base": -4.0,
+    "sy": 1.03,
+    "cane": {
+     "mode": "hat_plus",
+     "above_hat": 28,
+     "tilt_to_center": 0.92,
+     "B": 10
+    }
+   },
+   "attack2": {
+    "layer": "front",
+    "lean_mode": "sweep",
+    "shear": 13.0,
+    "sy": 0.93,
+    "cane": {
+     "mode": "low_sweep",
+     "dx": [
+      100,
+      -108,
+      53,
+      78,
+      74,
+      -72,
+      -48,
+      68
+     ],
+     "gap_bottom": 8,
+     "B": 8,
+     "min_dy": 44
+    }
+   }
+  }
+ },
+ "idle": [
+  {
+   "dir": 0,
+   "bbox": [
+    7,
+    46,
+    185,
+    346
+   ],
+   "foot_cx": 96.0,
+   "foot_x": [
+    39,
+    152
+   ],
+   "body_cx": 96.0
+  },
+  {
+   "dir": 1,
+   "bbox": [
+    18,
+    47,
+    175,
+    351
+   ],
+   "foot_cx": 88.0,
+   "foot_x": [
+    37,
+    138
+   ],
+   "body_cx": 96.5
+  },
+  {
+   "dir": 2,
+   "bbox": [
+    32,
+    49,
+    166,
+    351
+   ],
+   "foot_cx": 87.5,
+   "foot_x": [
+    49,
+    125
+   ],
+   "body_cx": 99.0
+  },
+  {
+   "dir": 3,
+   "bbox": [
+    23,
+    52,
+    168,
+    349
+   ],
+   "foot_cx": 92.0,
+   "foot_x": [
+    43,
+    140
+   ],
+   "body_cx": 95.5
+  },
+  {
+   "dir": 4,
+   "bbox": [
+    9,
+    52,
+    183,
+    346
+   ],
+   "foot_cx": 96.5,
+   "foot_x": [
+    43,
+    149
+   ],
+   "body_cx": 96.0
+  },
+  {
+   "dir": 5,
+   "bbox": [
+    24,
+    53,
+    168,
+    350
+   ],
+   "foot_cx": 100.0,
+   "foot_x": [
+    51,
+    148
+   ],
+   "body_cx": 96.0
+  },
+  {
+   "dir": 6,
+   "bbox": [
+    26,
+    49,
+    160,
+    352
+   ],
+   "foot_cx": 104.5,
+   "foot_x": [
+    66,
+    142
+   ],
+   "body_cx": 93.0
+  },
+  {
+   "dir": 7,
+   "bbox": [
+    17,
+    47,
+    174,
+    351
+   ],
+   "foot_cx": 104.0,
+   "foot_x": [
+    53,
+    154
+   ],
+   "body_cx": 95.5
+  }
+ ],
+ "states": {
+  "idle": {
+   "copied": true,
+   "sha256": "BD87019268940FDB44EA6729E352F2D4233EB2163310E6F0699994DB1D559B43"
+  },
+  "walk": {
+   "copied": true,
+   "sha256": "938A854A8E0A23346497BFEBB7714B8359EFAB14FE2A4A7B89766F07E3D5793C"
+  },
+  "walkB": {
+   "copied": true,
+   "sha256": "395B130E7B4F75B3734E19068F7D9A271AA83C860FF12E8591AF012A844D2795"
+  },
+  "battle": {
+   "sha256": "BE0DCB010A3D0061F2B6336ECD50A80CE4B7A240CEB6CE42DFC773C208983AFB",
+   "dirs": [
+    {
+     "dir": 0,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": 1.0,
+     "sy": 0.995,
+     "grip": [
+      22.27,
+      240.35
+     ],
+     "glove_src": [
+      22,
+      240
+     ],
+     "cane": {
+      "cane_bbox": [
+       7,
+       37,
+       91,
+       294
+      ],
+      "theta": 5.44,
+      "A": 174.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 100,
+      "h": 273,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      7,
+      39,
+      186,
+      346
+     ],
+     "idle_bbox": [
+      7,
+      46,
+      185,
+      346
+     ],
+     "foot_cx": 96.0,
+     "idle_foot_cx": 96.0,
+     "anchor_frac": 0.497207
+    },
+    {
+     "dir": 1,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": 3.1,
+     "sy": 0.995,
+     "grip": [
+      150.75,
+      250.32
+     ],
+     "glove_src": [
+      150,
+      250
+     ],
+     "cane": {
+      "cane_bbox": [
+       87,
+       37,
+       165,
+       304
+      ],
+      "theta": -3.82,
+      "A": 183.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 94,
+      "h": 283,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      19,
+      39,
+      177,
+      351
+     ],
+     "idle_bbox": [
+      18,
+      47,
+      175,
+      351
+     ],
+     "foot_cx": 88.0,
+     "idle_foot_cx": 88.0,
+     "anchor_frac": 0.436709
+    },
+    {
+     "dir": 2,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": 4.0,
+     "sy": 0.995,
+     "grip": [
+      106.9,
+      255.3
+     ],
+     "glove_src": [
+      106,
+      255
+     ],
+     "cane": {
+      "cane_bbox": [
+       54,
+       38,
+       120,
+       310
+      ],
+      "theta": -0.55,
+      "A": 186.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 82,
+      "h": 288,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      33,
+      40,
+      169,
+      351
+     ],
+     "idle_bbox": [
+      32,
+      49,
+      166,
+      351
+     ],
+     "foot_cx": 87.5,
+     "idle_foot_cx": 87.5,
+     "anchor_frac": 0.400735
+    },
+    {
+     "dir": 3,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": 3.1,
+     "sy": 0.995,
+     "grip": [
+      36.72,
+      252.31
+     ],
+     "glove_src": [
+      36,
+      252
+     ],
+     "cane": {
+      "cane_bbox": [
+       21,
+       43,
+       102,
+       307
+      ],
+      "theta": 4.21,
+      "A": 180.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 96,
+      "h": 280,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      23,
+      45,
+      170,
+      349
+     ],
+     "idle_bbox": [
+      23,
+      52,
+      168,
+      349
+     ],
+     "foot_cx": 92.0,
+     "idle_foot_cx": 92.0,
+     "anchor_frac": 0.469388
+    },
+    {
+     "dir": 4,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": 1.0,
+     "sy": 0.995,
+     "grip": [
+      19.26,
+      244.33
+     ],
+     "glove_src": [
+      19,
+      244
+     ],
+     "cane": {
+      "cane_bbox": [
+       4,
+       43,
+       89,
+       298
+      ],
+      "theta": 5.72,
+      "A": 172.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 101,
+      "h": 271,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      6,
+      45,
+      184,
+      346
+     ],
+     "idle_bbox": [
+      9,
+      52,
+      183,
+      346
+     ],
+     "foot_cx": 96.5,
+     "idle_foot_cx": 96.5,
+     "anchor_frac": 0.508427
+    },
+    {
+     "dir": 5,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": -1.1,
+     "sy": 0.995,
+     "grip": [
+      154.74,
+      253.31
+     ],
+     "glove_src": [
+      155,
+      253
+     ],
+     "cane": {
+      "cane_bbox": [
+       90,
+       43,
+       170,
+       307
+      ],
+      "theta": -4.2,
+      "A": 180.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 96,
+      "h": 280,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      23,
+      45,
+      168,
+      350
+     ],
+     "idle_bbox": [
+      24,
+      53,
+      168,
+      350
+     ],
+     "foot_cx": 100.0,
+     "idle_foot_cx": 100.0,
+     "anchor_frac": 0.531034
+    },
+    {
+     "dir": 6,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": -2.0,
+     "sy": 0.995,
+     "grip": [
+      83.55,
+      256.3
+     ],
+     "glove_src": [
+      84,
+      256
+     ],
+     "cane": {
+      "cane_bbox": [
+       72,
+       38,
+       138,
+       311
+      ],
+      "theta": 0.65,
+      "A": 187.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 82,
+      "h": 289,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      24,
+      40,
+      160,
+      352
+     ],
+     "idle_bbox": [
+      26,
+      49,
+      160,
+      352
+     ],
+     "foot_cx": 104.5,
+     "idle_foot_cx": 104.5,
+     "anchor_frac": 0.591912
+    },
+    {
+     "dir": 7,
+     "state": "battle",
+     "layer": "behind",
+     "lean_x": -1.1,
+     "sy": 0.995,
+     "grip": [
+      40.74,
+      251.32
+     ],
+     "glove_src": [
+      41,
+      251
+     ],
+     "cane": {
+      "cane_bbox": [
+       26,
+       37,
+       105,
+       305
+      ],
+      "theta": 3.84,
+      "A": 184.3,
+      "B": 42.0,
+      "R": 20.0,
+      "w": 95,
+      "h": 284,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      16,
+      39,
+      174,
+      351
+     ],
+     "idle_bbox": [
+      17,
+      47,
+      174,
+      351
+     ],
+     "foot_cx": 104.0,
+     "idle_foot_cx": 104.0,
+     "anchor_frac": 0.556962
+    }
+   ]
+  },
+  "attack1": {
+   "sha256": "650ED5CFFD30FD5260D8CA2EA95B9DD340FEF15871C645FB826C227A7E9895A0",
+   "dirs": [
+    {
+     "dir": 0,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": -4.0,
+     "sy": 1.03,
+     "grip": [
+      20.94,
+      237.9
+     ],
+     "glove_src": [
+      22,
+      240
+     ],
+     "cane": {
+      "cane_bbox": [
+       6,
+       23,
+       134,
+       259
+      ],
+      "theta": 18.3,
+      "A": 199.9,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 144,
+      "h": 252,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      5,
+      25,
+      184,
+      346
+     ],
+     "idle_bbox": [
+      7,
+      46,
+      185,
+      346
+     ],
+     "foot_cx": 96.0,
+     "idle_foot_cx": 96.0,
+     "anchor_frac": 0.50838
+    },
+    {
+     "dir": 1,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": -11.0,
+     "sy": 1.03,
+     "grip": [
+      147.33,
+      248.05
+     ],
+     "glove_src": [
+      150,
+      250
+     ],
+     "cane": {
+      "cane_bbox": [
+       54,
+       16,
+       162,
+       270
+      ],
+      "theta": -11.78,
+      "A": 209.1,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 124,
+      "h": 270,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      13,
+      18,
+      172,
+      351
+     ],
+     "idle_bbox": [
+      18,
+      47,
+      175,
+      351
+     ],
+     "foot_cx": 89.0,
+     "idle_foot_cx": 88.0,
+     "anchor_frac": 0.471698
+    },
+    {
+     "dir": 2,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": -14.0,
+     "sy": 1.03,
+     "grip": [
+      102.84,
+      253.2
+     ],
+     "glove_src": [
+      106,
+      255
+     ],
+     "cane": {
+      "cane_bbox": [
+       48,
+       10,
+       115,
+       275
+      ],
+      "theta": -0.87,
+      "A": 212.2,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 83,
+      "h": 281,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      28,
+      12,
+      156,
+      351
+     ],
+     "idle_bbox": [
+      32,
+      49,
+      166,
+      351
+     ],
+     "foot_cx": 88.5,
+     "idle_foot_cx": 87.5,
+     "anchor_frac": 0.464844
+    },
+    {
+     "dir": 3,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": -11.0,
+     "sy": 1.03,
+     "grip": [
+      33.43,
+      250.17
+     ],
+     "glove_src": [
+      36,
+      252
+     ],
+     "cane": {
+      "cane_bbox": [
+       19,
+       24,
+       136,
+       272
+      ],
+      "theta": 14.62,
+      "A": 206.2,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 133,
+      "h": 264,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      19,
+      26,
+      164,
+      349
+     ],
+     "idle_bbox": [
+      23,
+      52,
+      168,
+      349
+     ],
+     "foot_cx": 92.0,
+     "idle_foot_cx": 92.0,
+     "anchor_frac": 0.503448
+    },
+    {
+     "dir": 4,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": -4.0,
+     "sy": 1.03,
+     "grip": [
+      17.97,
+      241.99
+     ],
+     "glove_src": [
+      19,
+      244
+     ],
+     "cane": {
+      "cane_bbox": [
+       3,
+       33,
+       132,
+       263
+      ],
+      "theta": 19.23,
+      "A": 194.0,
+      "B": 9.8,
+      "R": 19.6,
+      "w": 144,
+      "h": 245,
+      "fit": 0.98
+     },
+     "curl": 1,
+     "body_bbox": [
+      5,
+      35,
+      182,
+      346
+     ],
+     "idle_bbox": [
+      9,
+      52,
+      183,
+      346
+     ],
+     "foot_cx": 96.5,
+     "idle_foot_cx": 96.5,
+     "anchor_frac": 0.516949
+    },
+    {
+     "dir": 5,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": 3.0,
+     "sy": 1.03,
+     "grip": [
+      155.7,
+      251.17
+     ],
+     "glove_src": [
+      155,
+      253
+     ],
+     "cane": {
+      "cane_bbox": [
+       55,
+       25,
+       170,
+       273
+      ],
+      "theta": -14.05,
+      "A": 206.2,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 131,
+      "h": 264,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      25,
+      27,
+      170,
+      350
+     ],
+     "idle_bbox": [
+      24,
+      53,
+      168,
+      350
+     ],
+     "foot_cx": 100.0,
+     "idle_foot_cx": 100.0,
+     "anchor_frac": 0.517241
+    },
+    {
+     "dir": 6,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": 6.0,
+     "sy": 1.03,
+     "grip": [
+      85.35,
+      254.2
+     ],
+     "glove_src": [
+      84,
+      256
+     ],
+     "cane": {
+      "cane_bbox": [
+       74,
+       10,
+       144,
+       276
+      ],
+      "theta": 1.73,
+      "A": 213.2,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 86,
+      "h": 282,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      30,
+      12,
+      162,
+      352
+     ],
+     "idle_bbox": [
+      26,
+      49,
+      160,
+      352
+     ],
+     "foot_cx": 103.5,
+     "idle_foot_cx": 104.5,
+     "anchor_frac": 0.564394
+    },
+    {
+     "dir": 7,
+     "state": "attack1",
+     "layer": "behind",
+     "lean_x": 3.0,
+     "sy": 1.03,
+     "grip": [
+      41.72,
+      249.08
+     ],
+     "glove_src": [
+      41,
+      251
+     ],
+     "cane": {
+      "cane_bbox": [
+       28,
+       17,
+       138,
+       271
+      ],
+      "theta": 12.42,
+      "A": 210.1,
+      "B": 10.0,
+      "R": 20.0,
+      "w": 126,
+      "h": 270,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      17,
+      19,
+      176,
+      351
+     ],
+     "idle_bbox": [
+      17,
+      47,
+      174,
+      351
+     ],
+     "foot_cx": 103.5,
+     "idle_foot_cx": 104.0,
+     "anchor_frac": 0.54717
+    }
+   ]
+  },
+  "attack2": {
+   "sha256": "7B8EE784B4F6EFA424B9D35A0AAB8739FB6CFAA4AA61B8450C01E504419F7666",
+   "dirs": [
+    {
+     "dir": 0,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "grip": [
+      25.45,
+      244.9
+     ],
+     "glove_src": [
+      22,
+      240
+     ],
+     "cane": {
+      "cane_bbox": [
+       7,
+       228,
+       128,
+       346
+      ],
+      "theta": 123.46,
+      "A": 97.9,
+      "B": 7.8,
+      "R": 19.6,
+      "w": 136,
+      "h": 133,
+      "fit": 0.98
+     },
+     "curl": 1,
+     "body_bbox": [
+      9,
+      64,
+      190,
+      346
+     ],
+     "idle_bbox": [
+      7,
+      46,
+      185,
+      346
+     ],
+     "foot_cx": 96.0,
+     "idle_foot_cx": 96.0,
+     "anchor_frac": 0.480663
+    },
+    {
+     "dir": 1,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": -13.0,
+     "sy": 0.93,
+     "grip": [
+      146.85,
+      254.55
+     ],
+     "glove_src": [
+      150,
+      250
+     ],
+     "cane": {
+      "cane_bbox": [
+       41,
+       239,
+       165,
+       350
+      ],
+      "theta": -119.64,
+      "A": 98.0,
+      "B": 7.5,
+      "R": 18.799999999999997,
+      "w": 139,
+      "h": 125,
+      "fit": 0.94
+     },
+     "curl": -1,
+     "body_bbox": [
+      12,
+      65,
+      171,
+      351
+     ],
+     "idle_bbox": [
+      18,
+      47,
+      175,
+      351
+     ],
+     "foot_cx": 88.0,
+     "idle_foot_cx": 88.0,
+     "anchor_frac": 0.477987
+    },
+    {
+     "dir": 2,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "grip": [
+      108.93,
+      259.2
+     ],
+     "glove_src": [
+      106,
+      255
+     ],
+     "cane": {
+      "cane_bbox": [
+       92,
+       242,
+       166,
+       347
+      ],
+      "theta": 136.98,
+      "A": 57.7,
+      "B": 8.0,
+      "R": 20.0,
+      "w": 90,
+      "h": 121,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      35,
+      67,
+      176,
+      351
+     ],
+     "idle_bbox": [
+      32,
+      49,
+      166,
+      351
+     ],
+     "foot_cx": 106.0,
+     "idle_foot_cx": 87.5,
+     "anchor_frac": 0.37234
+    },
+    {
+     "dir": 3,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "grip": [
+      39.04,
+      256.27
+     ],
+     "glove_src": [
+      36,
+      252
+     ],
+     "cane": {
+      "cane_bbox": [
+       21,
+       239,
+       120,
+       348
+      ],
+      "theta": 126.51,
+      "A": 75.5,
+      "B": 7.8,
+      "R": 19.6,
+      "w": 114,
+      "h": 124,
+      "fit": 0.98
+     },
+     "curl": 1,
+     "body_bbox": [
+      23,
+      70,
+      174,
+      349
+     ],
+     "idle_bbox": [
+      23,
+      52,
+      168,
+      349
+     ],
+     "foot_cx": 92.0,
+     "idle_foot_cx": 92.0,
+     "anchor_frac": 0.456954
+    },
+    {
+     "dir": 4,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "grip": [
+      22.36,
+      248.69
+     ],
+     "glove_src": [
+      19,
+      244
+     ],
+     "cane": {
+      "cane_bbox": [
+       5,
+       232,
+       100,
+       345
+      ],
+      "theta": 130.1,
+      "A": 76.7,
+      "B": 8.0,
+      "R": 20.0,
+      "w": 111,
+      "h": 129,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      7,
+      70,
+      188,
+      346
+     ],
+     "idle_bbox": [
+      9,
+      52,
+      183,
+      346
+     ],
+     "foot_cx": 91.5,
+     "idle_foot_cx": 96.5,
+     "anchor_frac": 0.494475
+    },
+    {
+     "dir": 5,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": -13.0,
+     "sy": 0.93,
+     "grip": [
+      151.96,
+      257.27
+     ],
+     "glove_src": [
+      155,
+      253
+     ],
+     "cane": {
+      "cane_bbox": [
+       77,
+       241,
+       171,
+       350
+      ],
+      "theta": -128.72,
+      "A": 72.3,
+      "B": 8.0,
+      "R": 20.0,
+      "w": 110,
+      "h": 125,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      18,
+      71,
+      169,
+      350
+     ],
+     "idle_bbox": [
+      24,
+      53,
+      168,
+      350
+     ],
+     "foot_cx": 100.0,
+     "idle_foot_cx": 100.0,
+     "anchor_frac": 0.543046
+    },
+    {
+     "dir": 6,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": -13.0,
+     "sy": 0.93,
+     "grip": [
+      81.08,
+      260.2
+     ],
+     "glove_src": [
+      84,
+      256
+     ],
+     "cane": {
+      "cane_bbox": [
+       30,
+       243,
+       100,
+       347
+      ],
+      "theta": -139.8,
+      "A": 54.4,
+      "B": 8.0,
+      "R": 20.0,
+      "w": 86,
+      "h": 120,
+      "fit": 1.0
+     },
+     "curl": -1,
+     "body_bbox": [
+      16,
+      67,
+      157,
+      352
+     ],
+     "idle_bbox": [
+      26,
+      49,
+      160,
+      352
+     ],
+     "foot_cx": 87.5,
+     "idle_foot_cx": 104.5,
+     "anchor_frac": 0.62766
+    },
+    {
+     "dir": 7,
+     "state": "attack2",
+     "layer": "front",
+     "lean_x": 13.0,
+     "sy": 0.93,
+     "grip": [
+      44.1,
+      255.48
+     ],
+     "glove_src": [
+      41,
+      251
+     ],
+     "cane": {
+      "cane_bbox": [
+       26,
+       239,
+       116,
+       350
+      ],
+      "theta": 131.67,
+      "A": 71.0,
+      "B": 8.0,
+      "R": 20.0,
+      "w": 105,
+      "h": 127,
+      "fit": 1.0
+     },
+     "curl": 1,
+     "body_bbox": [
+      21,
+      65,
+      180,
+      351
+     ],
+     "idle_bbox": [
+      17,
+      47,
+      174,
+      351
+     ],
+     "foot_cx": 101.5,
+     "idle_foot_cx": 104.0,
+     "anchor_frac": 0.522013
+    }
+   ]
+  }
+ },
+ "source_idle_sha256": "BD87019268940FDB44EA6729E352F2D4233EB2163310E6F0699994DB1D559B43"
+}

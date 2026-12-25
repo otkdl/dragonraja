@@ -1,0 +1,55 @@
+{
+  "_comment": "Copy to templates/<name>.json and edit. Grid: 768x768 raw RGBA = 4 cols x 2 rows of 192x384 cells; dir d -> col=d%4,row=d/4. hand[d] = centre of the weapon glove in cell px (pick a real visible glove with idle_zoom.py). facing = horizontal facing component. Poses: battle/attack1 use cane.mode 'hat_plus'; attack2 uses 'low_sweep' with per-dir dx chosen so the hook stays inside the 192px cell (keep the grip fixed; generator only shrinks). Keep idle/walk/walkB as the single art-style base; action states are derived from idle body pixels.",
+  "name": "my-character",
+  "prefix": "gm_myv2_",
+  "source_dir": "D:/DragonRajaClient/data",
+  "out_dir": "D:/BuildTools/my-character-assets/out",
+  "cell": [192, 384],
+  "grid": [4, 2],
+  "states": ["idle", "walk", "walkB", "battle", "attack1", "attack2"],
+  "copy_states": ["idle", "walk", "walkB"],
+  "generate_states": ["battle", "attack1", "attack2"],
+  "alpha_bounds": 8,
+  "foot_band_pct": 0.14,
+  "foot_min_band": 8,
+  "foot_alpha": 64,
+  "ankle_pct": 0.12,
+  "head_top_frac": 0.32,
+  "head_margin": 4,
+  "hand_rx": 15.0,
+  "hand_ry": 17.0,
+  "hand": [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]],
+  "facing": [0.0, 0.7, 1.0, 0.7, 0.0, -0.7, -1.0, -0.7],
+  "cane": {
+    "white": [245, 236, 219],
+    "red": [201, 45, 38],
+    "line": [82, 31, 25],
+    "width": 13.5,
+    "hook_r": 20.0,
+    "hook_drop": 0.86
+  },
+  "poses": {
+    "battle": {
+      "layer": "behind",
+      "shear_facing": 3.0,
+      "shear_base": 1.0,
+      "sy": 0.995,
+      "cane": {"mode": "hat_plus", "above_hat": 0, "tilt_to_center": 0.25, "B": 42}
+    },
+    "attack1": {
+      "layer": "behind",
+      "shear_facing": -10.0,
+      "shear_base": -4.0,
+      "sy": 1.03,
+      "cane": {"mode": "hat_plus", "above_hat": 28, "tilt_to_center": 0.92, "B": 10}
+    },
+    "attack2": {
+      "layer": "front",
+      "lean_mode": "sweep",
+      "shear": 13.0,
+      "sy": 0.93,
+      "cane": {"mode": "low_sweep", "dx": [100, -108, 53, 78, 74, -72, -48, 68],
+               "gap_bottom": 8, "B": 8, "min_dy": 44}
+    }
+  }
+}
