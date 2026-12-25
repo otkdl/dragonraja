@@ -613,6 +613,36 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
         }
         if (hx) { hasBits = true; srcBits = v; }
     }
+    // MAP-EDITOR-V2 (A): optional 8th field = multi-brush palette of 16-hex
+    // TILE bits joined by '|' (2..8 entries).  When present one palette entry is
+    // chosen per target cell using a fast position-mixed hash, inside this one
+    // ApplyTile call: a single undo snapshot covers the whole random stroke.
+    // Old 6/7-field payloads keep their exact old behaviour.
+    std::vector<unsigned long long> palette;
+    if (t.size() >= 8 && !t[7].empty())
+    {
+        std::vector<std::string> parts = Split(t[7], '|');
+        if (parts.size() >= 2 && parts.size() <= 16)
+        {
+            bool allHex = true;
+            for (size_t i = 0; i < parts.size(); ++i)
+            {
+                unsigned long long v = 0;
+                if (parts[i].size() != 16) { allHex = false; break; }
+                for (size_t k = 0; k < 16; ++k)
+                {
+                    int c = tolower((unsigned char)parts[i][k]);
+                    int d = c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1);
+                    if (d < 0) { allHex = false; break; }
+                    v = (v << 4) | (unsigned long long)d;
+                }
+                if (!allHex) break;
+                palette.push_back(v);
+            }
+            if (!allHex) palette.clear();
+        }
+    }
+    const bool hasPalette = palette.size() >= 2;
     if (sx < 0 || sy < 0 || sx >= g_w || sy >= g_h) { msg = "source tile outside map"; return false; }
     if (x0 > x1) std::swap(x0, x1);
     if (y0 > y1) std::swap(y0, y1);
@@ -621,11 +651,18 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
     if (x0 > x1 || y0 > y1) { msg = "rect outside map"; return false; }
 
     TILE src = hasBits ? TileFromBits(srcBits) : TileMap[sx][sy];
+    const unsigned int rndSeed = (unsigned int)GetTickCount() * 2654435761u + (unsigned int)rand();
     struct Change { int idx; TILE tile; };
     std::vector<Change> changes;
     for (int y = y0; y <= y1; ++y)
     for (int x = x0; x <= x1; ++x)
     {
+        if (hasPalette)
+        {
+            unsigned int h = rndSeed ^ (unsigned int)(x * 73856093) ^ (unsigned int)(y * 19349663) ^ (unsigned int)(g_rev * 83492791);
+            h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+            src = TileFromBits(palette[h % (unsigned int)palette.size()]);
+        }
         TILE d = TileMap[x][y];
         // Copy only the visual fields.  Attributes stay the destination's
         // (including any GM attribute overrides already applied).
@@ -660,7 +697,10 @@ bool ApplyTile(const std::string &payload, std::string &msg, std::string &args, 
     char b[160];
     snprintf(b, sizeof(b), "src=%d,%d x0=%d y0=%d x1=%d y1=%d", sx, sy, x0, y0, x1, y1);
     args = b;
-    snprintf(b, sizeof(b), "changed=%u undo=%u", (unsigned)changes.size(), (unsigned)g_undoFiles.size());
+    if (hasPalette)
+        snprintf(b, sizeof(b), "changed=%u undo=%u palette=%u", (unsigned)changes.size(), (unsigned)g_undoFiles.size(), (unsigned)palette.size());
+    else
+        snprintf(b, sizeof(b), "changed=%u undo=%u", (unsigned)changes.size(), (unsigned)g_undoFiles.size());
     detail = b;
     snprintf(b, sizeof(b), "tile rect=%d,%d-%d,%d changed=%u", x0, y0, x1, y1, (unsigned)changes.size());
     msg = b;
@@ -806,6 +846,32 @@ bool ApplyWarp(const std::string &payload, std::string &msg, std::string &args, 
             g_rev++;
             char b[160]; snprintf(b, sizeof(b), "target id=%d %s %d,%d", id, t[2].c_str(), tx, ty);
             args = b; detail = "warp target set"; msg = "warp target set";
+            return true;
+        }
+        msg = "warp not found"; return false;
+    }
+    // MAP-EDITOR-V2 (C): one undoable command that updates the editable warp
+    // fields together: "set <id> <targetMap> <tx> <ty> <name>".  The W overlay
+    // line has no separate type column; `name` is the existing 9th token and
+    // doubles as the player-facing label/type tag (default "warp").
+    if (t[0] == "set" && t.size() >= 6)
+    {
+        int id, tx, ty;
+        if (!ParseInt(t[1], id) || !ParseInt(t[3], tx) || !ParseInt(t[4], ty) ||
+            !IsWarpTargetSafe(t[2]) || !IsWarpTargetSafe(t[5]) || t[5].size() > 24 ||
+            tx < 0 || ty < 0 || tx > 4096 || ty > 4096)
+        { msg = "bad warp set"; return false; }
+        for (size_t i = 0; i < g_warps.size(); ++i)
+        {
+            if (g_warps[i].id != id) continue;
+            if (g_warps[i].target == t[2] && g_warps[i].tx == tx && g_warps[i].ty == ty && g_warps[i].name == t[5])
+            { msg = "no change"; return true; }
+            if (!PushUndo()) { msg = "backup failed"; return false; }
+            g_warps[i].target = t[2]; g_warps[i].tx = tx; g_warps[i].ty = ty; g_warps[i].name = t[5];
+            if (!SaveOverlay()) { msg = "overlay write failed"; return false; }
+            g_rev++;
+            char b[200]; snprintf(b, sizeof(b), "set id=%d -> %s %d,%d name=%s", id, t[2].c_str(), tx, ty, t[5].c_str());
+            args = b; detail = "warp updated"; msg = "warp updated";
             return true;
         }
         msg = "warp not found"; return false;

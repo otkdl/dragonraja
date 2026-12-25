@@ -12,7 +12,6 @@ BEGIN
         MENUITEM "打开 GM 面板（F9）",             ID_GM_OPEN_PANEL
         MENUITEM "打开/关闭地图编辑（F10）",       ID_GM_OPEN_MAP
         MENUITEM "物件替换/复制（F10）",          ID_GM_MAP_OBJECT
-        MENUITEM "地表纹理绘制（F10）",           ID_GM_MAP_GROUND
         MENUITEM "刷怪点编辑（F10）",             ID_GM_MAP_SPAWN
         MENUITEM "还原上次地图修改（Z）",         ID_GM_MAP_UNDO
         MENUITEM "恢复原始地图（Shift+Z）",       ID_GM_MAP_RESET
