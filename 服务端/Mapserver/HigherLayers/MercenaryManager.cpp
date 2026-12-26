@@ -962,7 +962,7 @@ bool PickMercSlot(const CHARLIST *owner, const CHARLIST *merc, int minR, int max
         {
             for (int dx = -r; dx <= r; ++dx)
             {
-                if (std::max(abs(dx), abs(dy)) != r) continue;
+                if ((std::max)(abs(dx), abs(dy)) != r) continue;
                 const int tx = owner->MoveSx + dx, ty = owner->MoveSy + dy;
                 if (!IsMercSlotTileFree(tx, ty, merc, owner)) continue;
                 int score = 0;
@@ -1022,7 +1022,7 @@ int MercRefDelayMs(CHARLIST *owner, CHARLIST *merc, int targetX, int targetY)
     if (owner && owner->MoveLength > owner->MovePathCount && owner->HorseNo <= 0 && owner->MoveType == 1) run = true;
     if (merc)
     {
-        const int d = std::max(abs(targetX - merc->MoveSx), abs(targetY - merc->MoveSy));
+        const int d = (std::max)(abs(targetX - merc->MoveSx), abs(targetY - merc->MoveSy));
         if (d > 5) run = true;
     }
     int power = 50;
@@ -1442,7 +1442,7 @@ void MoveToward(CHARLIST *n, int tx, int ty)
     // task-136: chase at the player's cadence too (run for long paths, walk for
     // short ones) instead of the class template's native sprite speed.
     {
-        const int d = std::max(abs(tx - n->MoveSx), abs(ty - n->MoveSy));
+        const int d = (std::max)(abs(tx - n->MoveSx), abs(ty - n->MoveSy));
         SetMercMovePowerForDelay(n, d > 5 ? kPlayerRunMs : kPlayerWalkMs);
     }
     if (NPC_MakePath(n, tx, ty, 2))
