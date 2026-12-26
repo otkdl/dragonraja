@@ -66,3 +66,10 @@ void MercenaryGrantCombatExp(void* owner, void* target, int exp, int criteria);
 // Called from AddArea() after CMD_NPC_ADD for a mercenary so the newly-entering
 // viewer gets the custom Merc-* name / owner label.
 void MercenaryOnEntityAdded(int viewerCn, int npcId);
+
+// task-155: monster taunt/aggro integration.  While a Taunt lock is active for
+// this monster NPC index, the legacy monster AI's target re-selection
+// (CAIManager::FindTarget -> NPC_IsWhoNearPC) must keep returning the taunting
+// mercenary's wire target id (npcIndex + 10000).  Returns -1 when there is no
+// active lock (expired, merc dead/dismissed, owner offline/GM, monster gone).
+int MercenaryTauntTargetForMonster(int monsterIdx, unsigned long nowMs);

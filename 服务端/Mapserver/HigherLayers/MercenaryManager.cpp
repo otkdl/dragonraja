@@ -1959,6 +1959,70 @@ void EnsureOwnerState(int cn)
 // Public API
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// task-155 (MERC-TAUNT-AGGRO): taunt lock for the legacy monster AI.
+//
+// Root cause of "Taunt has no effect": the old Taunt only wrote
+// m->targetid = mercIndex + 10000 for monsters that were already engaged with
+// the owner.  On the next AI tick CAIManager::ProcessAIAccess/ProcessAIAttack
+// call FindTarget() -> NPC_IsWhoNearPC(), which picks the NEAREST player/merc
+// again (usually the owner standing next to the mercenary) and overwrote the
+// taunted target before the monster could reach or hit the mercenary.
+//
+// This lock is consulted by CAIManager::FindTarget (both overloads) for a fixed
+// window (kTauntLockMs = 8 s).  While valid it returns the mercenary wire id, so
+// the completely normal AI path runs: ProcessAIAccess -> CheckAndDoAttack /
+// TargetMove -> SendNpcAttack -> RecvNpcAttack -> DecLife(Hp) / CMD_COMBAT_RESULT
+// and the mercenary really takes damage (hurt/die path already existed).
+// The lock self-expires; it is also dropped as soon as the mercenary is dead /
+// dismissed, the owner is offline/dead/GM-observe, the monster is gone, or the
+// monster is pulled more than 16 tiles away from its taunter.
+// ---------------------------------------------------------------------------
+struct MercTauntLock
+{
+    int mercNpcId;
+    int ownerCn;
+    unsigned long untilMs;
+};
+std::map<int, MercTauntLock> g_tauntLocks;
+const int kTauntRadiusTiles = 6;   // AoE radius around the mercenary (was 6)
+const int kTauntMaxTargets = 8;    // cap: nearest 8 ordinary monsters only
+const unsigned long kTauntLockMs = 8000; // forced-target duration
+const long long kTauntLeash2 = (long long)(16 * TILE_SIZE) * (16 * TILE_SIZE);
+
+int MercenaryTauntTargetForMonster(int monsterIdx, unsigned long nowMs)
+{
+    std::map<int, MercTauntLock>::iterator it = g_tauntLocks.find(monsterIdx);
+    if (it == g_tauntLocks.end()) return -1;
+    const MercTauntLock lock = it->second;
+    bool ok = (nowMs < lock.untilMs);
+    if (ok && (monsterIdx < NPC_LIST_START || monsterIdx >= MAX_NPC_LIST)) ok = false;
+    if (ok && !IsMonsterForMerc(&NPCList[monsterIdx])) ok = false;
+    if (ok)
+    {
+        CHARLIST *merc = (lock.mercNpcId >= 0 && lock.mercNpcId < MAX_NPC_LIST) ? &NPCList[lock.mercNpcId] : NULL;
+        CHARLIST *owner = (lock.ownerCn >= 0) ? CheckServerId((WORD)lock.ownerCn) : NULL;
+        OwnerState *st = FindStateByNpc(lock.mercNpcId);
+        if (!merc || merc->bAlive != ALIVE_ || !MercenaryIsEntity(merc)) ok = false;
+        else if (!owner || owner->Name[0] == 0 || owner->bAlive >= DEAD_ || owner->Hp <= 0 ||
+                 owner->GetState() == CON_STONE || GmDevSelfIsGmModeOn(lock.ownerCn)) ok = false;
+        else if (!st || st->ownerCn != lock.ownerCn || !st->row.exists || st->row.state != MERC_STATE_ACTIVE ||
+                 st->npcId != lock.mercNpcId) ok = false;
+        else
+        {
+            const long long dx = (long long)merc->X - NPCList[monsterIdx].X;
+            const long long dy = (long long)merc->Y - NPCList[monsterIdx].Y;
+            if (dx * dx + dy * dy > kTauntLeash2) ok = false;
+        }
+    }
+    if (!ok)
+    {
+        g_tauntLocks.erase(it);
+        return -1;
+    }
+    return lock.mercNpcId + 10000;
+}
+
 void MercenarySetAuditDir(const char *path)
 {
     if (path && path[0]) g_auditPath = path;
@@ -2187,6 +2251,10 @@ bool MercenaryHandleChat(int cn, const char *text)
     return true;
 }
 
+// task-155: forward declaration for the admin-only TAUNT/TAUNTTEST probe helper
+// (the real definition lives below, next to the normal skill tick).
+void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targetIdx, DWORD now);
+
 std::string MercenaryAdminCommand(const char *args)
 {
     EnsureInitialized();
@@ -2368,6 +2436,64 @@ std::string MercenaryAdminCommand(const char *args)
         PersistOwner(*st, true);
         return "OK " + RowSummary(st->row);
     }
+    if (cmd == "taunt")
+    {
+        // task-155 isolated-QA helper: force one Taunt cast through the very same
+        // TryCastClassSkill path the Lv.20 warrior skill uses, so the test does not
+        // depend on the 12 s auto-cast timing.  Loopback + GM token only.
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE || st->npcId < 0) return "ERR no active mercenary entity";
+        CHARLIST *owner = OwnerChar(*st);
+        CHARLIST *merc = &NPCList[st->npcId];
+        if (!owner || merc->bAlive != ALIVE_) return "ERR owner/merc not alive";
+        if (st->row.mercClass != MERC_CLASS_WARRIOR || st->row.level < 20) return "ERR requires Lv20 warrior";
+        DWORD now = timeGetTime();
+        int eBefore = st->energy;
+        DWORD cdBefore = st->nextSkillTick[0];
+        TryCastClassSkill(*st, owner, merc, -1, now);
+        bool cast = (st->energy < eBefore) || (st->nextSkillTick[0] != cdBefore);
+        Audit("TEST_TAUNT", st->ownerName, std::string("cast=") + (cast ? "1" : "0") +
+              " energy_before=" + std::to_string(eBefore) + " energy_after=" + std::to_string(st->energy));
+        return std::string(cast ? "OK" : "ERR") + " cast=" + (cast ? "1" : "0") +
+               " energy=" + std::to_string(st->energy) +
+               " cd_remaining_ms=" + std::to_string(st->nextSkillTick[0] > now ? st->nextSkillTick[0] - now : 0);
+    }
+    if (cmd == "probe")
+    {
+        // task-155 isolated-QA helper: read-only snapshot of the mercenary and the
+        // nearest ordinary monsters (distance, targetid, target kind, AI pattern),
+        // used to prove a real target switch to the mercenary (npcIndex + 10000)
+        // and a real HP loss.  Loopback + GM token only.
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE || st->npcId < 0) return "ERR no active mercenary entity";
+        CHARLIST *owner = OwnerChar(*st);
+        CHARLIST *merc = &NPCList[st->npcId];
+        if (!owner || merc->bAlive != ALIVE_) return "ERR owner/merc not alive";
+        const int mercWire = merc->GetServerID() + 10000;
+        std::string out = "hp=" + std::to_string(merc->Hp) + "/" + std::to_string(merc->HpMax) +
+                          " energy=" + std::to_string(st->energy) + " merc_wire=" + std::to_string(mercWire) +
+                          " owner_wire=" + std::to_string(owner->GetServerID()) + " mode=" + ModeName(st->row.mode);
+        std::vector<std::pair<long long, int> > v;
+        const long long r2 = (long long)(12 * TILE_SIZE) * (12 * TILE_SIZE);
+        for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+        {
+            CHARLIST *m = &NPCList[i];
+            if (!IsMonsterForMerc(m)) continue;
+            long long dx = (long long)m->X - merc->X, dy = (long long)m->Y - merc->Y;
+            long long d2 = dx * dx + dy * dy;
+            if (d2 > r2) continue;
+            v.push_back(std::make_pair(d2, i));
+        }
+        std::sort(v.begin(), v.end());
+        if (v.size() > 8) v.resize(8);
+        for (size_t k = 0; k < v.size(); ++k)
+        {
+            CHARLIST *m = &NPCList[v[k].second];
+            const int t = m->targetid;
+            const char *tk = (t == mercWire) ? "merc" : ((t == (int)owner->GetServerID()) ? "owner" : (t == -1 ? "none" : "other"));
+            out += " | m=" + std::to_string(m->GetServerID()) + " dist=" + std::to_string((int)(sqrt((double)v[k].first) / TILE_SIZE)) +
+                   " tgt=" + tk + " targetid=" + std::to_string(t) + " pat=" + std::to_string((int)m->patterntype);
+        }
+        return out;
+    }
     if (cmd == "aggro")
     {
         // Isolated-QA helper: find an ordinary monster for which NPC_IsWhoNearPC
@@ -2420,51 +2546,106 @@ std::string MercenaryAdminCommand(const char *args)
 void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targetIdx, DWORD now)
 {
     if (!owner || !merc || st.row.level < 20) return;
-    if (targetIdx < 0 || targetIdx >= MAX_NPC_LIST) return;
-    CHARLIST *target = &NPCList[targetIdx];
-    if (!IsMonsterForMerc(target)) return;
     const int cls = st.row.mercClass;
     if (cls == MERC_CLASS_PRIEST) return; // handled by TryCastHeal
     if (now < st.nextSkillTick[0]) return;
 
-    const long long dx = (long long)target->X - merc->X;
-    const long long dy = (long long)target->Y - merc->Y;
-    const long long d2 = dx * dx + dy * dy;
-
     if (cls == MERC_CLASS_WARRIOR)
     {
-        // Taunt: nearby monsters already fighting the owner/merc are forced to target
-        // the mercenary (real monster AI then uses the normal TargetMove/attack path).
-        if (d2 > (long long)(TILE_SIZE * 6) * (TILE_SIZE * 6)) return;
+        // task-155: Taunt = AoE threat snap around the mercenary, not an
+        // "already-engaged only" marker.  It picks the nearest ordinary
+        // monsters within 6 tiles (up to 8) that are not already fighting a
+        // different player / another player's mercenary, and writes a hidden
+        // 8 s taunt lock that CAIManager::FindTarget honours, so the monster AI
+        // really turns and attacks the mercenary instead of resetting next tick.
+        // It can be cast even when the mercenary has no current combat target
+        // (see the proactive call in MercenaryTick below).
         if (st.energy < 25) return;
         const int mercServerId = merc->GetServerID() + 10000;
-        const long long tr = (long long)(TILE_SIZE * 6) * (TILE_SIZE * 6);
-        int count = 0;
+        const int ownerServerId = (int)owner->GetServerID();
+        const long long tr = (long long)(TILE_SIZE * kTauntRadiusTiles) * (TILE_SIZE * kTauntRadiusTiles);
+        // prune expired locks so the table stays small
+        for (std::map<int, MercTauntLock>::iterator li = g_tauntLocks.begin(); li != g_tauntLocks.end(); )
+        {
+            if (now >= li->second.untilMs) li = g_tauntLocks.erase(li);
+            else ++li;
+        }
+        std::vector<std::pair<long long, int> > cands; // (distance^2 to merc, npc index)
         for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
         {
             CHARLIST *m = &NPCList[i];
             if (!IsMonsterForMerc(m)) continue;
-            const bool engaged = (m->targetid == (int)owner->GetServerID()) || (m->targetid == mercServerId) ||
-                                 (m->targetid == (int)merc->GetServerID()) || (st.lastTarget == i + 10000) ||
-                                 (owner->targetid == i + 10000);
-            if (!engaged) continue;
+            // Only legacy AI patterns: 601-605 (ordinary) / 606-610 (boss).
+            // Scripted/event/special AIs are left untouched by taunt.
+            const bool ordinary = (m->patterntype >= NPC_PATTERN_WANDER && m->patterntype <= NPC_PATTERN_MOVING);
+            const bool boss = (m->patterntype >= NPC_PATTERN_BOSS_WANDER && m->patterntype <= NPC_PATTERN_BOSS_MOVING);
+            if (!ordinary && !boss) continue;
+            // Never steal aggro from another player: skip monsters already
+            // targeting another player, another player's mercenary, or being
+            // targeted by another player.
+            const int mt = m->targetid;
+            if (mt >= 0 && mt < 10000 && mt != ownerServerId) continue;
+            if (mt >= 10000 && mt != mercServerId)
+            {
+                const int oi = mt - 10000;
+                if (oi >= 0 && oi < MAX_NPC_LIST && MercenaryIsEntity(&NPCList[oi])) continue;
+            }
+            if (OtherPlayerHuntingMonster(owner, m)) continue;
             const long long mx = (long long)m->X - merc->X;
             const long long my = (long long)m->Y - merc->Y;
-            if (mx * mx + my * my > tr) continue;
+            const long long md2 = mx * mx + my * my;
+            if (md2 > tr) continue;
+            cands.push_back(std::make_pair(md2, i));
+        }
+        if (cands.empty()) return;
+        std::sort(cands.begin(), cands.end());
+        if ((int)cands.size() > kTauntMaxTargets) cands.resize(kTauntMaxTargets);
+        int count = 0;
+        std::string ids;
+        for (size_t c = 0; c < cands.size(); ++c)
+        {
+            const int i = cands[c].second;
+            CHARLIST *m = &NPCList[i];
+            MercTauntLock lock;
+            lock.mercNpcId = merc->GetServerID();
+            lock.ownerCn = st.ownerCn;
+            lock.untilMs = now + kTauntLockMs;
+            g_tauntLocks[i] = lock;
             m->targetid = mercServerId;
+            // Wake the AI now: reset the delay gate, stop the old path and go to
+            // ACCESS so the next AI tick does TargetMove (out of range) or
+            // CheckAndDoAttack (in range) against the mercenary through the
+            // normal SendNpcAttack battle path.
+            m->MoveLength = m->MovePathCount = 0;
+            m->EventPoint = 0;
+            if (m->patterntype >= NPC_PATTERN_BOSS_WANDER) m->patterntype = NPC_PATTERN_BOSS_ACCESS;
+            else m->patterntype = NPC_PATTERN_ACCESS;
+            m->aitimedelay = global_time;
+            m->aidelayhowmuch = 0;
+            if (!ids.empty()) ids += ",";
+            ids += std::to_string(m->GetServerID());
             ++count;
         }
         if (count <= 0) return;
         st.energy -= 25;
         st.nextSkillTick[0] = now + 12000;
         st.nextAttackTick = now + 800;
-        Audit("SKILL", st.ownerName, "skill=Taunt cost=25 cd=12s targets=" + std::to_string(count));
-        Log("skill cast owner=%s skill=Taunt targets=%d energy=%d", st.ownerName.c_str(), count, st.energy);
+        Audit("SKILL", st.ownerName, "skill=Taunt cost=25 cd=12s targets=" + std::to_string(count) +
+              " radius=" + std::to_string(kTauntRadiusTiles) + " max=" + std::to_string(kTauntMaxTargets) +
+              " lock_ms=" + std::to_string(kTauntLockMs) + " ids=" + ids);
+        Log("skill cast owner=%s skill=Taunt targets=%d energy=%d lock_ms=%lu ids=%s",
+            st.ownerName.c_str(), count, st.energy, kTauntLockMs, ids.c_str());
         SendNotice(st.ownerCn, "[战士·挑衅] 嘲讽 " + std::to_string(count) + " 个怪物 (精力-25, CD 12s)");
         return;
     }
 
     // Mage MagicMissile / Rogue RangedShot: an extra real attack at range.
+    if (targetIdx < 0 || targetIdx >= MAX_NPC_LIST) return;
+    CHARLIST *target = &NPCList[targetIdx];
+    if (!IsMonsterForMerc(target)) return;
+    const long long dx = (long long)target->X - merc->X;
+    const long long dy = (long long)target->Y - merc->Y;
+    const long long d2 = dx * dx + dy * dy;
     const int cost = (cls == MERC_CLASS_MAGE) ? 20 : 15;
     const int cdMs = (cls == MERC_CLASS_MAGE) ? 3000 : 2500;
     const char *skillName = (cls == MERC_CLASS_MAGE) ? "MagicMissile" : "RangedShot";
@@ -2751,6 +2932,16 @@ void MercenaryTick(void)
         // additionally seeks any whitelisted monster in AggroRangeTiles.  STOP
         // was handled above; neutral monsters are never pulled in follow/hold.
         int targetId = FindCombatTarget(st, owner, merc);
+        // task-155: a Lv.20 warrior's Taunt is usable proactively even when the
+        // mercenary has no current target yet (e.g. standing next to idle / newly
+        // spawned monsters).  It scans monsters within 6 tiles itself.  If it
+        // lands, re-evaluate the target immediately so the mercenary also turns
+        // on the taunted monsters in this same tick.
+        if (targetId < 0 && st.row.mercClass == MERC_CLASS_WARRIOR && st.row.level >= 20)
+        {
+            TryCastClassSkill(st, owner, merc, -1, now);
+            targetId = FindCombatTarget(st, owner, merc);
+        }
         if (targetId >= 0)
         {
             st.lastTarget = targetId;

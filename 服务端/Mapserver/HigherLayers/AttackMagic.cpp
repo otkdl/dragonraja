@@ -10,6 +10,7 @@
 #include "Op_Battle.h"
 #include "CItem.h"
 #include "AIManager.h"
+#include "MercenaryManager.h"
 #include "SymbolItemMgr.h"	// 030506 kyo
 #include "LogManager.h"
 
@@ -499,10 +500,14 @@ bool CAttackMagic::AttackMagic(int nHD)
 		{
 			if (m_pTarget->patterntype>=NPC_PATTERN_WANDER&&m_pTarget->patterntype<NPC_PATTERN_BOSS_WANDER)  // LTS DRAGON MODIFY
 			{
-				if (rand()%10 > 5)							// LTS AI2
+				// task-155: a mercenary hit always pulls the monster onto that mercenary;
+				// other NPC casters keep the legacy 50% roll.
+				if (MercenaryIsEntity(m_pCaster) || rand()%10 > 5)	// LTS AI2
 				{
 					g_pAIManager->SetAI(m_pTarget,NPC_PATTERN_ATTACKED);
-					g_pAIManager->SetTarget(m_pTarget,m_pCaster->GetServerID());
+					// task-155: encode an NPC attacker (mercenary/pet/summon) as NPCList index + 10000.
+					const int nAttackerTargetId = m_pCaster->IsNpc() ? (m_pCaster->GetServerID() + 10000) : (int)m_pCaster->GetServerID();
+					g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
 				}
 			}
 		}
