@@ -64,6 +64,15 @@ const ClassUi kClasses[5] = {
      {"8格内追加远程射击 (CD2.5s 精力15)", "偷取怪物道具 (M2)", "持续伤害/减速 (M2)", "远程爆发 (M2)", "高爆发暗影伤害 (M2)"}},
 };
 
+const char *kEmblems[5] = {"", "战", "法", "祭", "盗"};
+const char *kBardesc[5] = {
+    "",
+    "独酌的豪杰，举杯也举盾；冲在最前，替主人挡下刀锋。",
+    "杯中映着星火，谈笑间飞弹已至；站在后排倾泻法术。",
+    "浅酌祈愿，圣光随行；在战斗中为同伴疗伤。",
+    "独酌不改警觉，箭无虚发；远处取敌，来去如风。",
+};
+
 const char *kEqNames[8] = {"武器", "副手", "头盔", "铠甲", "项链", "鞋子", "饰品1", "饰品2"};
 
 struct MercDetail
@@ -76,23 +85,44 @@ struct MercDetail
 
 enum
 {
-    A_NONE = 0, A_HIRE, A_CLOSE, A_FOLLOW, A_HOLD, A_STOP, A_DISMISS, A_REFRESH, A_REVIVE
+    A_NONE = 0, A_HIRE, A_CLOSE, A_FOLLOW, A_HOLD, A_STOP, A_DISMISS, A_REFRESH, A_REVIVE,
+    A_HEAL_MERC, A_HEAL_PLAYER
 };
 
 struct Button
 {
     int x, y, w, h, act;
     std::string label;
-    bool active;
+    bool active = false;
+    bool disabled = false;
+    bool primary = false;
 };
 
+// task-123: window kinds.  MW_GM keeps the old three-in-one GM debug panel
+// (entry: /merc ui, all actions use force / no distance); MW_CLASS is the
+// per-class bar window opened by clicking a seated bar NPC; MW_HOSPITAL is the
+// hospital window opened by clicking the original healer NPC (#79).
+enum MercWindow { MW_NONE = 0, MW_GM, MW_CLASS, MW_HOSPITAL };
+MercWindow g_win = MW_NONE;
 bool g_visible = false;
 MercDetail g_d;
 int g_selectedClass = 1;
+int g_focusClass = 1;
+int g_hoverAct = 0;
+int g_pressAct = 0;
+DWORD g_pressUntil = 0;
 std::string g_status;
 DWORD g_lastRefresh = 0;
 bool g_confirmDismiss = false;
 DWORD g_confirmUntil = 0;
+
+struct PlayerStatus
+{
+    bool have = false;
+    int hp = 0, maxhp = 0, money = 0;
+    bool dead = false;
+};
+PlayerStatus g_ps;
 
 // ---- base64 (for AdminControl MERC args; no line breaks) ----
 std::string Base64Encode(const std::string &in)
@@ -193,6 +223,9 @@ void ParseDetail(const std::string &payload)
     g_d.have = !g_d.name.empty() || g_d.cls > 0;
 }
 
+std::string LocalizeMercErr(const std::string &raw);
+std::string LocalizeMercOk(const std::string &raw);
+
 void Refresh(bool reportError)
 {
     if (!Hero || !Hero->name[0]) return;
@@ -200,10 +233,96 @@ void Refresh(bool reportError)
     if (!MercRequest(std::string("DETAIL ") + Hero->name, payload, err))
     {
         g_d = MercDetail();
-        if (reportError) SetStatus("刷新失败: %s", err.c_str());
+        if (reportError) SetStatus("刷新失败：%s", LocalizeMercErr(err).c_str());
         return;
     }
     ParseDetail(payload);
+}
+
+void RefreshPlayer(bool reportError)
+{
+    if (!Hero || !Hero->name[0]) { g_ps = PlayerStatus(); return; }
+    std::string payload, err;
+    if (!MercRequest(std::string("PLAYER ") + Hero->name, payload, err))
+    {
+        g_ps = PlayerStatus();
+        if (reportError) SetStatus("读取角色状态失败：%s", LocalizeMercErr(err).c_str());
+        return;
+    }
+    PlayerStatus p;
+    size_t pos = 0;
+    while (pos < payload.size())
+    {
+        size_t sp = payload.find(' ', pos);
+        std::string tok = (sp == std::string::npos) ? payload.substr(pos) : payload.substr(pos, sp - pos);
+        pos = (sp == std::string::npos) ? payload.size() : sp + 1;
+        size_t eq = tok.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string k = tok.substr(0, eq), v = tok.substr(eq + 1);
+        if (k == "hp") p.hp = atoi(v.c_str());
+        else if (k == "maxhp") p.maxhp = atoi(v.c_str());
+        else if (k == "money") p.money = atoi(v.c_str());
+        else if (k == "dead") p.dead = (atoi(v.c_str()) != 0);
+    }
+    p.have = true;
+    g_ps = p;
+}
+
+// task-123: the admin-channel replies are ASCII English; player-facing windows
+// show friendly Chinese instead.  Unknown replies are kept so GM debugging is
+// never hidden.
+std::string LocalizeMercErr(const std::string &raw)
+{
+    if (raw.find("too far from bar NPC") != std::string::npos)
+        return "距离酒吧太远：请走近「独酌」佣兵（酒吧区域）后再雇佣。";
+    if (raw.find("too far from hospital NPC") != std::string::npos)
+        return "距离医院太远：请走近医院治疗师（#79）后再治疗或复活。";
+    if (raw.find("already hired") != std::string::npos)
+        return "每名角色同时只能拥有 1 名佣兵；如需更换职业请先解雇。";
+    if (raw.find("is dead; /merc revive") != std::string::npos || raw.find("is dead; use revive") != std::string::npos)
+        return "佣兵已阵亡：请先到医院复活（等级/经验/技能/装备都会保留）。";
+    if (raw.find("is not dead") != std::string::npos)
+        return "佣兵尚未阵亡，无需复活。";
+    if (raw.find("not enough money") != std::string::npos)
+        return "金币不足，无法支付复活费用。";
+    if (raw.find("no mercenary hired") != std::string::npos)
+        return "尚未雇佣佣兵。";
+    if (raw.find("no active mercenary") != std::string::npos)
+        return "当前没有可操作的存活佣兵。";
+    if (raw.find("mercenary system disabled") != std::string::npos)
+        return "佣兵系统未开启（请检查 mercenary.ini 的 Enabled）。";
+    if (raw.find("owner not online") != std::string::npos || raw.find("owner offline") != std::string::npos ||
+        raw.find("state not found") != std::string::npos || raw.find("missing owner name") != std::string::npos)
+        return "未找到在线角色，请重新进入世界后再试。";
+    if (raw.find("DB save failed") != std::string::npos)
+        return "保存佣兵数据失败，请联系管理员检查数据库。";
+    if (raw.find("GM 通道") != std::string::npos || raw.find("GM_SEND_FAILED") != std::string::npos)
+        return "无法连接服务端管理通道（测试环境需开启 GM 管理口）。";
+    if (raw.empty()) return "操作未完成，请稍后重试。";
+    return raw;
+}
+
+std::string LocalizeMercOk(const std::string &raw)
+{
+    if (raw.compare(0, 6, "hired ") == 0)
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+    if (raw.compare(0, 8, "revived ") == 0)
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
+    if (raw.compare(0, 7, "healed ") == 0)
+        return "治疗完成：" + raw.substr(7);
+    if (raw.compare(0, 13, "healed player") == 0)
+        return "已治疗玩家：" + raw.substr(13);
+    if (raw.compare(0, 10, "dismissed ") == 0)
+        return "已解雇：" + raw.substr(10) + "（档案保留，同职业重雇可恢复成长）";
+    if (raw.compare(0, 5, "mode=") == 0)
+    {
+        const std::string m = raw.substr(5);
+        if (m == "follow") return "已切换为「跟随」模式。";
+        if (m == "hold") return "已切换为「停留」模式。";
+        if (m == "stop") return "已切换为「停手」模式。";
+        return "模式已切换：" + m;
+    }
+    return raw;
 }
 
 void MercRun(const char *cmd, const char *rest)
@@ -214,8 +333,9 @@ void MercRun(const char *cmd, const char *rest)
     std::string payload, err;
     const bool ok = MercRequest(args, payload, err);
     Refresh(false);
-    if (ok) SetStatus("%s", payload.c_str());
-    else SetStatus("失败: %s", err.c_str());
+    RefreshPlayer(false);
+    if (ok) SetStatus("%s", LocalizeMercOk(payload).c_str());
+    else SetStatus("%s", LocalizeMercErr(err).c_str());
     g_confirmDismiss = false;
 }
 
@@ -240,7 +360,7 @@ void BuildButtons(std::vector<Button> &out)
     out.push_back(b);
 
     b = Button(); b.x = kLeftX; b.y = 620; b.w = 236; b.h = 34; b.act = A_HIRE; b.active = true;
-    b.label = std::string("雇佣所选职业：") + kClasses[g_selectedClass].cn;
+    b.label = std::string("雇佣所选职业：") + kClasses[g_selectedClass].cn + "（GM·无距离）";
     out.push_back(b);
 
     if (g_d.have)
@@ -263,7 +383,17 @@ void BuildButtons(std::vector<Button> &out)
             b.label = "复活佣兵（医院 · 费用 0）";
             out.push_back(b);
         }
+        // task-123: GM hospital services always use force (no distance limit).
+        if (g_d.state == "active")
+        {
+            b = Button(); b.x = kRightX; b.y = 590; b.w = 200; b.h = 32; b.act = A_HEAL_MERC;
+            b.label = "治疗佣兵（GM·无距离）";
+            out.push_back(b);
+        }
     }
+    b = Button(); b.x = kRightX + 210; b.y = 590; b.w = 200; b.h = 32; b.act = A_HEAL_PLAYER;
+    b.label = "治疗玩家（GM·无距离）";
+    out.push_back(b);
 }
 
 void OnAction(int act)
@@ -274,8 +404,17 @@ void OnAction(int act)
         GmDevMercClose();
         return;
     case A_HIRE:
-        SetStatus("正在雇佣 %s ...", kClasses[g_selectedClass].cn);
-        MercRun("HIRE", kClasses[g_selectedClass].ascii);
+        if (g_win == MW_GM)
+        {
+            SetStatus("正在通过 GM 通道雇佣 %s（无距离限制）...", kClasses[g_selectedClass].cn);
+            std::string rest = std::string(kClasses[g_selectedClass].ascii) + " force";
+            MercRun("HIRE", rest.c_str());
+        }
+        else
+        {
+            SetStatus("正在雇佣 %s 佣兵 ...", kClasses[g_focusClass].cn);
+            MercRun("HIRE", kClasses[g_focusClass].ascii);
+        }
         return;
     // task-118: tag panel-originated mode changes so the server audit can tell
     // them apart from admin-console tests (by=ui vs by=admin).
@@ -284,11 +423,20 @@ void OnAction(int act)
     case A_STOP: MercRun("MODE", "stop ui"); return;
     case A_REFRESH:
         Refresh(true);
-        if (!g_status.empty() && g_status.find("刷新失败") == std::string::npos) SetStatus("已刷新佣兵数据。");
+        RefreshPlayer(true);
+        if (!g_status.empty() && g_status.find("刷新失败") == std::string::npos) SetStatus("已刷新佣兵与角色状态。");
         return;
     case A_REVIVE:
         SetStatus("正在请求医院复活 ...");
-        MercRun("REVIVE", NULL);
+        MercRun("REVIVE", g_win == MW_GM ? "force" : NULL);
+        return;
+    case A_HEAL_MERC:
+        SetStatus("正在请求治疗佣兵 ...");
+        MercRun("HEAL", g_win == MW_GM ? "force" : NULL);
+        return;
+    case A_HEAL_PLAYER:
+        SetStatus("正在请求治疗玩家 ...");
+        MercRun("HEALPLAYER", g_win == MW_GM ? "force" : NULL);
         return;
     case A_DISMISS:
     {
@@ -314,20 +462,35 @@ void OnAction(int act)
 // ---- drawing helpers (same ordered-GDI approach as GmDevPanel) ----
 HFONT g_fontNormal = NULL;
 HFONT g_fontBold = NULL;
+HFONT g_fontTitle = NULL;
+HFONT g_fontEmblem = NULL;
+HFONT g_fontSmall = NULL;
 int g_fontHeight = 0;
 
 void EnsureFonts(int viewHeight)
 {
     int fh = -(14 * viewHeight / 720);
     if (fh > -11) fh = -11;
-    if (g_fontHeight == fh && g_fontNormal && g_fontBold) return;
+    if (g_fontHeight == fh && g_fontNormal && g_fontBold && g_fontTitle && g_fontEmblem && g_fontSmall) return;
     if (g_fontNormal) { DeleteObject(g_fontNormal); g_fontNormal = NULL; }
     if (g_fontBold) { DeleteObject(g_fontBold); g_fontBold = NULL; }
+    if (g_fontTitle) { DeleteObject(g_fontTitle); g_fontTitle = NULL; }
+    if (g_fontEmblem) { DeleteObject(g_fontEmblem); g_fontEmblem = NULL; }
+    if (g_fontSmall) { DeleteObject(g_fontSmall); g_fontSmall = NULL; }
     g_fontHeight = fh;
     g_fontNormal = CreateFontA(fh, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
         DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
     g_fontBold = CreateFontA(fh, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
+    g_fontTitle = CreateFontA(-(24 * viewHeight / 720), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
+    g_fontEmblem = CreateFontA(-(36 * viewHeight / 720), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
+    g_fontSmall = CreateFontA(-(12 * viewHeight / 720), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
         DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
 }
@@ -386,8 +549,353 @@ bool InRect(int lx, int ly, int x, int y, int w, int h)
     return lx >= x && lx < x + w && ly >= y && ly < y + h;
 }
 
+// ===========================================================================
+// task-123: original-game-style player windows (bar class window + hospital)
+// ===========================================================================
+const int kCwX = 250, kCwY = 62, kCwW = 780, kCwH = 578;
+const int kHwX = 230, kHwY = 62, kHwW = 820, kHwH = 578;
+
+void TextFontL(HDC hdc, const drt::RGB565View &v, int lx, int ly, const std::string &text, COLORREF color, HFONT font)
+{
+    if (!hdc || text.empty()) return;
+    const int x = (int)((long)lx * v.width / 1280);
+    const int y = (int)((long)ly * v.height / 720);
+    HFONT old = font ? (HFONT)SelectObject(hdc, font) : NULL;
+    SetTextColor(hdc, color);
+    SetBkMode(hdc, TRANSPARENT);
+    TextOutA(hdc, x, y, text.c_str(), (int)text.size());
+    if (old) SelectObject(hdc, old);
+}
+
+void TextCenteredL(HDC hdc, const drt::RGB565View &v, int lx, int ly, int lw, int lh,
+                   const std::string &text, COLORREF color, HFONT font)
+{
+    if (!hdc || text.empty()) return;
+    const int x0 = (int)((long)lx * v.width / 1280);
+    const int y0 = (int)((long)ly * v.height / 720);
+    const int x1 = (int)((long)(lx + lw) * v.width / 1280);
+    const int y1 = (int)((long)(ly + lh) * v.height / 720);
+    HFONT old = font ? (HFONT)SelectObject(hdc, font) : NULL;
+    SIZE sz; sz.cx = 0; sz.cy = 0;
+    GetTextExtentPoint32A(hdc, text.c_str(), (int)text.size(), &sz);
+    SetTextColor(hdc, color);
+    SetBkMode(hdc, TRANSPARENT);
+    TextOutA(hdc, x0 + (x1 - x0 - sz.cx) / 2, y0 + (y1 - y0 - sz.cy) / 2, text.c_str(), (int)text.size());
+    if (old) SelectObject(hdc, old);
+}
+
+void CircleL(const drt::RGB565View &v, int lx, int ly, int lw, int lh, COLORREF fill, COLORREF border)
+{
+    if (!v.valid()) return;
+    const int x0 = (int)((long)lx * v.width / 1280);
+    const int y0 = (int)((long)ly * v.height / 720);
+    const int x1 = (int)((long)(lx + lw) * v.width / 1280);
+    const int y1 = (int)((long)(ly + lh) * v.height / 720);
+    HDC hdc = DRT_GetGDI();
+    if (!hdc) return;
+    HBRUSH br = CreateSolidBrush(fill);
+    HPEN pen = CreatePen(PS_SOLID, 2, border);
+    if (!br || !pen) { if (br) DeleteObject(br); if (pen) DeleteObject(pen); return; }
+    HGDIOBJ ob = SelectObject(hdc, br);
+    HGDIOBJ op = SelectObject(hdc, pen);
+    Ellipse(hdc, x0, y0, x1, y1);
+    SelectObject(hdc, ob);
+    SelectObject(hdc, op);
+    DeleteObject(br);
+    DeleteObject(pen);
+}
+
+void DividerL(const drt::RGB565View &v, int lx, int ly, int lw)
+{
+    FillL(v, lx, ly, lw, 1, RGB(168, 128, 68));
+    FillL(v, lx, ly + 1, lw, 1, RGB(62, 42, 24));
+}
+
+void DrawMedallionL(HDC hdc, const drt::RGB565View &v, int cx, int cy, int r, const char *glyph)
+{
+    CircleL(v, cx - r, cy - r, r * 2, r * 2, RGB(30, 20, 16), RGB(214, 174, 98));
+    CircleL(v, cx - r + 4, cy - r + 4, r * 2 - 8, r * 2 - 8, RGB(104, 40, 26), RGB(240, 204, 128));
+    CircleL(v, cx - r + 9, cy - r + 9, r * 2 - 18, r * 2 - 18, RGB(66, 28, 20), RGB(150, 106, 54));
+    TextCenteredL(hdc, v, cx - r, cy - r, r * 2, r * 2, glyph, RGB(255, 222, 146), g_fontEmblem);
+}
+
+void OrigFrameL(HDC hdc, const drt::RGB565View &v, int x, int y, int w, int h, const std::string &title, int emblemCls)
+{
+    FillL(v, x + 6, y + 7, w, h, RGB(6, 5, 4));                    // drop shadow
+    FillL(v, x, y, w, h, RGB(146, 110, 58));                      // outer dark gold
+    FillL(v, x + 2, y + 2, w - 4, h - 4, RGB(210, 170, 96));      // gold line
+    FillL(v, x + 4, y + 4, w - 8, h - 8, RGB(44, 28, 20));        // dark rim
+    FillL(v, x + 7, y + 7, w - 14, h - 14, RGB(28, 21, 17));      // body
+    // lacquered red-brown title band with a soft 3-step bevel
+    FillL(v, x + 7, y + 7, w - 14, 14, RGB(116, 44, 30));
+    FillL(v, x + 7, y + 21, w - 14, 16, RGB(92, 34, 24));
+    FillL(v, x + 7, y + 37, w - 14, 18, RGB(64, 25, 19));
+    FillL(v, x + 7, y + 55, w - 14, 2, RGB(206, 166, 92));
+    FillL(v, x + 7, y + 57, w - 14, 1, RGB(52, 34, 22));
+    // corner studs (old-UI rivets)
+    const COLORREF stud = RGB(224, 186, 110);
+    FillL(v, x + 8, y + 8, 5, 5, stud); FillL(v, x + w - 13, y + 8, 5, 5, stud);
+    FillL(v, x + 8, y + h - 13, 5, 5, stud); FillL(v, x + w - 13, y + h - 13, 5, 5, stud);
+    FillL(v, x + 13, y + 13, 3, 3, RGB(96, 38, 26)); FillL(v, x + w - 16, y + 13, 3, 3, RGB(96, 38, 26));
+    FillL(v, x + 13, y + h - 16, 3, 3, RGB(96, 38, 26)); FillL(v, x + w - 16, y + h - 16, 3, 3, RGB(96, 38, 26));
+    if (emblemCls >= 1 && emblemCls <= 4)
+        DrawMedallionL(hdc, v, x + 38, y + 33, 20, kEmblems[emblemCls]);
+    else
+    {
+        CircleL(v, x + 20, y + 15, 36, 36, RGB(30, 20, 16), RGB(214, 174, 98));
+        CircleL(v, x + 24, y + 19, 28, 28, RGB(104, 40, 26), RGB(240, 204, 128));
+        TextCenteredL(hdc, v, x + 20, y + 15, 36, 36, "医", RGB(255, 222, 146), g_fontTitle);
+    }
+    TextFontL(hdc, v, x + 68, y + 14, title, RGB(255, 222, 146), g_fontTitle);
+    TextFontL(hdc, v, x + w - 108, y + 20, "Esc 关闭", RGB(214, 190, 150), g_fontSmall);
+}
+
+void OrigButtonL(HDC hdc, const drt::RGB565View &v, const Button &b, bool hover, bool pressed)
+{
+    const COLORREF edge = b.disabled ? RGB(92, 82, 66) : RGB(204, 164, 90);
+    COLORREF face = RGB(76, 54, 34);
+    if (b.disabled) face = RGB(50, 44, 38);
+    else if (pressed) face = RGB(108, 52, 28);
+    else if (hover) face = RGB(158, 96, 44);
+    else if (b.primary) face = RGB(122, 68, 32);
+    FillL(v, b.x + 2, b.y + 3, b.w, b.h, RGB(6, 5, 4));
+    BoxL(v, b.x, b.y, b.w, b.h, face, edge);
+    FillL(v, b.x + 2, b.y + 2, b.w - 4, 1, b.disabled ? RGB(86, 78, 66) : (hover ? RGB(242, 198, 122) : RGB(176, 132, 76)));
+    FillL(v, b.x + 2, b.y + b.h - 3, b.w - 4, 1, RGB(26, 17, 11));
+    FillL(v, b.x + 4, b.y + 4, 3, 3, b.disabled ? RGB(104, 92, 76) : RGB(224, 186, 110));
+    FillL(v, b.x + b.w - 7, b.y + 4, 3, 3, b.disabled ? RGB(104, 92, 76) : RGB(224, 186, 110));
+    FillL(v, b.x + 4, b.y + b.h - 7, 3, 3, b.disabled ? RGB(104, 92, 76) : RGB(224, 186, 110));
+    FillL(v, b.x + b.w - 7, b.y + b.h - 7, 3, 3, b.disabled ? RGB(104, 92, 76) : RGB(224, 186, 110));
+    COLORREF tc = RGB(248, 226, 178);
+    if (b.disabled) tc = RGB(146, 136, 120);
+    else if (pressed) tc = RGB(255, 240, 204);
+    else if (hover) tc = RGB(255, 244, 214);
+    TextCenteredL(hdc, v, b.x + 4, b.y + 2, b.w - 8, b.h - 5, b.label, tc, g_fontBold);
+}
+
+void BuildClassButtons(std::vector<Button> &out)
+{
+    const int cls = (g_focusClass >= 1 && g_focusClass <= 4) ? g_focusClass : 1;
+    const ClassUi &c = kClasses[cls];
+    Button b = Button();
+    b.x = kCwX + 34; b.y = kCwY + 486; b.w = 330; b.h = 42; b.act = A_HIRE; b.primary = true;
+    if (g_d.have && g_d.state == "dead") { b.label = "佣兵阵亡：请先到医院复活"; b.disabled = true; }
+    else if (g_d.have && g_d.cls == cls && g_d.state == "active") { b.label = std::string("已雇佣 ") + c.cn + " 佣兵"; b.disabled = true; }
+    else if (g_d.have) { b.label = "已有佣兵（每角色限 1 名）"; b.disabled = true; }
+    else { b.label = std::string("雇佣 ") + c.cn + " 佣兵（免费）"; }
+    out.push_back(b);
+    b = Button(); b.x = kCwX + kCwW - 166; b.y = kCwY + 486; b.w = 132; b.h = 42; b.act = A_CLOSE; b.label = "关闭";
+    out.push_back(b);
+}
+
+void BuildHospitalButtons(std::vector<Button> &out)
+{
+    Button b = Button();
+    b.x = kHwX + 32; b.y = kHwY + 486; b.w = 190; b.h = 42; b.act = A_HEAL_PLAYER; b.primary = true;
+    if (!g_ps.have) { b.label = "读取角色状态…"; b.disabled = true; }
+    else if (g_ps.dead) { b.label = "请先使用原有复活"; b.disabled = true; b.primary = false; }
+    else { b.label = "治疗玩家（费用 0）"; }
+    out.push_back(b);
+    b = Button(); b.x = kHwX + 232; b.y = kHwY + 486; b.w = 210; b.h = 42;
+    if (!g_d.have) { b.act = A_NONE; b.label = "尚未雇佣佣兵"; b.disabled = true; }
+    else if (g_d.state == "dead") { b.act = A_REVIVE; b.label = "复活佣兵（费用 0）"; b.primary = true; }
+    else { b.act = A_HEAL_MERC; b.label = "治疗佣兵（费用 0）"; b.primary = true; }
+    out.push_back(b);
+    b = Button(); b.x = kHwX + 452; b.y = kHwY + 486; b.w = 120; b.h = 42; b.act = A_REFRESH; b.label = "刷新状态";
+    out.push_back(b);
+    b = Button(); b.x = kHwX + kHwW - 152; b.y = kHwY + 486; b.w = 120; b.h = 42; b.act = A_CLOSE; b.label = "关闭";
+    out.push_back(b);
+}
+
+void RenderClass()
+{
+    const int cls = (g_focusClass >= 1 && g_focusClass <= 4) ? g_focusClass : 1;
+    const ClassUi &c = kClasses[cls];
+    drt::RGB565View view;
+    if (!DRT_GetView(&view) || !view.valid()) return;
+    HDC hdc = DRT_GetGDI();
+    if (!hdc) return;
+    GdiFlush();
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextAlign(hdc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+    SelectClipRgn(hdc, NULL);
+
+    const COLORREF cText = RGB(240, 230, 208);
+    const COLORREF cMuted = RGB(184, 168, 140);
+    const COLORREF cGold = RGB(255, 220, 140);
+    const COLORREF cGreen = RGB(138, 214, 146);
+    const COLORREF cRed = RGB(236, 132, 116);
+    const int x = kCwX, y = kCwY, w = kCwW;
+
+    OrigFrameL(hdc, view, x, y, w, kCwH, std::string("独酌·") + c.cn + " · 佣兵酒吧", cls);
+
+    // identity block
+    DrawMedallionL(hdc, view, x + 76, y + 108, 42, kEmblems[cls]);
+    TextFontL(hdc, view, x + 136, y + 72, std::string(c.cn) + "佣兵", cGold, g_fontTitle);
+    TextFontL(hdc, view, x + 138, y + 106, std::string("职业定位：") + c.role + "  ·  初始 Lv.1", cText, g_fontBold);
+    TextFontL(hdc, view, x + 138, y + 128, "独酌酒吧 · 佣兵契约  ·  雇佣费用 0 金币", cMuted, g_fontSmall);
+    TextFontL(hdc, view, x + 36, y + 174, kBardesc[cls], cText, g_fontNormal);
+    DividerL(view, x + 34, y + 204, w - 68);
+
+    // skills
+    TextFontL(hdc, view, x + 36, y + 216, "职业特长", cGold, g_fontBold);
+    TextFontL(hdc, view, x + 138, y + 218, "Lv.20 已实装 · Lv.40 / 60 / 80 / 100 为后续开放", cMuted, g_fontSmall);
+    for (int i = 0; i < 5; ++i)
+    {
+        char buf[300];
+        snprintf(buf, sizeof(buf), "Lv.%d   %s — %s", kSkillLv[i], c.skills[i], c.desc[i]);
+        const bool core = (i == 0);
+        TextFontL(hdc, view, x + 40, y + 248 + i * 26, buf, core ? cText : cMuted, core ? g_fontBold : g_fontNormal);
+    }
+    DividerL(view, x + 34, y + 386, w - 68);
+
+    // current mercenary
+    TextFontL(hdc, view, x + 36, y + 394, "当前佣兵", cGold, g_fontBold);
+    char buf[400];
+    if (!g_d.have)
+    {
+        TextFontL(hdc, view, x + 40, y + 420, "尚未雇佣佣兵。", cText, g_fontBold);
+        TextFontL(hdc, view, x + 40, y + 444, "点击下方「雇佣」即可签约；站在酒吧附近才能雇佣成功。", cMuted, g_fontNormal);
+        TextFontL(hdc, view, x + 40, y + 466, "每名角色同时只能拥有 1 名佣兵；曾雇佣同职业时，重雇将恢复原有等级/经验/技能/装备。", cMuted, g_fontSmall);
+    }
+    else
+    {
+        const ClassUi &dc = kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1];
+        snprintf(buf, sizeof(buf), "%s佣兵  %s  ·  Lv.%d  ·  %s", dc.cn, g_d.name.c_str(), g_d.lv, StateCn(g_d.state));
+        TextFontL(hdc, view, x + 40, y + 420, buf, cGold, g_fontBold);
+        const int hpPct = g_d.maxhp > 0 ? g_d.hp * 100 / g_d.maxhp : 0;
+        BarL(view, x + 40, y + 448, 280, 12, hpPct, g_d.state == "dead" ? cRed : cGreen, RGB(44, 34, 26));
+        snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
+        TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
+        if (g_d.have && g_d.cls == cls && g_d.state == "active")
+            TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手」间切换。", cGreen, g_fontSmall);
+        else if (g_d.state == "dead")
+            TextFontL(hdc, view, x + 40, y + 470, "佣兵已阵亡：请到医院（#79）复活；或解雇后重新雇佣。", cRed, g_fontSmall);
+        else
+            TextFontL(hdc, view, x + 40, y + 470, "你当前拥有其他职业的佣兵；每名角色同时只能拥有 1 名。", cMuted, g_fontSmall);
+        if (g_d.cls != cls)
+            TextFontL(hdc, view, x + 40, y + 490, "更换职业会重置新佣兵的等级/成长；如需保留请先解雇再重雇同职业。", cMuted, g_fontSmall);
+    }
+
+    // status + buttons
+    TextFontL(hdc, view, x + 36, y + 534, g_status.empty() ? "提示：点击「雇佣」签约；离酒吧太远会被婉拒。" : g_status, cGold, g_fontSmall);
+    std::vector<Button> bs;
+    BuildClassButtons(bs);
+    const DWORD now = timeGetTime();
+    for (size_t i = 0; i < bs.size(); ++i)
+        OrigButtonL(hdc, view, bs[i], g_hoverAct == bs[i].act, g_pressAct == bs[i].act && now < g_pressUntil);
+}
+
+void RenderHospital()
+{
+    drt::RGB565View view;
+    if (!DRT_GetView(&view) || !view.valid()) return;
+    HDC hdc = DRT_GetGDI();
+    if (!hdc) return;
+    GdiFlush();
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextAlign(hdc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+    SelectClipRgn(hdc, NULL);
+
+    const COLORREF cText = RGB(240, 230, 208);
+    const COLORREF cMuted = RGB(184, 168, 140);
+    const COLORREF cGold = RGB(255, 220, 140);
+    const COLORREF cGreen = RGB(138, 214, 146);
+    const COLORREF cRed = RGB(236, 132, 116);
+    const COLORREF cPanel = RGB(38, 29, 23);
+    const COLORREF cPanelEdge = RGB(112, 82, 44);
+    const int x = kHwX, y = kHwY, w = kHwW;
+
+    OrigFrameL(hdc, view, x, y, w, kHwH, "医院 · 治疗与复活", 0);
+    TextFontL(hdc, view, x + 32, y + 72, "治疗师照看你的伤势；佣兵阵亡后在这里复生，成长全部保留。", cMuted, g_fontNormal);
+    DividerL(view, x + 32, y + 98, w - 64);
+
+    char buf[400];
+    const int bx1 = x + 30, bw1 = 372, by = y + 112, bh = 232;
+    BoxL(view, bx1, by, bw1, bh, cPanel, cPanelEdge);
+    // ---- player block ----
+    CircleL(view, bx1 + 18, by + 18, 56, 56, RGB(30, 20, 16), RGB(214, 174, 98));
+    CircleL(view, bx1 + 22, by + 22, 48, 48, RGB(72, 48, 34), RGB(160, 120, 64));
+    TextCenteredL(hdc, view, bx1 + 18, by + 18, 56, 56, "你", RGB(255, 222, 146), g_fontTitle);
+    TextFontL(hdc, view, bx1 + 88, by + 16, "你的状态", cGold, g_fontTitle);
+    if (g_ps.have)
+    {
+        snprintf(buf, sizeof(buf), "%s  ·  HP %d / %d", (Hero && Hero->name[0]) ? Hero->name : "角色", g_ps.hp, g_ps.maxhp);
+        TextFontL(hdc, view, bx1 + 90, by + 50, buf, cText, g_fontBold);
+        const int pct = g_ps.maxhp > 0 ? g_ps.hp * 100 / g_ps.maxhp : 0;
+        BarL(view, bx1 + 26, by + 84, bw1 - 52, 14, pct, g_ps.dead ? cRed : (pct < 50 ? RGB(240, 190, 96) : cGreen), RGB(46, 36, 28));
+        snprintf(buf, sizeof(buf), "金币 %d   ·   治疗费用 0", g_ps.money);
+        TextFontL(hdc, view, bx1 + 26, by + 106, buf, cMuted, g_fontSmall);
+        if (g_ps.dead)
+            TextFontL(hdc, view, bx1 + 26, by + 130, "你已阵亡：请使用游戏原有复活流程起身。", cRed, g_fontBold);
+        else if (g_ps.hp >= g_ps.maxhp)
+            TextFontL(hdc, view, bx1 + 26, by + 130, "你的状态良好，生命值已满。", cGreen, g_fontNormal);
+        else
+            TextFontL(hdc, view, bx1 + 26, by + 130, "你受了伤：点击下方「治疗玩家」恢复生命。", cText, g_fontNormal);
+        TextFontL(hdc, view, bx1 + 26, by + 158, "玩家治疗由治疗师照看；需站在医院治疗师（#79）附近。", cMuted, g_fontSmall);
+    }
+    else
+    {
+        TextFontL(hdc, view, bx1 + 90, by + 52, "正在读取角色状态…", cMuted, g_fontNormal);
+    }
+    TextFontL(hdc, view, bx1 + 26, by + 190, "原游戏复活流程（玩家）保持不变。", cMuted, g_fontSmall);
+
+    // ---- mercenary block ----
+    const int bx2 = x + 30 + 372 + 16, bw2 = 372;
+    BoxL(view, bx2, by, bw2, bh, cPanel, cPanelEdge);
+    TextFontL(hdc, view, bx2 + 22, by + 16, "我的佣兵", cGold, g_fontTitle);
+    if (!g_d.have)
+    {
+        TextFontL(hdc, view, bx2 + 24, by + 62, "尚未雇佣佣兵。", cText, g_fontBold);
+        TextFontL(hdc, view, bx2 + 24, by + 90, "到城市酒吧点击「独酌」佣兵，即可签约一名伙伴。", cMuted, g_fontNormal);
+        TextFontL(hdc, view, bx2 + 24, by + 116, "（新手村测试位：酒馆旁 4 名独酌佣兵）", cMuted, g_fontSmall);
+        TextFontL(hdc, view, bx2 + 24, by + 148, "雇佣后若阵亡：到医院点击治疗师，在此复活。", cMuted, g_fontSmall);
+    }
+    else
+    {
+        const ClassUi &mc = kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1];
+        DrawMedallionL(hdc, view, bx2 + 52, by + 84, 30, kEmblems[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1]);
+        snprintf(buf, sizeof(buf), "%s佣兵  %s", mc.cn, g_d.name.c_str());
+        TextFontL(hdc, view, bx2 + 96, by + 62, buf, cGold, g_fontBold);
+        snprintf(buf, sizeof(buf), "Lv.%d  ·  %s", g_d.lv, StateCn(g_d.state));
+        TextFontL(hdc, view, bx2 + 96, by + 86, buf, g_d.state == "dead" ? cRed : cGreen, g_fontNormal);
+        const int hpPct = g_d.maxhp > 0 ? g_d.hp * 100 / g_d.maxhp : 0;
+        BarL(view, bx2 + 24, by + 132, bw2 - 48, 14, hpPct, g_d.state == "dead" ? cRed : cGreen, RGB(46, 36, 28));
+        snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
+        TextFontL(hdc, view, bx2 + 24, by + 152, buf, cText, g_fontBold);
+        if (g_d.state == "dead")
+        {
+            TextFontL(hdc, view, bx2 + 24, by + 178, "已阵亡 · 复活后保留 Lv / 经验 / 技能 / 装备", cRed, g_fontSmall);
+            TextFontL(hdc, view, bx2 + 24, by + 198, "点击下方「复活佣兵」即可在治疗师旁复生。", cText, g_fontSmall);
+        }
+        else
+        {
+            TextFontL(hdc, view, bx2 + 24, by + 178, "存活 · 治疗会把佣兵 HP 恢复到上限（费用 0）", cMuted, g_fontSmall);
+            TextFontL(hdc, view, bx2 + 24, by + 198, "技能：Lv.20 已解锁；阵亡后等级/经验/技能/装备全部保留。", cMuted, g_fontSmall);
+        }
+    }
+
+    // ---- treatment notes ----
+    const int ny = y + 360, nh = 132;
+    BoxL(view, x + 30, ny, w - 60, nh, RGB(34, 26, 21), cPanelEdge);
+    TextFontL(hdc, view, x + 46, ny + 12, "诊疗说明", cGold, g_fontBold);
+    TextFontL(hdc, view, x + 46, ny + 40, "· 治疗：存活佣兵 / 玩家的 HP 恢复至上限，费用 0 金币。", cText, g_fontNormal);
+    TextFontL(hdc, view, x + 46, ny + 64, "· 复活：阵亡佣兵在此复活；等级、经验、技能、装备全部保留。", cText, g_fontNormal);
+    TextFontL(hdc, view, x + 46, ny + 88, "· 普通玩家需站在医院治疗师（#79）身边；距离过远会被婉拒并给出中文提示。", cMuted, g_fontSmall);
+    TextFontL(hdc, view, x + 46, ny + 108, "· GM 三合一面板（/merc ui）里的医院操作不受距离限制。", cMuted, g_fontSmall);
+
+    TextFontL(hdc, view, x + 34, y + 534, g_status.empty() ? "点击下方按钮治疗或复活；Esc 或「关闭」返回游戏。" : g_status, cGold, g_fontSmall);
+    std::vector<Button> bs;
+    BuildHospitalButtons(bs);
+    const DWORD now = timeGetTime();
+    for (size_t i = 0; i < bs.size(); ++i)
+        OrigButtonL(hdc, view, bs[i], g_hoverAct == bs[i].act, g_pressAct == bs[i].act && now < g_pressUntil);
+}
+
 void Render()
 {
+    if (g_win == MW_CLASS) { RenderClass(); return; }
+    if (g_win == MW_HOSPITAL) { RenderHospital(); return; }
     if (!g_visible || !Hero || !Hero->name[0]) return;
     drt::RGB565View view;
     if (!DRT_GetView(&view) || !view.valid()) return;
@@ -549,21 +1057,64 @@ void Render()
 void GmDevMercOpen()
 {
     if (!Hero || !Hero->name[0]) return;
+    g_win = MW_GM;
     g_visible = true;
     g_confirmDismiss = false;
+    g_pressAct = 0;
+    g_hoverAct = 0;
     EnsureFonts(720);
     Refresh(false);
+    RefreshPlayer(false);
     if (g_d.have)
-        SetStatus("已打开佣兵面板：%s Lv.%d；可切换模式/解雇；阵亡请到医院复活。", kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
+        SetStatus("GM 面板：%s Lv.%d；可切换模式/解雇；阵亡请到医院复活（GM 操作无距离限制）。", kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
     else
-        SetStatus("尚未雇佣：在左侧选择职业，站到酒吧 NPC #76 附近后点击「雇佣所选职业」。");
+        SetStatus("GM 面板：选择职业后「雇佣」走 force，无距离限制；普通玩家请点击酒吧的独酌佣兵。");
+    g_lastRefresh = timeGetTime();
+}
+
+// task-123: opened by a real click on one seated bar NPC.  Shows only that
+// class's info + hire action; hire goes through the normal (distance-checked)
+// server HIRE path, NOT force.
+void GmDevMercOpenClass(int cls)
+{
+    if (!Hero || !Hero->name[0]) return;
+    if (cls < 1 || cls > 4) cls = 1;
+    g_focusClass = cls;
+    g_win = MW_CLASS;
+    g_visible = true;
+    g_confirmDismiss = false;
+    g_pressAct = 0;
+    g_hoverAct = 0;
+    EnsureFonts(720);
+    Refresh(false);
+    RefreshPlayer(false);
+    SetStatus("与「独酌·%s」对饮：查看职业特长并雇佣（需在酒吧附近）。", kClasses[cls].cn);
+    g_lastRefresh = timeGetTime();
+}
+
+// task-123: opened by a real click on the original healer NPC (#79).
+void GmDevMercOpenHospital()
+{
+    if (!Hero || !Hero->name[0]) return;
+    g_win = MW_HOSPITAL;
+    g_visible = true;
+    g_confirmDismiss = false;
+    g_pressAct = 0;
+    g_hoverAct = 0;
+    EnsureFonts(720);
+    Refresh(false);
+    RefreshPlayer(false);
+    SetStatus("已与医院治疗师交谈：可治疗玩家/佣兵，或复活阵亡佣兵。");
     g_lastRefresh = timeGetTime();
 }
 
 void GmDevMercClose()
 {
     g_visible = false;
+    g_win = MW_NONE;
     g_confirmDismiss = false;
+    g_pressAct = 0;
+    g_hoverAct = 0;
 }
 
 bool GmDevMercVisible()
@@ -571,9 +1122,86 @@ bool GmDevMercVisible()
     return g_visible;
 }
 
+// task-123: called from CheckEventWith_NPC (map.cpp) before the normal NPC
+// event is sent.  A bar NPC is recognised by the name the server pushes for
+// GT_MERC_BAR ("独酌·战士" .. "独酌·盗贼"); the original healer NPC (#79) is
+// tagged by the server with HostName "医院".  Returns true when the click was
+// consumed by a mercenary window.
+bool GmDevMercHandleNpcClick(const void *npcPtr)
+{
+    if (!Hero || !Hero->name[0] || !npcPtr) return false;
+    const CHARACTER *ch = (const CHARACTER *)npcPtr;
+    if (ch->type != SPRITETYPE_NPC) return false;
+    if (strncmp(ch->name, "独酌·", strlen("独酌·")) == 0)
+    {
+        int cls = 0;
+        if (strstr(ch->name, "战士")) cls = 1;
+        else if (strstr(ch->name, "法师")) cls = 2;
+        else if (strstr(ch->name, "祭司")) cls = 3;
+        else if (strstr(ch->name, "盗贼")) cls = 4;
+        if (cls) { GmDevMercOpenClass(cls); return true; }
+    }
+    if (ch->HostName[0] && strstr(ch->HostName, "医院") != NULL)
+    {
+        GmDevMercOpenHospital();
+        // Keep the original #79 NPC event alive: the hospital window is an extra
+        // layer, not a replacement for the healer's original in-game function.
+        return false;
+    }
+    return false;
+}
+
 bool GmDevMercMouse(UINT message, int lx, int ly)
 {
     if (!g_visible || !Hero) return false;
+    if (g_win == MW_CLASS || g_win == MW_HOSPITAL)
+    {
+        std::vector<Button> bs;
+        if (g_win == MW_CLASS) BuildClassButtons(bs); else BuildHospitalButtons(bs);
+        switch (message)
+        {
+        case WM_MOUSEMOVE:
+        {
+            g_hoverAct = 0;
+            for (size_t i = 0; i < bs.size(); ++i)
+                if (!bs[i].disabled && bs[i].act != A_NONE && InRect(lx, ly, bs[i].x, bs[i].y, bs[i].w, bs[i].h))
+                { g_hoverAct = bs[i].act; break; }
+            return true;
+        }
+        case WM_LBUTTONDOWN:
+        {
+            int act = 0;
+            for (size_t i = 0; i < bs.size(); ++i)
+                if (!bs[i].disabled && InRect(lx, ly, bs[i].x, bs[i].y, bs[i].w, bs[i].h))
+                { act = bs[i].act; break; }
+            if (act != A_NONE)
+            {
+                g_pressAct = act;
+                g_pressUntil = timeGetTime() + 1500;
+            }
+            return true;
+        }
+        case WM_LBUTTONUP:
+        {
+            if (g_pressAct != A_NONE)
+            {
+                const int want = g_pressAct;
+                g_pressAct = 0;
+                int act = 0;
+                for (size_t i = 0; i < bs.size(); ++i)
+                    if (!bs[i].disabled && InRect(lx, ly, bs[i].x, bs[i].y, bs[i].w, bs[i].h))
+                    { act = bs[i].act; break; }
+                if (act == want) OnAction(act);
+            }
+            return true;
+        }
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONUP:
+            return true;
+        default:
+            return false;
+        }
+    }
     switch (message)
     {
     case WM_MOUSEMOVE:
@@ -629,26 +1257,36 @@ bool GmDevMercOnKeyDown(WPARAM wParam, LPARAM lParam)
 
 void GmDevMercTick()
 {
-    // Test/QA hook (GM_DEV_BUILD only): DR_MERC_UI=1 opens the panel once as soon as
-    // the character is in the world, without requiring synthetic chat input.  The
-    // normal player entry remains "/merc ui" in the chat input (see Chat.cpp).
+    // Test/QA hook (GM_DEV_BUILD only): DR_MERC_UI=1 opens the GM panel once as soon
+    // as the character is in the world, without requiring synthetic chat input.
+    // task-123 QA values: gm|1 = GM trio panel, warrior/mage/priest/rogue (or
+    // class1..4) = per-class bar window directly, hospital = hospital window.
+    // Normal player entries are the real NPC clicks; "/merc ui" stays GM debug.
     static bool autoTried = false;
     if (!autoTried)
     {
         const char *autoOpen = getenv("DR_MERC_UI");
-        if (autoOpen && autoOpen[0] == '1' && Hero && Hero->name[0])
+        if (autoOpen && autoOpen[0] && Hero && Hero->name[0])
         {
             autoTried = true;
-            GmDevMercOpen();
+            const std::string v(autoOpen);
+            if (v == "1" || v == "gm" || v == "GM") GmDevMercOpen();
+            else if (v == "hospital") GmDevMercOpenHospital();
+            else if (v == "warrior" || v == "class1") GmDevMercOpenClass(1);
+            else if (v == "mage" || v == "class2") GmDevMercOpenClass(2);
+            else if (v == "priest" || v == "class3") GmDevMercOpenClass(3);
+            else if (v == "rogue" || v == "class4") GmDevMercOpenClass(4);
+            else GmDevMercOpen();
         }
     }
     if (!g_visible) return;
     if (!Hero || !Hero->name[0]) { GmDevMercClose(); return; }
     const DWORD now = timeGetTime();
-    if (now - g_lastRefresh >= 2000)
+    if (now - g_lastRefresh >= 1500)
     {
         g_lastRefresh = now;
         Refresh(false);
+        RefreshPlayer(false);
     }
 }
 

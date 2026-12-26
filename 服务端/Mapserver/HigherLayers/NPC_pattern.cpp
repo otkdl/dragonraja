@@ -921,7 +921,7 @@ void NPCAddBasicData(int i, t_server_npc_add* p)
 	{
 		// task-123: always carry the chair number for the bar NPC so the client can
 		// render the seated mercenary (other NPCs keep the legacy rule above).
-		p->nAIType = pNpc->ChairNum;
+		p->nAIType = 1;
 	}
 	
 	switch (pNpc->generationtype)
@@ -1214,7 +1214,7 @@ int NPC_Create(int Num, int npcindex, int x, int y, int eventno, int generationp
 		// task-123: seated mercenary-bar NPC; class index is encoded in generationpos (0..3).
 		// The bar NPCs are static townsfolk: no wander AI, human race, chair number 1/2
 		// (the client draws the chair sprite and the sit pose for this generationtype).
-		n->ChairNum = 1 + (generationpos & 1);
+		n->ChairNum = 1;
 		n->patterntype = NPC_PATTERN_NO_MOVE_;
 		n->oldpatterntype = NPC_PATTERN_NO_MOVE_;
 		n->Race = HUMAN;

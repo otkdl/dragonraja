@@ -58,6 +58,10 @@ struct MercConfig
     int reviveCost = 0;
     int maxPerMap = 64;
     int attackIntervalMs = 1800;
+    // task-123: "MAP:x1,y1,x2,y2,x3,y3,x4,y4;MAP:..." seated bar-NPC seats.
+    // Empty => test location only (SCHOLIUM2 newbie village).  Main-city bar
+    // placements are opt-in through mercenary.ini so no city is hard-coded.
+    std::string barNpcMaps;
 };
 
 struct MercRow
@@ -112,16 +116,115 @@ const int kClassHpBonus[5] = {0, 40, -10, 0, 0};
 const int kClassAtkBase[5] = {0, 9, 6, 5, 10};
 const int kClassDefBonus[5] = {0, 4, 0, 1, 0};
 
-// task-123: four seated mercenary-bar NPCs in SCHOLIUM2, inside the bar room next to
-// NPC #76 (Master of store, tile 148,44).  Class index == i+1; the NPC uses the class
-// sprite/template and a chair pose (ChairNum 1/2, client side sit pose + chair sprite).
+// task-123: four seated mercenary-bar NPCs.  Default is the SCHOLIUM2 newbie-village
+// TEST seat row next to NPC #76 (Master of store, tile 148,44).  Final city bars are
+// configured per map through [mercenary] BarNpcMaps.  Class index == i+1; the NPC
+// uses the class sprite/template and a chair (ChairNum 1, client chair sprite).
 const int kBarNpcCount = 4;
-const int kBarNpcTileX[4] = {142, 143, 144, 145};
-const int kBarNpcTileY[4] = {43, 43, 43, 43};
+const int kBarNpcDefaultX[4] = {142, 143, 144, 145};
+const int kBarNpcDefaultY[4] = {43, 43, 43, 43};
 const char *kBarNpcNames[5] = {"", "独酌·战士", "独酌·法师", "独酌·祭司", "独酌·盗贼"};
 const char *kBarNpcHostName = "佣兵酒吧";
 int g_barNpcSlots[4] = {-1, -1, -1, -1};
 DWORD g_lastBarSpawnTry = 0;
+
+struct BarMapPlacement
+{
+    std::string map;
+    int x[4];
+    int y[4];
+    bool has[4];
+};
+std::vector<BarMapPlacement> g_barMaps;
+std::string Trim(const std::string &s);
+
+void ParseBarNpcMaps(const std::string &raw)
+{
+    g_barMaps.clear();
+    size_t start = 0;
+    while (start <= raw.size())
+    {
+        size_t semi = raw.find(';', start);
+        std::string entry = Trim(raw.substr(start, semi == std::string::npos ? std::string::npos : semi - start));
+        if (!entry.empty())
+        {
+            size_t colon = entry.find(':');
+            if (colon != std::string::npos)
+            {
+                BarMapPlacement bp;
+                bp.map = Trim(entry.substr(0, colon));
+                for (int k = 0; k < 4; ++k) { bp.x[k] = 0; bp.y[k] = 0; bp.has[k] = false; }
+                int vals[8] = {0};
+                int n = 0;
+                const char *p = entry.c_str() + colon + 1;
+                while (n < 8)
+                {
+                    char *end = 0;
+                    long v = strtol(p, &end, 10);
+                    if (end == p) break;
+                    vals[n++] = (int)v;
+                    p = end;
+                    while (*p == ',' || *p == ' ' || *p == '\t') ++p;
+                }
+                for (int k = 0; k < 4; ++k)
+                {
+                    if (2 * k + 1 < n) { bp.x[k] = vals[2 * k]; bp.y[k] = vals[2 * k + 1]; bp.has[k] = true; }
+                }
+                if (!bp.map.empty() && bp.has[0]) g_barMaps.push_back(bp);
+            }
+        }
+        if (semi == std::string::npos) break;
+        start = semi + 1;
+    }
+    if (g_barMaps.empty())
+    {
+        // Built-in defaults.  First row = SCHOLIUM2 newbie-village TEST seats
+        // (kept so QA can click immediately).  The city rows are anchored to the
+        // "Master of Bar" (#72) NPC positions read from each city's .skb; they
+        // are configuration defaults and NOT live-verified in task-123 (see
+        // docs/MERC-GAME-UI报告.md).  BarNpcMaps in mercenary.ini overrides all.
+        static const char *kDefaultBarMaps =
+            "SCHOLIUM2:142,43,143,43,144,43,145,43;"
+            "K_SUNG2:50,104,51,104,52,104,53,104;"
+            "SUNG_TILE_00:149,191,150,191,151,191,152,191;"
+            "RENES_C:113,130,114,130,115,130,116,130;"
+            "IRAMUS:75,68,76,68,77,68,78,68;"
+            "BIS_I:68,309,69,309,70,309,71,309;"
+            "DEP:354,534,355,534,356,534,357,534;"
+            "TYNEN:356,251,357,251,358,251,359,251;"
+            "BARANTAN:277,228,278,228,279,228,280,228;"
+            "HEGMONIA:18,478,19,478,20,478,21,478;"
+            "JOLRAN:311,352,312,352,313,352,314,352";
+        BarMapPlacement bp;
+        const char *p = kDefaultBarMaps;
+        while (*p)
+        {
+            const char *semi = strchr(p, ';');
+            std::string entry(p, semi ? (size_t)(semi - p) : strlen(p));
+            size_t colon = entry.find(':');
+            if (colon != std::string::npos)
+            {
+                BarMapPlacement d;
+                d.map = entry.substr(0, colon);
+                for (int k = 0; k < 4; ++k) { d.x[k] = 0; d.y[k] = 0; d.has[k] = false; }
+                int vals[8] = {0}; int n = 0;
+                const char *q = entry.c_str() + colon + 1;
+                while (n < 8)
+                {
+                    char *end = 0; long v = strtol(q, &end, 10);
+                    if (end == q) break;
+                    vals[n++] = (int)v; q = end;
+                    while (*q == ',' || *q == ' ') ++q;
+                }
+                for (int k = 0; k < 4; ++k)
+                    if (2 * k + 1 < n) { d.x[k] = vals[2 * k]; d.y[k] = vals[2 * k + 1]; d.has[k] = true; }
+                if (d.has[0]) g_barMaps.push_back(d);
+            }
+            if (!semi) break;
+            p = semi + 1;
+        }
+    }
+}
 
 const char *kSkillNames[5][5] = {
     {"", "", "", "", ""},
@@ -342,6 +445,12 @@ void LoadConfig()
     g_cfg.reviveCost = GetPrivateProfileIntA("mercenary", "ReviveCost", 0, ini);
     g_cfg.maxPerMap = GetPrivateProfileIntA("mercenary", "MaxPerMap", 64, ini);
     g_cfg.attackIntervalMs = GetPrivateProfileIntA("mercenary", "AttackIntervalMs", 1800, ini);
+    {
+        char barBuf[1024] = {0};
+        GetPrivateProfileStringA("mercenary", "BarNpcMaps", "", barBuf, sizeof(barBuf), ini);
+        g_cfg.barNpcMaps = barBuf;
+        ParseBarNpcMaps(g_cfg.barNpcMaps);
+    }
     if (g_cfg.expPercent < 0) g_cfg.expPercent = 0;
     if (g_cfg.expPercent > 100) g_cfg.expPercent = 100; // independent of player 100x; keep sane
     if (g_cfg.maxLevel < 1) g_cfg.maxLevel = 1;
@@ -381,6 +490,10 @@ void EnsureInitialized()
     Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d aggro_range=%d",
         g_cfg.enabled, g_cfg.autoMigrate, g_cfg.dbName.empty() ? "(current)" : g_cfg.dbName.c_str(), g_cfg.expPercent, g_cfg.maxLevel,
         g_cfg.barNpcNo, g_cfg.hospitalNpcNo, g_cfg.followGapTiles, g_cfg.aggroRangeTiles);
+    for (size_t i = 0; i < g_barMaps.size(); ++i)
+        Log("bar placement map=%s seats=%d,%d %d,%d %d,%d %d,%d", g_barMaps[i].map.c_str(),
+            g_barMaps[i].x[0], g_barMaps[i].y[0], g_barMaps[i].x[1], g_barMaps[i].y[1],
+            g_barMaps[i].x[2], g_barMaps[i].y[2], g_barMaps[i].x[3], g_barMaps[i].y[3]);
 }
 
 int MaxHpFor(const MercRow &row)
@@ -837,9 +950,27 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
     if (st.row.exists && st.row.state == MERC_STATE_ACTIVE) { msg = "already hired (max 1 per character)"; return false; }
     if (!forceNpc)
     {
-        bool any = false;
-        bool nearNpc = NearNpc(st.ownerCn, g_cfg.barNpcNo, g_cfg.interactRangeTiles, any);
-        if (any && !nearNpc) { msg = "too far from bar NPC; go near the bar (or use /merc help)"; return false; }
+        // task-123: player must be near the bar: either the legacy BarNpcNo (#76)
+        // or one of the seated GT_MERC_BAR mercenaries placed in this city's bar.
+        bool nearOk = false;
+        bool anyInMap = false;
+        if (NearNpc(st.ownerCn, g_cfg.barNpcNo, g_cfg.interactRangeTiles, anyInMap)) nearOk = true;
+        if (!nearOk)
+        {
+            CHARLIST *o = CheckServerId((WORD)st.ownerCn);
+            if (o)
+            {
+                const long long best = (long long)(TILE_SIZE * g_cfg.interactRangeTiles) * (TILE_SIZE * g_cfg.interactRangeTiles);
+                for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+                {
+                    CHARLIST *n = &NPCList[i];
+                    if (n->bAlive != ALIVE_ || n->generationtype != GT_MERC_BAR) continue;
+                    const long long dx = n->X - o->X, dy = n->Y - o->Y;
+                    if (dx * dx + dy * dy <= best) { nearOk = true; break; }
+                }
+            }
+        }
+        if (!nearOk) { msg = "too far from bar NPC; go near the bar (or use /merc help)"; return false; }
     }
     std::string oldName;
     int oldLevel = 0;
@@ -1045,18 +1176,38 @@ void BroadcastBarNpcName(int npcId)
     CastNPC2Other(npcId, &h);
 }
 
+// task-123: tag every healer NPC (#79 HospitalNpcNo) with the host label "医院".
+// The client only knows server NPC slots, so this HostName is what lets a real
+// click on the original healer open the hospital widow.  The NPC's own name and
+// all of its original behaviour are untouched.
+void SendHospitalTag(int cn, int npcId)
+{
+    t_packet h;
+    memset(&h, 0, sizeof(h));
+    h.h.header.type = CMD_TAME_HOST_NAME;
+    h.h.header.size = sizeof(t_tame_host_name);
+    h.u.tame_host_name.id = (short)(npcId + 10000);
+    strncpy(h.u.tame_host_name.hostname, "医院", NM_LENGTH - 1);
+    QueuePacket(connections, cn, &h, 1);
+}
+
 // Spawn the four bar NPCs once per SCHOLIUM2 map process.  Idempotent; retries at
 // most every 2s if a slot is missing.  Other maps never spawn them.
 void EnsureBarNpcs()
 {
     if (!g_cfg.enabled) return;
-    if (_stricmp(MapName, "SCHOLIUM2") != 0) return;
+    // task-123: pick the seat row configured for THIS map (multi-city capable).
+    const BarMapPlacement *seat = NULL;
+    for (size_t m = 0; m < g_barMaps.size(); ++m)
+        if (_stricmp(g_barMaps[m].map.c_str(), MapName) == 0) { seat = &g_barMaps[m]; break; }
+    if (!seat) return;
     if (BarNpcsAlive()) return;
     const DWORD now = timeGetTime();
     if (g_lastBarSpawnTry && now - g_lastBarSpawnTry < 2000) return;
     g_lastBarSpawnTry = now;
     for (int i = 0; i < kBarNpcCount; ++i)
     {
+        if (!seat->has[i]) continue;
         const int cls = i + 1;
         int slot = g_barNpcSlots[i];
         if (slot >= 0 && slot < MAX_NPC_LIST && NPCList[slot].bAlive == ALIVE_ && NPCList[slot].generationtype == GT_MERC_BAR)
@@ -1065,9 +1216,9 @@ void EnsureBarNpcs()
         for (int s = NPC_LIST_START; s < MAX_NPC_LIST; ++s)
             if (NPCList[s].bAlive == REMOVE_) { slot = s; break; }
         if (slot < 0) { Log("bar: no free NPC slot for class=%d", cls); return; }
-        int x = kBarNpcTileX[i], y = kBarNpcTileY[i];
+        int x = seat->x[i], y = seat->y[i];
         NPC_AdjustPosition(1, &x, &y);
-        if (x < 0 || y < 0) { x = kBarNpcTileX[i]; y = kBarNpcTileY[i]; }
+        if (x < 0 || y < 0) { x = seat->x[i]; y = seat->y[i]; }
         if (!NPC_Create(slot, kClassNpcIndex[cls], x, y, -1, i, GT_MERC_BAR, 0, 0))
         {
             Log("bar: NPC_Create failed class=%d slot=%d", cls, slot);
@@ -1083,12 +1234,14 @@ void EnsureBarNpcs()
         n->generationtype = GT_MERC_BAR;
         n->patterntype = NPC_PATTERN_NO_MOVE_;
         n->oldpatterntype = NPC_PATTERN_NO_MOVE_;
-        n->ChairNum = 1 + (i & 1);
+        // Client wire field nAIType is 1 bit: use chair 1 for every bar NPC so all
+        // four get the seated/chair sprite (chair 2 cannot be carried on the wire).
+        n->ChairNum = 1;
         n->Race = HUMAN;
         n->bAlive = ALIVE_;
         g_barNpcSlots[i] = slot;
         BroadcastBarNpcName(slot);
-        Log("bar npc spawned class=%d npc=%d tile=(%d,%d) spr=%d chair=%d", cls, slot, x, y, n->SprNo, n->ChairNum);
+        Log("bar npc spawned map=%s class=%d npc=%d tile=(%d,%d) spr=%d chair=%d", MapName, cls, slot, x, y, n->SprNo, n->ChairNum);
     }
 }
 
@@ -1218,6 +1371,11 @@ void MercenaryOnEntityAdded(int viewerCn, int npcId)
         SendBarNpcName(viewerCn, npcId);
         return;
     }
+    if (npcId >= 0 && npcId < MAX_NPC_LIST && MercenaryIsHospitalNpc(&NPCList[npcId]))
+    {
+        SendHospitalTag(viewerCn, npcId);
+        return;
+    }
     SendMercName(viewerCn, npcId, true);
 }
 
@@ -1229,6 +1387,16 @@ bool MercenaryIsBarNpc(const void *character)
     for (int i = 0; i < kBarNpcCount; ++i)
         if (g_barNpcSlots[i] >= 0 && ch == &NPCList[g_barNpcSlots[i]]) return true;
     return false;
+}
+
+// task-123: original healer NPCs (npc_index == HospitalNpcNo, default 79).
+bool MercenaryIsHospitalNpc(const void *character)
+{
+    const CHARLIST *ch = (const CHARLIST *)character;
+    if (!ch || g_cfg.hospitalNpcNo <= 0) return false;
+    if (ch->bAlive != ALIVE_) return false;
+    if (ch->generationtype == GT_MERCENARY || ch->generationtype == GT_MERC_BAR) return false;
+    return ch->npc_index == g_cfg.hospitalNpcNo;
 }
 
 bool MercenaryHandleChat(int cn, const char *text)

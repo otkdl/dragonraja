@@ -21,6 +21,8 @@ bool MercenaryIsEntity(const void* character);
 
 // task-123: true when this CHARLIST is one of the four seated mercenary-bar NPCs.
 bool MercenaryIsBarNpc(const void* character);
+// task-123: true when this CHARLIST is an original hospital/healer NPC (#79).
+bool MercenaryIsHospitalNpc(const void* character);
 
 // Owner connection index (ctrlpc) for a mercenary entity; -1 when invalid/offline.
 int MercenaryGetOwnerCn(const void* character);

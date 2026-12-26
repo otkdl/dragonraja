@@ -12,8 +12,13 @@
 #include <windows.h>
 
 void GmDevMercOpen();
+// task-123: player-facing windows opened by real NPC clicks.
+void GmDevMercOpenClass(int cls);
+void GmDevMercOpenHospital();
 void GmDevMercClose();
 bool GmDevMercVisible();
+// Called from CheckEventWith_NPC before the legacy NPC event is sent.
+bool GmDevMercHandleNpcClick(const void* npc);
 
 // Mouse/keyboard hooks (logical 1280x720 coordinates).  Return true when the
 // panel consumed the message so legacy input does not see it.

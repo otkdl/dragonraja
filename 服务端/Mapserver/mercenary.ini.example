@@ -19,3 +19,8 @@ InteractRangeTiles=8
 ReviveCost=0
 MaxPerMap=64
 AttackIntervalMs=1800
+; task-123: seated mercenary bar NPC seats, per map (4 seats per map):
+;   MAP:x1,y1,x2,y2,x3,y3,x4,y4;MAP:...
+; Absent/empty = SCHOLIUM2 newbie-village TEST row next to NPC #76 (142..145,43).
+; Final main-city bar rows are listed in docs/MERC-GAME-UI-report.md (task-123).
+; Example: BarNpcMaps=SCHOLIUM2:142,43,143,43,144,43,145,43;RENES_C:115,131,116,131,117,130,118,130
