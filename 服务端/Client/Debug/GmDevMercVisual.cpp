@@ -90,9 +90,11 @@ const double kIdleCellH = 250.0; // composed idle bbox height (cell px)
 const double kWorldH = 76.0;     // task-134: logical screen height of the idle body (was 66)
 const double kWorldScale = kWorldH / kIdleCellH;
 
-enum { ST_IDLE = 0, ST_WALK, ST_BATTLE, ST_ATTACK1, ST_ATTACK2, ST_BAR, ST_BARDRINK, ST_COUNT };
+enum { ST_IDLE = 0, ST_WALK, ST_BATTLE, ST_ATTACK1, ST_ATTACK2, ST_BAR, ST_BARDRINK,
+       ST_IDLE1, ST_IDLE2, ST_IDLE3, ST_BAR2, ST_BUST, ST_COUNT };
 
-const char *kStateStem[ST_COUNT] = {"idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink"};
+const char *kStateStem[ST_COUNT] = {"idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink",
+                                    "idle1", "idle2", "idle3", "bar2", "bust"};
 const char *kClassStem[5] = {"", "warrior", "mage", "priest", "rogue"};
 const char *kClassAscii[5] = {"", "Warrior", "Mage", "Priest", "Rogue"};
 // GBK / UTF-8 "战士","法师","祭司","盗贼" (same encodings as GmDevMerc.cpp)
@@ -102,6 +104,10 @@ const char *kClsUtf[5] = {"", "\xE6\x88\x98\xE5\xA3\xAB", "\xE6\xB3\x95\xE5\xB8\
 
 unsigned char *g_sheet[5][ST_COUNT];
 bool g_tried[5][ST_COUNT];
+unsigned char *g_bust[5];
+bool g_bust_tried[5];
+const int kBustW = 168;
+const int kBustH = 196;
 int g_envState = -1; // -1 unknown, 0 disabled, 1 enabled
 
 // ---- class / state detection ------------------------------------------------
@@ -148,15 +154,32 @@ bool EnvEnabled()
     return g_envState != 0;
 }
 
-// task-134: opt-in A/B switch to reproduce the old bar<->bardrink loop.
-// Default OFF -> ST_BAR single fixed base (no jump).  Read once, like EnvEnabled.
-bool BarAlternateEnabled()
+// task-141 (MERC-ART-TEMPLATE): deterministic idle breathing loop (4 frames: idle, idle1(+2 raw px),
+// idle2(+4), idle3(+2), 240 ms each = 960 ms cycle).  All four sheets are derived from the SAME
+// fixed idle base by a vertical warp that leaves every row below the knee (y>=287) byte-identical,
+// so boots / foot anchor / body axis / shadow stay fixed.  DR_MERC_IDLE_ANIM=0 -> static idle.
+bool IdleAnimEnabled()
+{
+    static int s = -1;
+    if (s < 0)
+    {
+        const char *e = getenv("DR_MERC_IDLE_ANIM");
+        s = (e && e[0] == '0') ? 0 : 1;
+    }
+    return s == 1;
+}
+
+// task-141: stable 2-frame bar breathing loop (bar <-> bar2, 520 ms each).  bar2 is NOT an
+// independent drawing: it is the same bar base warped above the hip (rows y>=270, i.e. stool,
+// seat, hips, thighs and boots, are byte-identical).  DR_MERC_BAR_ANIM=0 -> static bar frame.
+// The old jumpy bar<->bardrink toggle (two independently generated drawings) is gone.
+bool BarAnimEnabled()
 {
     static int s = -1;
     if (s < 0)
     {
         const char *e = getenv("DR_MERC_BAR_ANIM");
-        s = (e && e[0] == '1') ? 1 : 0;
+        s = (e && e[0] == '0') ? 0 : 1;
     }
     return s == 1;
 }
@@ -193,38 +216,101 @@ unsigned char *LoadSheet(int cls, int state)
     return 0;
 }
 
-// Soft dark oval to ground the actor; drawn in the early shadow pass so the
-// tile/roof/front layers still occlude it exactly like native NPC shadows.
-void DrawGroundShadow(drt::RGB565View &view, int centerX, int footY, int targetW)
+// 2001 key-art portrait card: 168x196 RGBA, independent of the in-world sprite.  Missing file
+// falls back to the old idle-d0 bust crop, so deployment without the bust raw still works.
+unsigned char *LoadBust(int cls)
 {
-    int rx = targetW * 3 / 5;
-    if (rx < 10) rx = 10;
-    if (rx > 22) rx = 22;
-    int ry = 4;
-    int cy = footY - 2;
-    for (int dy = -ry; dy <= ry; ++dy)
+    if (cls < 1 || cls > 4) return 0;
+    if (g_bust_tried[cls]) return g_bust[cls];
+    g_bust_tried[cls] = true;
+    const size_t bytes = (size_t)kBustW * kBustH * 4u;
+    char p1[256], p2[256];
+    snprintf(p1, sizeof(p1), "./data/gm_merc_%s_bust.rgba", kClassStem[cls]);
+    snprintf(p2, sizeof(p2), "./gm_merc_%s_bust.rgba", kClassStem[cls]);
+    const char *paths[2] = {p1, p2};
+    unsigned char *buf = (unsigned char *)malloc(bytes);
+    if (!buf) return 0;
+    for (int i = 0; i < 2; ++i)
     {
-        int y = cy + dy;
-        if (y < 0 || y >= view.height) continue;
-        unsigned short *row = drt::Row565(view, y);
-        double v = (double)dy / (double)ry;
-        for (int dx = -rx; dx <= rx; ++dx)
+        FILE *fp = fopen(paths[i], "rb");
+        if (!fp) continue;
+        size_t got = fread(buf, 1, bytes, fp);
+        fclose(fp);
+        if (got == bytes)
         {
-            int x = centerX + dx;
-            if (x < 0 || x >= view.width) continue;
-            double u = (double)dx / (double)rx;
-            double q = u * u + v * v;
-            if (q >= 1.0) continue;
-            int a = (int)(96.0 * (1.0 - q) + 0.5);
-            if (a <= 0) continue;
-            unsigned short dst = row[x];
+            g_bust[cls] = buf;
+            return buf;
+        }
+    }
+    free(buf);
+    return 0;
+}
+
+// ---- Native-style shadow (task-141) ---------------------------------------
+// The game's own default characters do NOT use a soft oval: h_DisplayPC calls
+//   PutCompressedImageShadow(x - Mapx - 1, y - Mapy - 3, sp)   (NPC: (x, y - 5))
+// which reaches PutCmprsImgNOTClipingShadow565: it darkens the destination to ~50%
+// inside the sprite's OWN silhouette and shifts the silhouette by (+yl/2, +yl/2)
+// (x += yl/2, y += yl/2), i.e. a directionless drop shadow cast to the lower-right
+// by half the sprite frame height.  For the default 64-69 px heroes that is a
+// ~32-34 px right/down silhouette shadow.
+// Our merc sprite cell is 384 raw px tall, which would give a 58 px shift; the
+// semantically equivalent "frame height" for a 76 px world body is kWorldH=76, so
+// the shadow is the same silhouette shifted by (+38-1, +38-3) = (+37, +35) from
+// the body top-left (the -1/-3 comes straight from h_DisplayPC).  The pixel rule is
+// identical: factor = 1 - 0.5*coverage on the destination RGB565.
+// It is drawn in the early shadow pass (shadow==0), from the SAME 768x768 cell as
+// the body, so tiles/roof/front layers occlude it exactly like native shadows.
+// The idle/bar breathing frames deliberately draw the shadow from the BASE sheet,
+// so the shadow never wobbles while the chest breathes.
+void BlendCellShadow(const unsigned char *sheet, int d, drt::RGB565View &view,
+                     double anchorX, double anchorY, double scale, int shiftX, int shiftY)
+{
+    if (!sheet) return;
+    if (d < 0 || d > 7) d = 0;
+    const int col = d % 4, row = d / 4;
+    const double cellX = anchorX - kAnchorX * scale + (double)shiftX;
+    const double cellY = anchorY - kAnchorY * scale + (double)shiftY;
+    int x0 = (int)(cellX); if (x0 < 0) x0 = 0;
+    int y0 = (int)(cellY); if (y0 < 0) y0 = 0;
+    int x1 = (int)(cellX + kCellW * scale) + 1; if (x1 > view.width) x1 = view.width;
+    int y1 = (int)(cellY + kCellH * scale) + 1; if (y1 > view.height) y1 = view.height;
+    if (x0 >= x1 || y0 >= y1) return;
+    const double inv = 1.0 / scale;
+    const double sub = inv / 3.0;
+    const int rowBase = row * kCellH;
+    for (int py = y0; py < y1; ++py)
+    {
+        unsigned short *dstRow = drt::Row565(view, py);
+        double vc = ((double)py + 0.5 - cellY) * inv;
+        for (int px = x0; px < x1; ++px)
+        {
+            double uc = ((double)px + 0.5 - cellX) * inv;
+            int sumA = 0;
+            for (int j = -1; j <= 1; ++j)
+            {
+                int sy = (int)(vc + j * sub);
+                if (sy < 0) sy = 0; else if (sy >= kCellH) sy = kCellH - 1;
+                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
+                for (int i = -1; i <= 1; ++i)
+                {
+                    int sx = (int)(uc + i * sub);
+                    if (sx < 0) sx = 0; else if (sx >= kCellW) sx = kCellW - 1;
+                    sumA += srow[sx * 4 + 3];
+                }
+            }
+            if (sumA <= 0) continue;
+            // coverage 0..1 (sumA/(9*255)); native silhouette pixels are coverage 1 -> x0.5
+            double cov = (double)sumA / (9.0 * 255.0);
+            double f = 1.0 - 0.5 * cov;
+            unsigned short dst = dstRow[px];
             int dr = ((dst >> 11) & 31) * 255 / 31;
             int dg = ((dst >> 5) & 63) * 255 / 63;
             int db = (dst & 31) * 255 / 31;
-            int rr = (12 * a + dr * (255 - a)) / 255;
-            int gg = (10 * a + dg * (255 - a)) / 255;
-            int bb = (8 * a + db * (255 - a)) / 255;
-            row[x] = (unsigned short)(((rr >> 3) << 11) | ((gg >> 2) << 5) | (bb >> 3));
+            int rr = (int)(dr * f + 0.5);
+            int gg = (int)(dg * f + 0.5);
+            int bb = (int)(db * f + 0.5);
+            dstRow[px] = (unsigned short)(((rr >> 3) << 11) | ((gg >> 2) << 5) | (bb >> 3));
         }
     }
 }
@@ -474,11 +560,15 @@ const char *GmDevMercVisual_ClassStem(int cls)
 void GmDevMercVisual_Reload()
 {
     for (int c = 1; c <= 4; ++c)
+    {
         for (int s = 0; s < ST_COUNT; ++s)
         {
             if (g_sheet[c][s]) { free(g_sheet[c][s]); g_sheet[c][s] = 0; }
             g_tried[c][s] = false;
         }
+        if (g_bust[c]) { free(g_bust[c]); g_bust[c] = 0; }
+        g_bust_tried[c] = false;
+    }
     g_envState = -1;
 }
 
@@ -510,39 +600,54 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
 
     int state = ST_IDLE;
     int bob = 0;
-    int shadowW = 30;
     const bool isBar = GmDevMercIsBarNpc(ch) != 0;
     if (isBar)
     {
-        // task-134: STABLE single seated frame.  Every bar NPC (all 4 classes,
-        // every direction, every phase) draws the SAME gm_merc_<cls>_bar cell
-        // at the SAME anchor (96,362), scale and shadow, so consecutive frames
-        // are pixel-identical and the stool/hips/feet/body cannot jump.
-        // (Optional A/B switch: DR_MERC_BAR_ANIM=1 restores the old 650 ms
-        // bar<->bardrink alternation that the user reported as jumping.)
+        // task-141: stable 2-frame breathing loop on ONE fixed seated base.
+        // ST_BAR is the composed seated frame (body at the same scale as standing:
+        // template row 6, scaled by the shared class scale * 1.10); ST_BAR2 is the
+        // SAME base warped above the hip (rows >= 270 identical: stool, seat, hips,
+        // thighs, boots frozen).  DR_MERC_BAR_ANIM=0 -> static ST_BAR only.
         state = ST_BAR;
-        if (BarAlternateEnabled())
+        if (BarAnimEnabled() && LoadSheet(cls, ST_BAR2))
         {
-            DWORD now = GetTickCount();
-            int phase = (int)((now / 650) % 4);
-            state = (phase >= 2) ? ST_BARDRINK : ST_BAR;
+            const DWORD now = GetTickCount();
+            if (((now / 520) & 1) != 0) state = ST_BAR2;
         }
-        shadowW = 40;
     }
     else
     {
         state = MercPose(ch, &bob);
+        const int action = (int)ch->nCurrentAction;
+        const bool pureIdle = !IsWalkingAction(action) && !IsAttackAction(action) &&
+                              action != ACTION_BATTLE_NONE && action != ACTION_BATTLE_NONE_TWOHAND;
+        if (state == ST_IDLE && pureIdle && IdleAnimEnabled())
+        {
+            // 4-frame breathing loop derived from the same idle sheet: 0,+2,+4,+2 raw px,
+            // 240 ms per phase (960 ms cycle).  Feet/legs (rows >= 287) are identical in
+            // every frame; only chest/head/arms/weapon above the knee lift slightly.
+            static const int kIdleSeq[4] = {ST_IDLE, ST_IDLE1, ST_IDLE2, ST_IDLE3};
+            const int phase = (int)((GetTickCount() / 240) % 4);
+            const int cand = kIdleSeq[phase];
+            if (cand == ST_IDLE || LoadSheet(cls, cand)) state = cand;
+        }
     }
 
     if (shadow == 0)
     {
-        DrawGroundShadow(view, centerX, footY, shadowW);
+        // Early shadow pass: native-style half-dark silhouette copy of the SAME cell,
+        // cast to the lower-right by half the body height (see BlendCellShadow above).
+        // Base sheet only -> the shadow does not move during idle/bar breathing.
+        unsigned char *sh = LoadSheet(cls, isBar ? ST_BAR : ST_IDLE);
+        if (!sh) return;
+        const int half = (int)(kWorldH * 0.5);
+        BlendCellShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale,
+                        half - 1, half - 3);
         return;
     }
     unsigned char *sheet = LoadSheet(cls, state);
     if (!sheet) sheet = LoadSheet(cls, ST_IDLE);
     if (!sheet) return;
-    DrawGroundShadow(view, centerX, footY, shadowW);
     BlendCell(sheet, dir, view, (double)centerX, (double)footY, kWorldScale, bob,
               0, 0, view.width, view.height);
 }
@@ -566,6 +671,33 @@ bool GmDevMercVisual_DrawPortrait(int cls, int lx, int ly, int lw, int lh, int s
     if (y1 > view.height) y1 = view.height;
 
     GdiFlush(); // make sure pending GDI text/fills are already in the canvas
+
+    // task-141: class-window (168x196) portrait = baked 2001 pretty-realism bust card
+    // (gm_merc_<cls>_bust.rgba): head-and-shoulders from the 2001 key-art idle sheet,
+    // class-tinted backdrop + gold border, 1:1 exact blit.  Deliberately independent
+    // of the in-world sprite (user point 4).  Fallback below = old idle-d0 crop.
+    if (style == 1)
+    {
+        unsigned char *bust = LoadBust(cls);
+        if (bust)
+        {
+            const int dw = x1 - x0, dh = y1 - y0;
+            for (int py = 0; py < dh; ++py)
+            {
+                unsigned short *row = drt::Row565(view, y0 + py);
+                int sy = (int)((long)py * kBustH / dh);
+                if (sy < 0) sy = 0; if (sy >= kBustH) sy = kBustH - 1;
+                for (int px = 0; px < dw; ++px)
+                {
+                    int sx = (int)((long)px * kBustW / dw);
+                    if (sx < 0) sx = 0; if (sx >= kBustW) sx = kBustW - 1;
+                    const unsigned char *p = bust + ((size_t)sy * kBustW + sx) * 4u;
+                    row[x0 + px] = (unsigned short)(((p[0] >> 3) << 11) | ((p[1] >> 2) << 5) | (p[2] >> 3));
+                }
+            }
+            return true;
+        }
+    }
 
     // class-tinted backing card (task-132: 2001 palette — steel+crimson,
     // bronze+cold cyan, ivory+pale gold, black leather+ember orange)
