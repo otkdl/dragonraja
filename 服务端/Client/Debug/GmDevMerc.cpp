@@ -1131,17 +1131,23 @@ bool GmDevMercHandleNpcClick(const void *npcPtr)
 {
     if (!Hero || !Hero->name[0] || !npcPtr) return false;
     const CHARACTER *ch = (const CHARACTER *)npcPtr;
-    if (ch->type != SPRITETYPE_NPC) return false;
-    if (strncmp(ch->name, "独酌·", strlen("独酌·")) == 0)
+    // RecvNpcAdd marks every server-spawned NPC as SPRITETYPE_MONSTER on the
+    // client (network.cpp), so accept MONSTER as well.  The name/host checks
+    // below keep this hook limited to the bar NPCs and the tagged healer.
+    if (ch->type != SPRITETYPE_NPC && ch->type != SPRITETYPE_MONSTER) return false;
+    // The server is built with /utf-8 and sends raw UTF-8 names, while this
+    // client's narrow literals are CP936 at runtime; compare the UTF-8 bytes
+    // explicitly so "独酌·法师" / "医院" actually match ch->name / HostName.
+    if (strncmp(ch->name, "\xE7\x8B\xAC\xE9\x85\x8C\xC2\xB7", 8) == 0)
     {
         int cls = 0;
-        if (strstr(ch->name, "战士")) cls = 1;
-        else if (strstr(ch->name, "法师")) cls = 2;
-        else if (strstr(ch->name, "祭司")) cls = 3;
-        else if (strstr(ch->name, "盗贼")) cls = 4;
+        if (strstr(ch->name, "\xE6\x88\x98\xE5\xA3\xAB")) cls = 1;       // 战士
+        else if (strstr(ch->name, "\xE6\xB3\x95\xE5\xB8\x88")) cls = 2;  // 法师
+        else if (strstr(ch->name, "\xE7\xA5\xAD\xE5\x8F\xB8")) cls = 3;  // 祭司
+        else if (strstr(ch->name, "\xE7\x9B\x97\xE8\xB4\xBC")) cls = 4;  // 盗贼
         if (cls) { GmDevMercOpenClass(cls); return true; }
     }
-    if (ch->HostName[0] && strstr(ch->HostName, "医院") != NULL)
+    if (ch->HostName[0] && strstr(ch->HostName, "\xE5\x8C\xBB\xE9\x99\xA2") != NULL) // 医院
     {
         GmDevMercOpenHospital();
         // Keep the original #79 NPC event alive: the hospital window is an extra
