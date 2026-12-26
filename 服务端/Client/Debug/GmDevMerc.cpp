@@ -36,6 +36,11 @@
 #include "GmDevMercVisual.h"
 #include "GmDevClient.h"
 #include "GmDevConfig.h"
+#ifdef GM_DEV_BUILD
+#include "GmDevPanel.h"
+#include "GmDevMap.h"
+#include "GmDevTeleport.h"
+#endif
 #include "dragon.h"
 #include "map.h"
 #include "Char.h"
@@ -152,6 +157,22 @@ PlayerStatus g_ps;
 // as "npc=<slot>" with player HEAL/HEALPLAYER/REVIVE so MapServer validates the
 // distance to THAT healer (multiple #79 NPCs can exist on the map).
 int g_hospitalNpcId = 0;
+
+// ---- task-156: persistent left-side mercenary HUD --------------------------
+// World overlay at logical (12,124)-(236,250): 2001 bust portrait (80x94) plus
+// the HP bar and the class energy bar.  It sits in the free left margin: above
+// the native LEVEL badge (~y455), below the top bar (~y20), left of the world
+// centre and far from the bottom HUD / chat (y>=630).  It is hidden while a
+// mercenary window is open and while the GM overlays (F9 / F10 / teleport) are
+// shown, so those are never covered.  Compiled in EVERY build (GM + normal):
+// it only uses the normal player DETAIL protocol, never the admin channel.
+const int kHudX = 12, kHudY = 124, kHudW = 224, kHudH = 126;
+const int kHudPortX = kHudX + 8, kHudPortY = kHudY + 9, kHudPortW = 80, kHudPortH = 94;
+const int kHudColX = kHudX + 96, kHudColW = 120;
+const DWORD kHudPollMs = 700;
+DWORD g_hudLastPoll = 0;
+bool g_hudPress = false;    // left button went down on the HUD avatar hitbox
+char g_hudOwner[64] = {0};  // character whose DETAIL is currently displayed
 
 // ---- base64 (for AdminControl MERC args; no line breaks) ----
 std::string Base64Encode(const std::string &in)
@@ -279,6 +300,18 @@ int SkillCountForLv(int lv)
     int n = 0;
     for (int i = 0; i < 5; ++i) if (lv >= unlock[i]) ++n;
     return n;
+}
+
+// task-156: DEF shown in the merc window.  Same formula as the server hook
+// MercenaryGetDefenceValue() (MercenaryManager.cpp): 2 + level + class bonus
+// (warrior +4, priest +1, mage/rogue +0).  Purely derived from class+level
+// already present in DETAIL, so no protocol change is needed for the menu.
+int MercDefFor(int cls, int lv)
+{
+    static const int kDefBonus[5] = {0, 4, 0, 1, 0};
+    if (cls < 1 || cls > 4) cls = 1;
+    if (lv < 1) lv = 1;
+    return 2 + lv + kDefBonus[cls];
 }
 
 // "Lv.20 · 经验 350 · 技能 1/5 · 装备 1/8" -- saved growth summary.
@@ -765,6 +798,81 @@ bool InRect(int lx, int ly, int x, int y, int w, int h)
     return lx >= x && lx < x + w && ly >= y && ly < y + h;
 }
 
+// ---- task-156: left-side HUD helpers --------------------------------------
+bool HudHit(int lx, int ly) { return InRect(lx, ly, kHudX, kHudY, kHudW, kHudH); }
+bool HudPortraitHit(int lx, int ly) { return InRect(lx, ly, kHudPortX, kHudPortY, kHudPortW, kHudPortH); }
+
+// The HUD is drawn only in the world, only while a hired mercenary exists, and
+// never over a modal mercenary window or a GM overlay (F9 panel, F10 map
+// editor, teleport window).  Normal builds have no GM overlays at all.
+bool HudVisible()
+{
+    if (g_visible) return false;
+    if (!Hero || !Hero->name[0]) return false;
+    if (!g_d.have) return false;
+    if (g_d.cls < 1 || g_d.cls > 4) return false;
+#ifdef GM_DEV_BUILD
+    if (GmDevPanelVisible() || GmDevMapActive() || GmDevTeleportVisible()) return false;
+#endif
+    return true;
+}
+
+// Right-aligned variant of TextFontL (logical 1280x720 coordinates).
+void TextRightL(HDC hdc, const drt::RGB565View &v, int rx, int ly, const std::string &text, COLORREF color, HFONT font)
+{
+    if (!hdc || text.empty()) return;
+    HFONT old = font ? (HFONT)SelectObject(hdc, font) : NULL;
+    SIZE sz; sz.cx = 0; sz.cy = 0;
+    GetTextExtentPoint32A(hdc, text.c_str(), (int)text.size(), &sz);
+    SetTextColor(hdc, color);
+    SetBkMode(hdc, TRANSPARENT);
+    const int x = (int)((long)(rx - sz.cx) * v.width / 1280);
+    const int y = (int)((long)ly * v.height / 720);
+    TextOutA(hdc, x, y, text.c_str(), (int)text.size());
+    if (old) SelectObject(hdc, old);
+}
+
+// Shorten a UTF-8 string with "..." so it fits maxW *physical* pixels.
+std::string FitTextA(HDC hdc, HFONT font, const std::string &text, int maxW)
+{
+    if (!hdc || text.empty()) return text;
+    HFONT old = font ? (HFONT)SelectObject(hdc, font) : NULL;
+    SIZE sz; sz.cx = 0; sz.cy = 0;
+    GetTextExtentPoint32A(hdc, text.c_str(), (int)text.size(), &sz);
+    if (sz.cx <= maxW) { if (old) SelectObject(hdc, old); return text; }
+    std::string cut = text;
+    while (cut.size() > 1)
+    {
+        size_t p = cut.size() - 1;
+        while (p > 0 && ((unsigned char)cut[p] & 0xC0) == 0x80) --p;
+        cut.resize(p);
+        const std::string probe = cut + "...";
+        GetTextExtentPoint32A(hdc, probe.c_str(), (int)probe.size(), &sz);
+        if (sz.cx <= maxW) { if (old) SelectObject(hdc, old); return probe; }
+    }
+    if (old) SelectObject(hdc, old);
+    return "...";
+}
+
+// Compact gold-rimmed bar for the HUD (HP / class energy).
+void HudBarL(const drt::RGB565View &v, int lx, int ly, int lw, int lh, int pct, COLORREF fill, COLORREF bg)
+{
+    FillL(v, lx - 1, ly - 1, lw + 2, lh + 2, RGB(96, 74, 42));
+    FillL(v, lx, ly, lw, lh, bg);
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    const int w = (lw - 2) * pct / 100;
+    if (w > 0)
+    {
+        FillL(v, lx + 1, ly + 1, w, lh - 2, fill);
+        // subtle top highlight so the fill reads as a gauge, not a flat block
+        const int hr = (GetRValue(fill) + 40 > 255) ? 255 : GetRValue(fill) + 40;
+        const int hg = (GetGValue(fill) + 40 > 255) ? 255 : GetGValue(fill) + 40;
+        const int hb = (GetBValue(fill) + 40 > 255) ? 255 : GetBValue(fill) + 40;
+        FillL(v, lx + 1, ly + 1, w, 1, RGB(hr, hg, hb));
+    }
+}
+
 // ===========================================================================
 // task-123: original-game-style player windows (bar class window + hospital)
 // ===========================================================================
@@ -1029,7 +1137,9 @@ void RenderClass()
         TextFontL(hdc, view, x + 40, y + 420, buf, cGold, g_fontBold);
         const int hpPct = g_d.maxhp > 0 ? g_d.hp * 100 / g_d.maxhp : 0;
         BarL(view, x + 40, y + 448, 280, 12, hpPct, g_d.state == "dead" ? cRed : cGreen, RGB(44, 34, 26));
-        snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
+        // task-156: HP + DEF in the player-facing window (DEF derived from the
+        // same class+level formula as server MercenaryGetDefenceValue).
+        snprintf(buf, sizeof(buf), "HP %d / %d  ·  DEF %d", g_d.hp, g_d.maxhp, MercDefFor(g_d.cls, g_d.lv));
         TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
         if (g_d.have && g_d.cls == cls && g_d.state == "active")
         {
@@ -1064,6 +1174,26 @@ void RenderClass()
 
     // status + buttons
     TextFontL(hdc, view, x + 36, y + 534, g_status.empty() ? "提示：点击「雇佣」签约；离酒吧太远会被婉拒。" : g_status, cGold, g_fontSmall);
+    // task-156: the 8 equipment slots were only listed in the GM panel; show
+    // them in the player-facing merc window too (DETAIL already carries eq[],
+    // values are item ids; M1 keeps equipment view-only).
+    if (g_d.have)
+    {
+        int eqCount = 0;
+        for (int i = 0; i < 8; ++i) if (g_d.eq[i] > 0) ++eqCount;
+        char ebuf[80];
+        snprintf(ebuf, sizeof(ebuf), "装备 %d/8：", eqCount);
+        std::string eqLine = ebuf;
+        for (int i = 0; i < 8; ++i)
+        {
+            if (i) eqLine += " · ";
+            if (g_d.eq[i] > 0) { snprintf(ebuf, sizeof(ebuf), "%s#%d", kEqNames[i], g_d.eq[i]); eqLine += ebuf; }
+            else { eqLine += kEqNames[i]; eqLine += "-"; }
+        }
+        TextFontL(hdc, view, x + 36, y + 552,
+                  FitTextA(hdc, g_fontSmall, eqLine, (int)((long)(w - 72) * view.width / 1280)),
+                  eqCount > 0 ? RGB(214, 200, 170) : cMuted, g_fontSmall);
+    }
     std::vector<Button> bs;
     BuildClassButtons(bs);
     const DWORD now = timeGetTime();
@@ -1177,11 +1307,112 @@ void RenderHospital()
         OrigButtonL(hdc, view, bs[i], g_hoverAct == bs[i].act, g_pressAct == bs[i].act && now < g_pressUntil);
 }
 
+// task-156: persistent left-side mercenary HUD.
+// Layout (logical 1280x720): frame (12,124) 224x126; 2001 bust 80x94 at
+// (+8,+9); right column x=108 w=120: class+Lv / state badge, name, HP label+
+// bar, class energy label+bar; footer "点击头像打开佣兵菜单" + hover tooltip.
+void RenderHud()
+{
+    if (!HudVisible()) return;
+    drt::RGB565View view;
+    if (!DRT_GetView(&view) || !view.valid()) return;
+    HDC hdc = DRT_GetGDI();
+    if (!hdc) return;
+    EnsureFonts(view.height);
+    GdiFlush();
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextAlign(hdc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+    SetROP2(hdc, R2_COPYPEN);
+    SelectClipRgn(hdc, NULL);
+
+    const int cls = (g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1;
+    const ClassUi &c = kClasses[cls];
+    const bool dead = (g_d.state == "dead");
+    // class accents: warrior steel+crimson, mage cold cyan-blue, priest ivory+
+    // pale gold, rogue black leather+ember.  HP is always green/amber/red.
+    static const COLORREF kAccent[5] = {RGB(160, 120, 60), RGB(196, 84, 60), RGB(82, 152, 214), RGB(226, 198, 122), RGB(220, 132, 62)};
+    static const COLORREF kEnergy[5] = {RGB(160, 120, 60), RGB(232, 126, 66), RGB(84, 152, 236), RGB(236, 208, 126), RGB(78, 202, 146)};
+    static const char *kEnergyName[5] = {"", "斗志", "法力", "圣力", "精力"};
+
+    // gold / lacquer frame in the same family as the original-style windows
+    FillL(view, kHudX + 4, kHudY + 5, kHudW, kHudH, RGB(4, 3, 2));                // drop shadow
+    FillL(view, kHudX, kHudY, kHudW, kHudH, RGB(146, 110, 58));                   // outer dark gold
+    FillL(view, kHudX + 1, kHudY + 1, kHudW - 2, kHudH - 2, RGB(210, 170, 96));   // gold line
+    FillL(view, kHudX + 2, kHudY + 2, kHudW - 4, kHudH - 4, RGB(44, 28, 20));     // dark rim
+    FillL(view, kHudX + 4, kHudY + 4, kHudW - 8, kHudH - 8, RGB(28, 21, 17));     // body
+    FillL(view, kHudX + 4, kHudY + 4, kHudW - 8, 3, RGB(96, 38, 28));             // top lacquer band
+    FillL(view, kHudX + 3, kHudY + 24, 2, kHudH - 50, kAccent[cls]);              // class accent strip
+    const COLORREF stud = RGB(224, 186, 110);
+    FillL(view, kHudX + 5, kHudY + 8, 4, 4, stud); FillL(view, kHudX + kHudW - 9, kHudY + 8, 4, 4, stud);
+    FillL(view, kHudX + 5, kHudY + kHudH - 12, 4, 4, stud); FillL(view, kHudX + kHudW - 9, kHudY + kHudH - 12, 4, 4, stud);
+
+    // 2001 key-art BUST portrait (gm_merc_<class>_bust.rgba, same asset as the
+    // class window; 4 distinct classes, never the legacy monster sprite).
+    const bool hoverPort = HudPortraitHit((int)g_pointMouse.x, (int)g_pointMouse.y);
+    if (!GmDevMercVisual_DrawPortrait(cls, kHudPortX, kHudPortY, kHudPortW, kHudPortH, 1))
+    {
+        // rollback fallback when the bust raw files are absent: framed emblem
+        BoxL(view, kHudPortX, kHudPortY, kHudPortW, kHudPortH, RGB(46, 32, 24), RGB(150, 112, 60));
+        TextCenteredL(hdc, view, kHudPortX, kHudPortY, kHudPortW, kHudPortH, kEmblems[cls], kAccent[cls], g_fontEmblem);
+    }
+    // clear avatar hitbox: subtle gold frame normally, bright gold when hovered
+    const COLORREF pEdge = hoverPort ? RGB(255, 228, 150) : RGB(112, 84, 44);
+    FillL(view, kHudPortX - 2, kHudPortY - 2, kHudPortW + 4, 2, pEdge);
+    FillL(view, kHudPortX - 2, kHudPortY + kHudPortH, kHudPortW + 4, 2, pEdge);
+    FillL(view, kHudPortX - 2, kHudPortY - 2, 2, kHudPortH + 4, pEdge);
+    FillL(view, kHudPortX + kHudPortW, kHudPortY - 2, 2, kHudPortH + 4, pEdge);
+
+    // ---- right column --------------------------------------------------
+    char buf[160];
+    snprintf(buf, sizeof(buf), "%s Lv.%d", c.cn, g_d.lv > 0 ? g_d.lv : 1);
+    TextFontL(hdc, view, kHudColX, kHudY + 9, buf, RGB(255, 220, 140), g_fontBold);
+    TextRightL(hdc, view, kHudColX + kHudColW, kHudY + 10, dead ? "阵亡" : "出战",
+               dead ? RGB(255, 118, 104) : RGB(152, 224, 158), g_fontSmall);
+    const std::string nm = FitTextA(hdc, g_fontSmall, g_d.name, (int)((long)kHudColW * view.width / 1280));
+    TextFontL(hdc, view, kHudColX, kHudY + 28, nm, RGB(196, 180, 154), g_fontSmall);
+
+    const int hp = dead ? 0 : (g_d.hp < 0 ? 0 : g_d.hp);
+    const int mx = g_d.maxhp > 0 ? g_d.maxhp : 0;
+    int hpPct = mx > 0 ? (hp * 100 + mx / 2) / mx : 0;
+    if (hpPct > 100) hpPct = 100;
+    snprintf(buf, sizeof(buf), "HP %d / %d", hp, mx);
+    TextFontL(hdc, view, kHudColX, kHudY + 46, buf, RGB(240, 230, 208), g_fontSmall);
+    snprintf(buf, sizeof(buf), "%d%%", hpPct);
+    TextRightL(hdc, view, kHudColX + kHudColW, kHudY + 46, buf,
+               dead ? RGB(255, 118, 104) : (hpPct <= 30 ? RGB(255, 196, 104) : RGB(176, 226, 178)), g_fontSmall);
+    const COLORREF hpFill = dead ? RGB(190, 70, 60) : (hpPct <= 30 ? RGB(232, 168, 72) : RGB(96, 198, 116));
+    HudBarL(view, kHudColX, kHudY + 62, kHudColW, 10, dead ? 0 : hpPct, hpFill, RGB(40, 30, 24));
+
+    // energy is the M1 0..100 class pool (server caps at 100, +5/s); label and
+    // colour differ per class.  No maxenergy field exists on the server.
+    int en = g_d.energy;
+    if (en < 0) en = 0;
+    if (en > 100) en = 100;
+    snprintf(buf, sizeof(buf), "%s %d / 100", kEnergyName[cls], en);
+    TextFontL(hdc, view, kHudColX, kHudY + 78, buf, dead ? RGB(170, 150, 136) : RGB(226, 214, 192), g_fontSmall);
+    snprintf(buf, sizeof(buf), "%d%%", en);
+    TextRightL(hdc, view, kHudColX + kHudColW, kHudY + 78, buf, dead ? RGB(150, 136, 124) : kEnergy[cls], g_fontSmall);
+    HudBarL(view, kHudColX, kHudY + 94, kHudColW, 9, en, dead ? RGB(120, 96, 82) : kEnergy[cls], RGB(40, 30, 24));
+
+    // footer + hover tooltip make the clickable avatar hitbox explicit
+    FillL(view, kHudX + 10, kHudY + 108, kHudW - 20, 1, RGB(104, 76, 42));
+    TextCenteredL(hdc, view, kHudX + 6, kHudY + 110, kHudW - 12, 16,
+        hoverPort ? "点击头像 · 打开佣兵菜单" : "点击头像打开佣兵菜单",
+        hoverPort ? RGB(255, 232, 170) : RGB(178, 160, 132), g_fontSmall);
+    if (hoverPort)
+    {
+        const int tw = 252, th = 26, tx = kHudX, ty = kHudY + kHudH + 6;
+        FillL(view, tx + 3, ty + 4, tw, th, RGB(4, 3, 2));
+        BoxL(view, tx, ty, tw, th, RGB(36, 28, 22), RGB(214, 174, 98));
+        TextFontL(hdc, view, tx + 10, ty + 6, "查看佣兵详情 · 切换跟随 / 停留 / 停手 / 攻击", RGB(255, 232, 178), g_fontSmall);
+    }
+}
+
 void Render()
 {
     if (g_win == MW_CLASS) { RenderClass(); return; }
     if (g_win == MW_HOSPITAL) { RenderHospital(); return; }
-    if (!g_visible || !Hero || !Hero->name[0]) return;
+    if (!g_visible || !Hero || !Hero->name[0]) { RenderHud(); return; }
     drt::RGB565View view;
     if (!DRT_GetView(&view) || !view.valid()) return;
     HDC hdc = DRT_GetGDI();
@@ -1269,7 +1500,7 @@ void Render()
     {
         const ClassUi &c = kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1];
         char buf[300];
-        snprintf(buf, sizeof(buf), "%s佣兵  %s  Lv.%d   %s", c.cn, g_d.name.c_str(), g_d.lv, StateCn(g_d.state));
+        snprintf(buf, sizeof(buf), "%s佣兵  %s  Lv.%d   %s  ·  DEF %d", c.cn, g_d.name.c_str(), g_d.lv, StateCn(g_d.state), MercDefFor(g_d.cls, g_d.lv));
         TextL(hdc, view, kRightX, 104, buf, cGold, true);
 
         snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
@@ -1377,6 +1608,9 @@ void GmDevMercHandleServerReply(const char *text, int length)
     const std::string p(text, len);
     if (p.compare(0, 2, "D ") == 0)
     {
+        // task-156: when the GM admin panel is open it owns g_d (admin DETAIL);
+        // ignore any player-protocol DETAIL that was already in flight.
+        if (g_visible && g_win == MW_GM) return;
         ParseDetailCompact(p.substr(2));
         if (g_visible && g_win != MW_GM && g_status.find("正在读取") == 0)
             SetStatus(g_win == MW_CLASS ? "提示：点击「雇佣」签约；站在酒吧附近才能成功。"
@@ -1385,6 +1619,7 @@ void GmDevMercHandleServerReply(const char *text, int length)
     }
     if (p.compare(0, 2, "P ") == 0)
     {
+        if (g_visible && g_win == MW_GM) return;
         ParsePlayerCompact(p.substr(2));
         return;
     }
@@ -1408,6 +1643,7 @@ void GmDevMercOpen()
     g_confirmDismiss = false;
     g_pressAct = 0;
     g_hoverAct = 0;
+    g_hudPress = false;
     g_hospitalNpcId = 0;
     EnsureFonts(720);
     Refresh(false);
@@ -1433,6 +1669,7 @@ void GmDevMercOpenClass(int cls)
     g_confirmDismiss = false;
     g_pressAct = 0;
     g_hoverAct = 0;
+    g_hudPress = false;
     g_hospitalNpcId = 0;
     g_d = MercDetail();
     g_ps = PlayerStatus();
@@ -1582,7 +1819,47 @@ bool GmDevMercHandleNpcClick(const void *npcPtr)
 
 bool GmDevMercMouse(UINT message, int lx, int ly)
 {
-    if (!g_visible || !Hero) return false;
+    if (!Hero) return false;
+    if (!g_visible)
+    {
+        // task-156: persistent left HUD.  Only its own rect / avatar hitbox is
+        // consumed: clicks, right-clicks and moves anywhere else on the map
+        // reach the legacy handlers untouched.  A press that began on the
+        // avatar never leaks its release to the world (no walk / attack).
+        const bool hud = HudVisible();
+        const bool inHud = hud && HudHit(lx, ly);
+        const bool inPort = hud && HudPortraitHit(lx, ly);
+        switch (message)
+        {
+        case WM_MOUSEMOVE:
+            return inHud;
+        case WM_LBUTTONDOWN:
+            if (inHud)
+            {
+                g_hudPress = inPort;
+                return true;
+            }
+            return false;
+        case WM_LBUTTONUP:
+            if (g_hudPress)
+            {
+                const bool open = inPort;
+                g_hudPress = false;
+                if (open && g_d.have && g_d.cls >= 1 && g_d.cls <= 4)
+                    GmDevMercOpenClass(g_d.cls); // existing player-facing merc window
+                return true;
+            }
+            return inHud;
+        case WM_LBUTTONDBLCLK:
+            return inHud;
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONUP:
+        case WM_RBUTTONDBLCLK:
+            return inHud;
+        default:
+            return false;
+        }
+    }
     if (g_win == MW_CLASS || g_win == MW_HOSPITAL)
     {
         std::vector<Button> bs;
@@ -1723,14 +2000,46 @@ void GmDevMercTick()
             else GmDevMercOpen();
         }
     }
-    if (!g_visible) return;
-    if (!Hero || !Hero->name[0]) { GmDevMercClose(); return; }
-    const DWORD now = timeGetTime();
-    if (now - g_lastRefresh >= 1500)
+    if (!Hero || !Hero->name[0])
     {
-        g_lastRefresh = now;
-        Refresh(false);
-        RefreshPlayer(false);
+        if (g_visible) GmDevMercClose();
+        g_hudPress = false;
+        g_hudOwner[0] = 0;
+        g_hudLastPoll = 0;
+        return;
+    }
+    // task-156: reset cached HUD data when the character changes (relogin /
+    // switch character) so another hero's mercenary is never shown.
+    if (strncmp(g_hudOwner, Hero->name, sizeof(g_hudOwner) - 1) != 0)
+    {
+        strncpy(g_hudOwner, Hero->name, sizeof(g_hudOwner) - 1);
+        g_hudOwner[sizeof(g_hudOwner) - 1] = 0;
+        g_hudLastPoll = 0;
+        g_hudPress = false;
+        if (!g_visible) g_d = MercDetail();
+    }
+    const DWORD now = timeGetTime();
+    if (g_visible)
+    {
+        // existing modal refresh (1500 ms) while a merc window is open
+        if (now - g_lastRefresh >= 1500)
+        {
+            g_lastRefresh = now;
+            Refresh(false);
+            RefreshPlayer(false);
+        }
+        return;
+    }
+    // task-156: background HUD poll -- one hidden DETAIL request per 700 ms
+    // over the normal player protocol (no admin channel / token; the server
+    // does not audit or log DETAIL).  Never per frame, and stopped while a
+    // modal merc window is open (the window has its own 1500 ms refresh).
+    // This keeps HP (hit / heal / death / revive), energy (+5/s, skill costs)
+    // and hire / auto-replace / archived-class switches current within ~0.7 s.
+    if (now - g_hudLastPoll >= kHudPollMs)
+    {
+        g_hudLastPoll = now;
+        SendMercProtocol("DETAIL");
     }
 }
 
