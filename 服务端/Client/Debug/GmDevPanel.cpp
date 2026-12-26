@@ -15,6 +15,7 @@
 #include "GmDevSelf.h"
 #include "GmDevConfig.h"
 #include "GmDevVisual.h"
+#include "GmDevTeleport.h"
 #include "dragon.h"
 #include "map.h"
 #include "Char.h"
@@ -34,6 +35,15 @@ int g_dragOffX = 0;
 int g_dragOffY = 0;
 int g_pressed = kHitNone;
 int g_hover = kHitNone;
+
+// F9 footer middle button: opens the GM map teleport overlay (GmDevTeleport).
+// Kept local to the panel so the M2.1 layout unit test (GmDevPanelLayoutTest)
+// stays unchanged.
+const int kHitTeleport = 97;
+bool InTeleportBtn(const Layout &L, int lx, int ly)
+{
+    return lx >= L.x + 164 && lx < L.x + 364 && ly >= L.y + 346 && ly < L.y + 374;
+}
 
 void Trace(const char *fmt, ...)
 {
@@ -288,13 +298,13 @@ bool GmDevPanelMouse(UINT message, int lx, int ly)
             ClampPosition(g_panelX, g_panelY);
             return true;
         }
-        g_hover = HitTest(L, lx, ly);
+        g_hover = InTeleportBtn(L, lx, ly) ? kHitTeleport : HitTest(L, lx, ly);
         return g_hover != kHitNone;
     }
 
     if (message == WM_LBUTTONDOWN)
     {
-        const int hit = HitTest(L, lx, ly);
+        const int hit = InTeleportBtn(L, lx, ly) ? kHitTeleport : HitTest(L, lx, ly);
         if (hit == kHitNone) return false;
         g_pressed = hit;
         SetCapture(g_hwndMain);
@@ -321,12 +331,20 @@ bool GmDevPanelMouse(UINT message, int lx, int ly)
             Trace("drag end at=%d,%d", g_panelX, g_panelY);
             return true;
         }
-        const int hit = HitTest(L, lx, ly);
+        const int hit = InTeleportBtn(L, lx, ly) ? kHitTeleport : HitTest(L, lx, ly);
         ReleaseCapture();
         g_hover = hit;
         if (hit != pressed) return true;
         switch (pressed)
         {
+        case kHitTeleport:
+            // Open the map teleport overlay and hide the F9 panel so the
+            // teleport UI owns the keyboard exclusively.
+            GmDevTeleportOpen();
+            g_visible = false;
+            EndCapture();
+            Trace("teleport click open=%d", GmDevTeleportVisible() ? 1 : 0);
+            break;
         case kHitClose:
         case kHitHide:
             g_visible = false;
@@ -405,17 +423,17 @@ bool GmDevPanelMouse(UINT message, int lx, int ly)
     }
 
     if (message == WM_LBUTTONDBLCLK)
-        return HitTest(L, lx, ly) != kHitNone;
+        return InTeleportBtn(L, lx, ly) || HitTest(L, lx, ly) != kHitNone;
 
     if (message == WM_RBUTTONDOWN)
     {
-        if (HitTest(L, lx, ly) == kHitNone) return false;
+        if (HitTest(L, lx, ly) == kHitNone && !InTeleportBtn(L, lx, ly)) return false;
         SetCapture(g_hwndMain);
         return true;
     }
     if (message == WM_RBUTTONUP || message == WM_RBUTTONDBLCLK)
     {
-        if (HitTest(L, lx, ly) == kHitNone) return false;
+        if (HitTest(L, lx, ly) == kHitNone && !InTeleportBtn(L, lx, ly)) return false;
         ReleaseCapture();
         return true;
     }
@@ -680,6 +698,11 @@ void GmDevPanelRender()
         BoxL(view, L.refreshBtn.x, L.refreshBtn.y, L.refreshBtn.w, L.refreshBtn.h,
              hotR ? cBtnHot : cBtn, cBorder);
         TextL(hdc, view, L.refreshBtn.x + 28, L.refreshBtn.y + 4, "刷新状态", cGold, true);
+        {
+            const bool hotT = (g_hover == kHitTeleport || g_pressed == kHitTeleport);
+            BoxL(view, L.x + 164, L.y + 346, 200, 28, hotT ? RGB(104, 82, 40) : cBtn, cBorder);
+            TextL(hdc, view, L.x + 164 + 46, L.y + 350, "地图传送…", hotT ? cText : cGold, true);
+        }
         const bool hotH = (g_hover == kHitHide || g_pressed == kHitHide);
         BoxL(view, L.hideBtn.x, L.hideBtn.y, L.hideBtn.w, L.hideBtn.h,
              hotH ? cBtnHot : cBtn, cBorder);

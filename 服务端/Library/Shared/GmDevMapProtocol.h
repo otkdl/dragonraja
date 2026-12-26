@@ -45,7 +45,8 @@ enum GmDevMapOp
     GMDEV_MAP_OP_GROUND = 8, // data: "x0,y0,x1,y1,back" (paint ground/back layer only)
     GMDEV_MAP_OP_SPAWN = 9,  // M4b: spawn point mutation (see GmSpawnEditor)
     GMDEV_MAP_OP_SPAWN_SYNC = 10, // M4b: chunked spawn sync (seq=byte offset)
-    GMDEV_MAP_OP_SPAWN_GLOBAL = 11 // M4b: global spawn defaults
+    GMDEV_MAP_OP_SPAWN_GLOBAL = 11, // M4b: global spawn defaults
+    GMDEV_MAP_OP_TELEPORT = 12 // GM map teleport: data "MAPFILE x y" (tile coords, UTF-8/ASCII); GM mode required
 };
 
 enum GmDevMapResult
