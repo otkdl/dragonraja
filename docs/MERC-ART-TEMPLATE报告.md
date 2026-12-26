@@ -14,7 +14,7 @@
 - **用户 5 点**：① 影子改为**原生剪影影子**（50% 暗、右下偏移半身高；佣兵/NPC 路径 `(+38,+33)`），删旧软椭圆；② idle 真循环（同基帧 4 帧 0/+3/+6/+3 raw、267ms/相，3 个不同姿态；膝以下逐字节冻结）；bar 稳定 2 帧呼吸（同一基帧，凳/脚行≥270 逐字节冻结，534ms）；③ 每职业 1 seed 统一 8 向/6 态 + 模板/skill 落盘（`dragonraja-character-template.md`）；④ 职业窗 bust 改用 **2001 设定美型写实 168×196 卡**，与世界 sprite 独立；⑤ bar 坐姿与站姿同一模板 common scale（×1.07 补偿），d0 含凳总高 74.5–79.6px ≈ 站 76px；头/肩/头颈高实测修正（before 头宽比 0.60–0.67 → after 0.99–1.11）；bar bbox 居中使点击窗 ±24 内。
 - **自动校验：`655 PASS / 0 FAIL / 4 NOTES`**（`evidence/verify_template.txt`；含 76 世界 raw + ext 状态；G 组一致性仅 NOTE）；**构建干净**（`gitDirty=false`，`gitHead=78f6a38…`）。
 - **追加验收项 run/hurt/die 已补齐**（用户最新澄清）：ext 模板（原生 run 46/48、hurt 51/50、die 53/51/50/52）→ 每职业 2 次整张重绘（run_hurt + die，8/8 成功）→ 32 张 raw（run/run2/hurt/hurt2/die1–die4 × 4 职业）；`GmDevMercVisual` 接线 `ACTION_RUN→ST_RUN/ST_RUN2` 交替循环、`ACTION_ATTACKED→ST_HURT/ST_HURT2`、`ACTION_DIE→ST_DIE1..4`（末帧躺地保持，不循环/idle）。**ext 最终归一/脚轴（78f6a38）**：逐向按模板 ink 高归一（hRatio **0.925–1.002**；die4 0.84–1.00）；run/hurt/die1–2 脚轴 mass=96（err≤0.5 raw）；die3–4 bbox；die4 零裁切；宽幅武器/披风 **103/256 格被 cell 侧边截断（≤55 列≈16.7px、≤86 行）**，未截断 153/256。
-- **未做/未验（如实）**：实机未验；die 是否可见取决于客户端 `ACTION_DIE` 是否下发/保持（服务端 MERC_STATE_DEAD 已有；未做独立实机验证）；action 态（含 run/hurt/die 动作帧）武器/肢体尖可触 cell 侧边（≤86 行，die4 躺地 0 裁切）；idle/walk 武器尖超 ±24（V5 before 亦如此）；bar 背视 d4 矮/正面 d0 凳被腿遮；bar/walk bboxH CV 变差（bar 属原生坐姿规律）；idle 幅度仍偏细（纯竖向 6 raw≈1.8px）。**未部署共享、未改 DB/INI/其它工作树、未合 main。**
+- **未做/未验（如实）**：实机未验；die 是否可见取决于客户端 `ACTION_DIE` 是否下发/保持（服务端 MERC_STATE_DEAD 已有；未做独立实机验证）；ext 部分宽幅武器/披风被 cell 侧边截断（103/256 格、≤55 列≈16.7px、≤86 行；未截断 153/256；die4 0 裁切）；idle/walk 武器尖超 ±24（V5 before 亦如此）；bar 背视 d4 矮/正面 d0 凳被腿遮；bar/walk bboxH CV 变差（bar 属原生坐姿规律）；idle 幅度仍偏细（纯竖向 6 raw≈1.8px）。**未部署共享、未改 DB/INI/其它工作树、未合 main。**
 
 ## 1. 新增方法：默认素体拼图模板 → 一次重绘职业服饰 → 切分/注册/校验
 
@@ -88,7 +88,7 @@
 ## 3. 校验结果（`evidence/verify_template.txt`：**655 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）**）
 
 - A raw 契约：76 世界 raw（768×768×4=2,359,296B；44 主 + 32 ext）+ 4 bust（168×196=131,712B）；总 179,833,344B。
-- B 锚点/边缘/点击：idle mass-cx |err|≤1；walk ≤11（个别缩格）；bar bbox-cx ≤1；action mass-cx ≤1.5；run/hurt mass-cx ≤2（实测 ≤0.8）；die bbox-cx ≤1.5（实测 0.5）；**608 格 bottom==362**。边缘：idle/walk/bar/idle1-3/bar2/die4 全 0 触边；action 侧边触边行 battle 69 / attack1 55 / attack2 73；ext run/hurt/die1–3 ≤86 行、clip 列≤55（≤80，top/bottom 0）。点击：bar L22.8/R23.1/T79.65/B1.22 在窗内；idle/walk 水平武器尖超 ±24（见残余）。
+- B 锚点/边缘/点击：idle mass-cx |err|≤1；walk ≤11（个别缩格）；bar bbox-cx ≤1；action mass-cx ≤1.5；**run/run2/hurt/hurt2/die1/die2 mass-cx ≤2（实测 ≤0.50 raw，脚轴 96）**；**die3/die4 bbox-cx ≤1.5（实测 0.50）**；**608 格 bottom==362**。边缘：idle/walk/bar/idle1-3/bar2/die4 全 0 触边；action 侧边截断行 battle 69 / attack1 55 / attack2 73；ext 部分宽幅武器/披风被侧边截断（103/256 格、≤55 列≈16.7px、≤86 行；未截断 153/256；die4 0 裁切；top/bottom 0）。点击：bar L22.8/R23.1/T79.65/B1.22 在窗内；idle/walk 水平武器尖超 ±24（见残余）。
 - C/D 动画：见 §2②⑥。E 影子/代码：见 §2① + C++ 干净 UTF-8（无 BOM/乱码；从 `0271f35` 干净原文用 Python 重放行改）。F 站坐：见 §2⑤。G 来源/尺度/bar 方向高律：见 §2③⑤。H bust：见 §2④。
 - 构建日志/信息：`evidence\build-{release,gm}.log`、`build-info-{baseline,gm}.json`。
 
@@ -115,23 +115,23 @@
 **未验（如实）**：
 1. **实机未验**：未取得 quick8 独占窗口/时间盒内未跑；全部图为离线复刻（非实机截图），不能当实机通过。建议 QA 独占前台复测：默认男女 vs 佣兵影子/大小、站坐并排、idle 连续帧、bar 稳定、4 职业 bust、8 向转向、点击 bar（±24/[-96,14]）。
 2. **run/hurt/die 已接映射+素材，但实机未验**：`ACTION_RUN/ACTION_ATTACKED/ACTION_DIE` 是否由当前客户端/服务端实际下发需 QA 实机确认；若阵亡实体被服务端立即 despawn / 客户端不保持 `ACTION_DIE`，die 不会显示（服务端 `MERC_STATE_DEAD` 已有，未做链路实测）；run 为 2 张交替步态（非 6 帧逐帧）；hurt 为 2 帧。
-3. 动作态武器/肢体尖触 cell 侧边：battle 69 / attack1 55 / attack2 73 行；ext：run/hurt/die1–3 最大 77 行（priest hurt2）、clip 列≤55；die4 躺地 0 触边（个别格缩到能容纳：run/hurt/die1–3 每职业 0–1 格、die4 1–4 格缩小，body scale 略小，记录在 `ext_meta.json`）。非战斗 idle/walk/bar 0 裁切。
+3. 动作态武器/肢体被 cell 侧边截断：主 action battle 69 / attack1 55 / attack2 73 行；**ext 部分宽幅武器/披风被侧边截断：103/256 格、≤55 raw 列（≈16.7px）、≤86 行（run/hurt 最多；未截断 153/256）；die4 0 裁切**；为保脚轴与满高度，少量格缩到能容纳（run/hurt/die1–3 每职业 0–2 格；die4 1–4 格；记录 `ext_meta.json`）。idle/walk/bar 0 裁切。
 4. idle/walk 武器尖水平 extent 超 ±24（idle L27.4/R28.0、walk L28.6/R28.3；V5 before idle 亦 25.8–27.1/26.8；非点击目标）。
 5. bar 背视 d4 高 53–55px、正面 d0 凳被腿遮（原生 d0 同）；如实机不接受，可用 V5 bar 8向作结构模板单独重绘 bar 行。
 6. idle 幅度 6 raw（显示约 1.8px）纯竖向；实机不够明显则提高到 7–8 raw 或加 ±2 raw sway（重跑 cut/verify）。
 7. 8 向 bboxH CV 未改善（idle/walk 持平/略差、bar 变差属坐姿自然规律）；请不要引用“CV 改善”。
 8. bust 为 2001 preview 卡像素级复刻（正确卡框 MAD 0.75/0.86/0.83/2.04；与 2001 idle 裁切 0.4/1.1/0.9/0.8）；与 V5 iso 裁切 MAD 53–67；priest 轻微绿边。
 9. 构建未部署；若只换 exe 不换 `data\` 会加载旧 raw。
-10. 旧 `merc-art-template` 会话只读复核已通过 `0373113`（影子 NPC +38/+33、267ms、bar 点击窗、bar 方向高律、编码、构建/验证 567/0）；`78f6a38` 追加的 ext 素材/接线/构建（619/0、新 hash `B15599B0…/D18E0F11…`）已按同套校验，最终以 lead 汇总/QA 为准。
+10. 旧 `merc-art-template` 会话只读复核已通过 `0373113`（影子 NPC +38/+33、267ms、bar 点击窗、bar 方向高律、编码、构建/验证 567/0）；`78f6a38` 追加的 ext 素材/接线/构建（**655/0**、新 hash `B15599B0…/D18E0F11…`）已按同套校验，最终以 lead 汇总/QA 为准。
 11. ext 状态（78f6a38）：run 为 run/run2 两步态交替（原生 run 12 帧的 46/48），hurt 2 帧（51/50），die 4 相（53/51/50/52）；逐向高比 0.925–1.002（die4 0.84–1.00）；run/hurt/die1–2 脚轴 mass=96；**103/256 格部分武器/披风被侧边截断（≤55 列≈16.7px、≤86 行；未截断 153/256；die4 零裁切）**；`ACTION_RUN/ATTACKED/DIE` 的实机下发与 `MERC_STATE_DEAD` 显示链路未验。
 
 ## 7. 追加验收：run / hurt / die（78f6a38，用户最新澄清）
 
 - 审计：默认 run=ACTION 12 帧 44–49；hurt=ACTION_ATTACKED 13 帧 50/51；die=ACTION_DIE 14 帧 50–53（52 躺地）。佣兵只做职业武器子集（战士大剑/法师法杖/祭司圣杖/盗贼双匕），全武器矩阵仅审计。
-- 素材：`build_ext_templates.py` 用原生素体帧拼 `ext run_hurt`（run46, run48, hurt51, hurt50）与 `ext die`（die53, die51, die50, die52）×8 向 ×4 行模板（1024×1024，cell 128×256，s_ext=2.0）→ `seedance_ext.py` 每职业 2 次整张重绘（8/8 成功，每张 ¥0.09）→ `cut_ext.py` 切 32 raw；raw scale = class_scale×(main_s/2.0)，与主素材同身体尺度；run/hurt 用 lower-body mass 锚点（err≤0.8 raw）、die 用 bbox 居中（err≤0.5 raw）、bottom=362；全部 8 向一致。
+- 素材：`build_ext_templates.py` 用原生素体帧拼 `ext run_hurt`（run46, run48, hurt51, hurt50）与 `ext die`（die53, die51, die50, die52）×8 向 ×4 行模板（1024×1024，cell 128×256，s_ext=2.0）→ `seedance_ext.py` 每职业 2 次整张重绘（8/8 成功，每张 ¥0.09）→ `cut_ext.py` 切 32 raw；**逐向按模板 ink 高归一**（`targetH=idle_raw_H[d]×(tpl_ext_H/tpl_idle_H)×(main_s/2.0)`；hRatio **0.925–1.002**；die4 0.84–1.00）；run/run2/hurt/hurt2/die1/die2 用 lower-body mass 锚点（脚轴 96，err≤0.5 raw）、die3/die4 bbox（err≤0.5 raw）、bottom=362；不再声称“全部 8 向纯一致”。
 - 接线（`GmDevMercVisual.cpp`）：`ACTION_RUN → ST_RUN/ST_RUN2`（按帧奇偶交替、循环，已从 walk 映射移除）；`ACTION_ATTACKED → ST_HURT/ST_HURT2`（前/后 half，once）；`ACTION_DIE → ST_DIE1..4`（按帧 4 等分；末相躺地保持，不循环不落 idle）。shadow 按当前 pose（run/hurt/die 随动；idle/bar 呼吸仍用基帧）。
 - 校验：`verify_template.py` **655 PASS / 0 FAIL / 4 NOTES**（76 世界 raw + 4 bust；新增 B ext 锚点/边缘、E 接线断言）。证据：`ext_<cls>_frames_2x.png`（8 行×8 向，run A/B、hurt 1/2、die 1–4）、`run_<cls>_8dir_anim.gif`、`hurt_<cls>_8dir_anim.gif`、`die_<cls>_8dir_anim.gif`、`seeds/<cls>_ext_*.png`、`ext_meta.json`。
-- 未验/风险：**未实机**；`ACTION_RUN/ATTACKED/DIE` 下发与 `MERC_STATE_DEAD` 显示链路未实测（若服务端立即 despawn 则 die 不可见）；run 2 步态交替/ hurt 2 帧/ die 4 相为简化；ext 动作帧武器尖可触边（≤86 行）；die4 部分格为容纳缩宽，身体略小；`die4` 各向躺向不同但均在地面（bbox 底=362）。
+- 未验/风险：**未实机**；`ACTION_RUN/ATTACKED/DIE` 下发与 `MERC_STATE_DEAD` 显示链路未实测（若服务端立即 despawn 则 die 不可见）；run 2 步态交替/ hurt 2 帧/ die 4 相为简化；**ext 部分宽幅武器/披风被 cell 侧边截断（103/256 格、≤55 列≈16.7px、≤86 行；未截断 153/256；die4 0 裁切）**；die4 个别格缩到能容纳（body 0.84–1.00）；`die4` 各向躺向不同但均在地面（bbox 底=362）。
 - 构建：普通 `B15599B0…`（4,489,216B）/ GM `D18E0F11…`（4,716,032B），`gitHead=78f6a38`, `gitDirty=false`。
 
 ### 7.1 ext 最终归一/脚轴/裁切实测（78f6a38，旧 33f39df/67c5299 版作废）
