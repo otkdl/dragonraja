@@ -14,6 +14,14 @@
 //   GM\t<token>\tMERC\t<base64("HIRE <owner> warrior")> etc.
 // Owner bytes are Hero->name unchanged (works for GBK/Chinese role names).
 // Server-side NPC distance / one-merc-per-owner / DB checks stay authoritative.
+//
+// task-130: player-facing windows (MW_CLASS / MW_HOSPITAL) NO LONGER use the
+// loopback admin channel.  Their buttons/refreshes travel over the normal
+// player protocol (CMD_CHAT_DATA CHATTYPE_MERC_PROTOCOL, see Chat.cpp and
+// MercenaryManager.cpp): no gm-dev.txt, no token, no 15400 port.  The owner is
+// the connection's current character; distance/active/DB/audit are enforced by
+// MapServer.  The GM three-in-one panel (MW_GM, /merc ui in GM builds) keeps
+// the admin channel and its force/no-distance debug actions.
 #include "stdafx.h"
 
 #include <windows.h>
@@ -32,6 +40,9 @@
 #include "Char.h"
 #include "WideStartUi.h"
 #include "RGB565Target.h"
+
+// Chat.cpp (task-130): normal-player mercenary protocol transport.
+extern void SendMercProtocol(const char *msg);
 
 namespace {
 
@@ -134,6 +145,12 @@ struct PlayerStatus
     bool dead = false;
 };
 PlayerStatus g_ps;
+
+// task-130: server NPC slot of the hospital healer the user really clicked
+// (client wire id - 10000); 0 when unknown (e.g. DR_MERC_UI test hook).  Sent
+// as "npc=<slot>" with player HEAL/HEALPLAYER/REVIVE so MapServer validates the
+// distance to THAT healer (multiple #79 NPCs can exist on the map).
+int g_hospitalNpcId = 0;
 
 // ---- base64 (for AdminControl MERC args; no line breaks) ----
 std::string Base64Encode(const std::string &in)
@@ -291,6 +308,13 @@ std::string LocalizeMercOk(const std::string &raw);
 void Refresh(bool reportError)
 {
     if (!Hero || !Hero->name[0]) return;
+    // task-130: player-facing windows use the normal player protocol; only the
+    // GM debug panel (/merc ui, GM builds) uses the loopback admin channel.
+    if (g_win != MW_GM)
+    {
+        SendMercProtocol("DETAIL");
+        return;
+    }
     std::string payload, err;
     if (!MercRequest(std::string("DETAIL ") + Hero->name, payload, err))
     {
@@ -304,6 +328,11 @@ void Refresh(bool reportError)
 void RefreshPlayer(bool reportError)
 {
     if (!Hero || !Hero->name[0]) { g_ps = PlayerStatus(); return; }
+    if (g_win != MW_GM)
+    {
+        SendMercProtocol("PLAYER");
+        return;
+    }
     std::string payload, err;
     if (!MercRequest(std::string("PLAYER ") + Hero->name, payload, err))
     {
@@ -325,6 +354,76 @@ void RefreshPlayer(bool reportError)
         else if (k == "maxhp") p.maxhp = atoi(v.c_str());
         else if (k == "money") p.money = atoi(v.c_str());
         else if (k == "dead") p.dead = (atoi(v.c_str()) != 0);
+    }
+    p.have = true;
+    g_ps = p;
+}
+
+// ---- task-130: player-protocol replies ----------------------------------
+// Compact DETAIL: D none[;sv=...] | D c=..;nm=..;lv=..;xp=..;nd=..;st=..;md=..
+//   ;hp=..;mx=..;en=..;oc=..;eq=a,b,c,d,e,f,g,h[;sv=class,lv,exp,eqc,hp;...]
+void ParseDetailCompact(const std::string &payload)
+{
+    g_d = MercDetail();
+    if (payload == "none") return;
+    size_t pos = 0;
+    while (pos < payload.size())
+    {
+        size_t semi = payload.find(';', pos);
+        std::string tok = (semi == std::string::npos) ? payload.substr(pos) : payload.substr(pos, semi - pos);
+        pos = (semi == std::string::npos) ? payload.size() : semi + 1;
+        size_t eq = tok.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string k = tok.substr(0, eq), v = tok.substr(eq + 1);
+        if (k == "c") g_d.cls = atoi(v.c_str());
+        else if (k == "nm") g_d.name = v;
+        else if (k == "lv") g_d.lv = atoi(v.c_str());
+        else if (k == "xp") g_d.exp = atoi(v.c_str());
+        else if (k == "nd") g_d.need = atoi(v.c_str());
+        else if (k == "st") g_d.state = v;
+        else if (k == "md") g_d.mode = v;
+        else if (k == "hp") g_d.hp = atoi(v.c_str());
+        else if (k == "mx") g_d.maxhp = atoi(v.c_str());
+        else if (k == "en") g_d.energy = atoi(v.c_str());
+        else if (k == "oc") g_d.ownerCharId = atoi(v.c_str());
+        else if (k == "eq") sscanf(v.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d",
+                                   &g_d.eq[0], &g_d.eq[1], &g_d.eq[2], &g_d.eq[3],
+                                   &g_d.eq[4], &g_d.eq[5], &g_d.eq[6], &g_d.eq[7]);
+        else if (k == "sv")
+        {
+            size_t p = 0;
+            while (p < v.size())
+            {
+                size_t semi2 = v.find(';', p);
+                std::string item = v.substr(p, (semi2 == std::string::npos) ? std::string::npos : semi2 - p);
+                p = (semi2 == std::string::npos) ? v.size() : semi2 + 1;
+                SavedMerc sm;
+                if (sscanf(item.c_str(), "%d,%d,%d,%d,%d", &sm.cls, &sm.lv, &sm.exp, &sm.eqCount, &sm.hp) == 5
+                    && sm.cls >= 1 && sm.cls <= 4)
+                    g_d.saved[sm.cls] = sm;
+            }
+        }
+    }
+    g_d.have = !g_d.name.empty() || g_d.cls > 0;
+}
+
+// Compact PLAYER: P hp=..;mx=..;mn=..;dd=0|1
+void ParsePlayerCompact(const std::string &payload)
+{
+    PlayerStatus p;
+    size_t pos = 0;
+    while (pos < payload.size())
+    {
+        size_t semi = payload.find(';', pos);
+        std::string tok = (semi == std::string::npos) ? payload.substr(pos) : payload.substr(pos, semi - pos);
+        pos = (semi == std::string::npos) ? payload.size() : semi + 1;
+        size_t eq = tok.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string k = tok.substr(0, eq), v = tok.substr(eq + 1);
+        if (k == "hp") p.hp = atoi(v.c_str());
+        else if (k == "mx") p.maxhp = atoi(v.c_str());
+        else if (k == "mn") p.money = atoi(v.c_str());
+        else if (k == "dd") p.dead = (atoi(v.c_str()) != 0);
     }
     p.have = true;
     g_ps = p;
@@ -398,6 +497,29 @@ std::string LocalizeMercOk(const std::string &raw)
 void MercRun(const char *cmd, const char *rest)
 {
     if (!Hero || !Hero->name[0]) return;
+    // task-130: player windows -> normal player protocol (no owner name, no
+    // force, no admin port/token).  The reply arrives asynchronously through
+    // GmDevMercHandleServerReply(); it shows the server's Chinese message and
+    // then refreshes DETAIL/PLAYER.
+    if (g_win != MW_GM)
+    {
+        std::string args = cmd;
+        if (rest && rest[0])
+        {
+            std::string r = rest;
+            if (r == "ui") r.clear();
+            if (!r.empty()) { args += " "; args += r; }
+        }
+        const std::string c(cmd);
+        if (c == "REVIVE" || c == "HEAL" || c == "HEALPLAYER")
+        {
+            if (g_hospitalNpcId > 0) args += " npc=" + std::to_string(g_hospitalNpcId);
+        }
+        SetStatus("正在处理，请稍候…");
+        SendMercProtocol(args.c_str());
+        g_confirmDismiss = false;
+        return;
+    }
     std::string args = std::string(cmd) + " " + Hero->name;
     if (rest && rest[0]) { args += " "; args += rest; }
     std::string payload, err;
@@ -501,6 +623,14 @@ void OnAction(int act)
     case A_HOLD: MercRun("MODE", "hold ui"); return;
     case A_STOP: MercRun("MODE", "stop ui"); return;
     case A_REFRESH:
+        if (g_win != MW_GM)
+        {
+            // task-130: async player protocol refresh.
+            SetStatus("正在读取佣兵与角色状态…");
+            Refresh(false);
+            RefreshPlayer(false);
+            return;
+        }
         Refresh(true);
         RefreshPlayer(true);
         if (!g_status.empty() && g_status.find("刷新失败") == std::string::npos) SetStatus("已刷新佣兵与角色状态。");
@@ -1200,6 +1330,40 @@ void Render()
 // public API
 // ---------------------------------------------------------------------------
 
+// task-130: player-protocol replies (CHATTYPE_MERC_PROTOCOL_REPLY).  Called
+// from RecvChatData before the chat-log dispatch, so these never appear in chat.
+void GmDevMercHandleServerReply(const char *text, int length)
+{
+    if (!text) return;
+    int len = length;
+    if (len < 0 || len > 254) len = (int)strlen(text);
+    if (len > 254) len = 254;
+    const std::string p(text, len);
+    if (p.compare(0, 2, "D ") == 0)
+    {
+        ParseDetailCompact(p.substr(2));
+        if (g_visible && g_win != MW_GM && g_status.find("正在读取") == 0)
+            SetStatus(g_win == MW_CLASS ? "提示：点击「雇佣」签约；站在酒吧附近才能成功。"
+                                        : "点击下方按钮治疗或复活；Esc 或「关闭」返回游戏。");
+        return;
+    }
+    if (p.compare(0, 2, "P ") == 0)
+    {
+        ParsePlayerCompact(p.substr(2));
+        return;
+    }
+    if (p.compare(0, 3, "OK ") == 0 || p.compare(0, 4, "ERR ") == 0)
+    {
+        if (g_visible && g_win != MW_GM)
+        {
+            SetStatus("%s", p.substr(p.compare(0, 3, "OK ") == 0 ? 3 : 4).c_str());
+            Refresh(false);
+            RefreshPlayer(false);
+        }
+        return;
+    }
+}
+
 void GmDevMercOpen()
 {
     if (!Hero || !Hero->name[0]) return;
@@ -1208,6 +1372,7 @@ void GmDevMercOpen()
     g_confirmDismiss = false;
     g_pressAct = 0;
     g_hoverAct = 0;
+    g_hospitalNpcId = 0;
     EnsureFonts(720);
     Refresh(false);
     RefreshPlayer(false);
@@ -1232,20 +1397,15 @@ void GmDevMercOpenClass(int cls)
     g_confirmDismiss = false;
     g_pressAct = 0;
     g_hoverAct = 0;
+    g_hospitalNpcId = 0;
+    g_d = MercDetail();
+    g_ps = PlayerStatus();
     EnsureFonts(720);
+    // task-130: DETAIL/PLAYER come from the normal player protocol now; the
+    // window shows a loading hint until the replies arrive (one round-trip).
+    SetStatus("正在读取佣兵与角色状态…");
     Refresh(false);
     RefreshPlayer(false);
-    if (g_d.have && g_d.cls == cls)
-        SetStatus("「独酌·%s」：该职业佣兵当前正在出战（Lv.%d，进度保留）。", kClasses[cls].cn, g_d.lv);
-    else if (g_d.have && g_d.state == "dead")
-        SetStatus("「独酌·%s」：当前佣兵已阵亡，请先到医院（#79）复活后再切换职业。", kClasses[cls].cn);
-    else if (g_d.have)
-        SetStatus("与「独酌·%s」对饮：雇佣将自动替换当前佣兵（%s Lv.%d），旧佣兵进度完整保留。", kClasses[cls].cn,
-                  kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
-    else if (SavedOf(cls))
-        SetStatus("「独酌·%s」：已保存 Lv.%d 进度，点击「重新雇佣」恢复等级/经验/技能/装备。", kClasses[cls].cn, SavedOf(cls)->lv);
-    else
-        SetStatus("与「独酌·%s」对饮：查看职业特长并雇佣（需在酒吧附近）。", kClasses[cls].cn);
     g_lastRefresh = timeGetTime();
 }
 
@@ -1258,10 +1418,12 @@ void GmDevMercOpenHospital()
     g_confirmDismiss = false;
     g_pressAct = 0;
     g_hoverAct = 0;
+    g_d = MercDetail();
+    g_ps = PlayerStatus();
     EnsureFonts(720);
+    SetStatus("正在读取佣兵与角色状态…");
     Refresh(false);
     RefreshPlayer(false);
-    SetStatus("已与医院治疗师交谈：可治疗玩家/佣兵，或复活阵亡佣兵。");
     g_lastRefresh = timeGetTime();
 }
 
@@ -1369,6 +1531,11 @@ bool GmDevMercHandleNpcClick(const void *npcPtr)
     if (GmDevMercHasHospitalHost(ch))
     {
         GmDevMercDiag("HANDLE hospital match");
+        // task-130: remember WHICH healer was clicked (server NPC slot = wire
+        // id - 10000); the player protocol sends it so MapServer checks the
+        // 8-tile range against this healer rather than any #79 in the map.
+        g_hospitalNpcId = (ch->id >= 10000 && ch->id < 10000 + 502) ? (ch->id - 10000) : 0;
+        GmDevMercDiag("HANDLE hospital target npc=%d (wire id=%d)", g_hospitalNpcId, ch->id);
         GmDevMercOpenHospital();
         // Keep the original #79 NPC event alive: the hospital window is an extra
         // layer, not a replacement for the healer's original in-game function.

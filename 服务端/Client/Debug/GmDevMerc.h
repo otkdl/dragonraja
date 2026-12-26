@@ -1,4 +1,4 @@
-// GmDevMerc.h -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
+﻿// GmDevMerc.h -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
 // hospital UI.  Since task-125 the player-facing windows (per-class bar window
 // + hospital window, opened by real NPC clicks) are compiled in EVERY build;
 // only the GM three-in-one debug panel (/merc ui) stays GM_DEV_BUILD / env-only.
@@ -28,6 +28,8 @@ bool GmDevMercIsClickableNpc(const void* npc);
 // Diagnostic log ("merc-click.log" in the client dir) when DR_MERC_DIAG is set.
 bool GmDevMercDiagEnabled();
 void GmDevMercDiag(const char* fmt, ...);
+// task-130: player-protocol replies from MapServer (CHATTYPE_MERC_PROTOCOL_REPLY).
+void GmDevMercHandleServerReply(const char* text, int length);
 
 // Mouse/keyboard hooks (logical 1280x720 coordinates).  Return true when the
 // panel consumed the message so legacy input does not see it.

@@ -15,6 +15,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cstdarg>
+#include <math.h>
 #include <stdio.h>
 
 extern t_connection connections[];
@@ -1254,14 +1255,63 @@ bool ComputeDismiss(OwnerState &st, std::string &msg)
     return true;
 }
 
-bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg)
+// task-130: fail-closed hospital proximity.
+// targetNpc > 0 = the exact healer the player clicked (server NPC slot, i.e.
+// client wire id - 10000); otherwise any live hospital NPC counts.  SCHOLIUM2
+// spawns six #79 healers around tile (140,36): the old "any #79 within 8 tiles"
+// rule let a player 9.6 tiles from the clicked healer pass because another #79
+// was closer.  Player actions now validate the clicked healer.  A map with no
+// live hospital NPC is a hard reject (the old "any && !nearNpc" guard failed
+// open when anyInMap was false).
+bool HospitalNearOwner(OwnerState &st, int targetNpc, std::string &msg)
+{
+    CHARLIST *o = CheckServerId((WORD)st.ownerCn);
+    if (!o) { msg = "owner not online"; return false; }
+    const long long limit = (long long)(TILE_SIZE * g_cfg.interactRangeTiles);
+    const long long limit2 = limit * limit;
+    if (targetNpc > 0)
+    {
+        if (targetNpc < NPC_LIST_START || targetNpc >= MAX_NPC_LIST)
+        {
+            msg = "hospital NPC not found";
+            Log("hospital reject owner=%s target=%d reason=bad_slot", st.ownerName.c_str(), targetNpc);
+            return false;
+        }
+        CHARLIST *n = &NPCList[targetNpc];
+        if (n->bAlive != ALIVE_ || !MercenaryIsHospitalNpc(n))
+        {
+            msg = "hospital NPC not found";
+            Log("hospital reject owner=%s target=%d reason=not_hospital", st.ownerName.c_str(), targetNpc);
+            return false;
+        }
+        const long long dx = n->X - o->X, dy = n->Y - o->Y;
+        const long long d2 = dx * dx + dy * dy;
+        if (d2 > limit2)
+        {
+            msg = "too far from hospital NPC; go to the healer first";
+            Log("hospital reject owner=%s target=%d dist_px=%d limit_px=%d range_tiles=%d clicked=1",
+                st.ownerName.c_str(), targetNpc, (int)sqrt((double)d2), (int)limit, g_cfg.interactRangeTiles);
+            return false;
+        }
+        return true;
+    }
+    bool any = false;
+    const bool ok = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
+    if (!ok)
+    {
+        msg = any ? "too far from hospital NPC; go to the healer first" : "hospital NPC not found";
+        Log("hospital reject owner=%s any_hospital_npc=%d range_tiles=%d clicked=0",
+            st.ownerName.c_str(), any ? 1 : 0, g_cfg.interactRangeTiles);
+    }
+    return ok;
+}
+
+bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg, int targetNpc = -1)
 {
     if (!st.row.exists || st.row.state != MERC_STATE_DEAD) { msg = "mercenary is not dead"; return false; }
     if (!forceNpc)
     {
-        bool any = false;
-        bool nearNpc = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
-        if (any && !nearNpc) { msg = "too far from hospital NPC; go to the healer first"; return false; }
+        if (!HospitalNearOwner(st, targetNpc, msg)) return false;
     }
     CHARLIST *owner = OwnerChar(st);
     if (g_cfg.reviveCost > 0)
@@ -1290,15 +1340,13 @@ bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg)
 // task-123: hospital services.  HEAL restores a living mercenary's HP to the
 // class/level cap; REVIVE (existing) restores a dead one.  Both require proximity
 // to HospitalNpcNo (#79) unless a GM/admin caller passes force.
-bool ComputeHeal(OwnerState &st, bool forceNpc, std::string &msg)
+bool ComputeHeal(OwnerState &st, bool forceNpc, std::string &msg, int targetNpc = -1)
 {
     if (!st.row.exists || st.row.state == MERC_STATE_NONE) { msg = "no mercenary hired"; return false; }
     if (st.row.state == MERC_STATE_DEAD) { msg = "mercenary is dead; use revive at the hospital"; return false; }
     if (!forceNpc)
     {
-        bool any = false;
-        bool nearNpc = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
-        if (any && !nearNpc) { msg = "too far from hospital NPC; go to the healer first"; return false; }
+        if (!HospitalNearOwner(st, targetNpc, msg)) return false;
     }
     const int maxhp = MaxHpFor(st.row);
     const int before = st.row.hp;
@@ -1320,15 +1368,13 @@ bool ComputeHeal(OwnerState &st, bool forceNpc, std::string &msg)
 // task-123: keep the player's original heal/revive paths untouched; the hospital
 // window also offers a real player treatment via the existing character-condition
 // packet (restores HP to max).  Dead players keep using the original revive flow.
-bool ComputeHealPlayer(OwnerState &st, bool forceNpc, std::string &msg)
+bool ComputeHealPlayer(OwnerState &st, bool forceNpc, std::string &msg, int targetNpc = -1)
 {
     CHARLIST *owner = OwnerChar(st);
     if (!owner) { msg = "owner not online"; return false; }
     if (!forceNpc)
     {
-        bool any = false;
-        bool nearNpc = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
-        if (any && !nearNpc) { msg = "too far from hospital NPC; go to the healer first"; return false; }
+        if (!HospitalNearOwner(st, targetNpc, msg)) return false;
     }
     if (owner->Hp <= 0) { msg = "player is dead; use the original revive flow"; return false; }
     const int before = owner->Hp;
@@ -1640,9 +1686,10 @@ bool MercenaryHandleChat(int cn, const char *text)
     std::string msg;
     if (cmd.empty() || cmd == "help")
     {
-        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | follow | hold | stop");
+        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop");
         SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
-        SendNotice(cn, "UI: /merc ui (bar = hire, panel = status/skills/equipment, hospital = revive); exp=25% owner base (no 100x)");
+        SendNotice(cn, "医院治疗/复活需站在医院治疗师（#79）8 格内；酒吧雇佣需站在「独酌」佣兵 8 格内。");
+        SendNotice(cn, "UI: /merc ui (GM only); exp=25% owner base (no 100x)");
         SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; equipment view-only; steal is M2");
         return true;
     }
@@ -1684,6 +1731,16 @@ bool MercenaryHandleChat(int cn, const char *text)
     if (cmd == "revive")
     {
         if (ComputeRevive(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "revive failed: " + msg);
+        return true;
+    }
+    if (cmd == "heal")
+    {
+        if (ComputeHeal(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "heal failed: " + msg);
+        return true;
+    }
+    if (cmd == "healplayer")
+    {
+        if (ComputeHealPlayer(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "healplayer failed: " + msg);
         return true;
     }
     if (cmd == "follow" || cmd == "hold" || cmd == "stop")
@@ -2205,4 +2262,280 @@ void MercenaryTick(void)
         for (std::map<std::string, OwnerState>::iterator it = g_owners.begin(); it != g_owners.end(); ++it)
             if (it->second.dirty) PersistOwner(it->second);
     }
+}
+
+// ---------------------------------------------------------------------------
+// task-130: normal-player mercenary protocol (client <-> MapServer, no admin).
+//
+// Transport: CMD_CHAT_DATA with type CHATTYPE_MERC_PROTOCOL (client -> server).
+// Replies use CMD_CHAT_DATA type CHATTYPE_MERC_PROTOCOL_REPLY and are consumed
+// by the client's mercenary UI; they are never added to the chat log.
+//
+// Security model:
+//   * The character is ALWAYS the authenticated connection's current player
+//     (CheckServerId(cn)); the request has no owner field, so a player cannot
+//     hire/heal/revive for someone else.
+//   * "force" (GM distance bypass) does not exist on this path; GM force stays
+//     on the loopback + token-gated AdminControl channel only.
+//   * HIRE/DISMISS/MODE/REVIVE/HEAL/HEALPLAYER reuse the same Compute* routines
+//     as the chat and admin paths, so active/archive/transaction/DB rules are
+//     identical.  HIRE is fail-closed on bar proximity; hospital actions are
+//     fail-closed and, when the client sends the clicked healer (`npc=<slot>`),
+//     validate distance to THAT healer (<= InteractRangeTiles tiles, TILE_SIZE=32).
+//   * Every request is audited with via=player and owner_char_id.
+// ---------------------------------------------------------------------------
+namespace {
+
+std::string PlayerOkText(const std::string &raw)
+{
+    if (raw.compare(0, 6, "hired ") == 0)
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+    if (raw.compare(0, 9, "replaced ") == 0)
+        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度已完整归档保留，重雇旧职业会自动恢复。";
+    if (raw.compare(0, 9, "restored ") == 0)
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留。";
+    if (raw.compare(0, 15, "already active ") == 0)
+        return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
+    if (raw.compare(0, 8, "revived ") == 0)
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
+    if (raw.compare(0, 13, "healed player") == 0)
+        return "已治疗玩家：" + raw.substr(13);
+    if (raw.compare(0, 7, "healed ") == 0)
+        return "治疗完成：" + raw.substr(7);
+    if (raw.compare(0, 10, "dismissed ") == 0)
+        return "已解雇：" + raw.substr(10) + "（档案保留，同职业重雇可恢复成长）";
+    if (raw.compare(0, 5, "mode=") == 0)
+    {
+        const std::string m = raw.substr(5);
+        if (m == "follow") return "已切换为「跟随」模式。";
+        if (m == "hold") return "已切换为「停留」模式。";
+        if (m == "stop") return "已切换为「停手」模式。";
+        return "模式已切换：" + m;
+    }
+    return raw;
+}
+
+std::string PlayerErrText(const std::string &raw)
+{
+    if (raw.find("too far from bar NPC") != std::string::npos)
+        return "距离酒吧太远：请走近「独酌」佣兵（酒吧区域）8 格内后再雇佣。";
+    if (raw.find("too far from hospital NPC") != std::string::npos)
+        return "距离医院太远：请走近医院治疗师（#79）8 格内后再治疗或复活。";
+    if (raw.find("hospital NPC not found") != std::string::npos)
+        return "未找到医院治疗师（#79），请走近医院治疗师后再治疗或复活。";
+    if (raw.find("already hired") != std::string::npos)
+        return "该职业已是当前出战佣兵；直接选择其他职业即可自动替换（旧进度保留）。";
+    if (raw.find("multi-class migration") != std::string::npos)
+        return "数据库尚未执行佣兵多职业归档迁移：当前佣兵未改动，请联系管理员执行 mercenary-schema.sql。";
+    if (raw.find("is dead; /merc revive") != std::string::npos || raw.find("is dead; use revive") != std::string::npos)
+        return "佣兵已阵亡：请先到医院复活（等级/经验/技能/装备都会保留）。";
+    if (raw.find("is not dead") != std::string::npos)
+        return "佣兵尚未阵亡，无需复活。";
+    if (raw.find("not enough money") != std::string::npos)
+        return "金币不足，无法支付复活费用。";
+    if (raw.find("no mercenary hired") != std::string::npos)
+        return "尚未雇佣佣兵。";
+    if (raw.find("no active mercenary") != std::string::npos)
+        return "当前没有可操作的存活佣兵。";
+    if (raw.find("mercenary system disabled") != std::string::npos)
+        return "佣兵系统未开启（请检查 mercenary.ini 的 Enabled）。";
+    if (raw.find("owner not online") != std::string::npos || raw.find("owner offline") != std::string::npos ||
+        raw.find("state not found") != std::string::npos || raw.find("missing owner name") != std::string::npos)
+        return "未找到在线角色，请重新进入世界后再试。";
+    if (raw.find("DB save failed") != std::string::npos || raw.find("DB transaction") != std::string::npos ||
+        raw.find("DB handle not ready") != std::string::npos)
+        return "保存佣兵数据失败，请联系管理员检查数据库。";
+    if (raw.empty()) return "操作未完成，请稍后重试。";
+    return raw;
+}
+
+// Compact DETAIL reply (must fit one chat text packet: TEXT_LENGTH-1 = 254).
+//   D none[;sv=...] | D c=..;nm=..;lv=..;xp=..;nd=..;st=..;md=..;hp=..;mx=..;en=..;oc=..;eq=..[;sv=...]
+std::string PlayerDetailText(OwnerState &st)
+{
+    const bool none = (!st.row.exists || st.row.state == MERC_STATE_NONE);
+    std::ostringstream os;
+    if (none)
+    {
+        os << "D none";
+    }
+    else
+    {
+        os << "D c=" << st.row.mercClass
+           << ";nm=" << st.row.name
+           << ";lv=" << st.row.level
+           << ";xp=" << st.row.exp
+           << ";nd=" << ((st.row.level >= g_cfg.maxLevel) ? 0 : NeedExpFor(st.row.level))
+           << ";st=" << StateName(st.row.state)
+           << ";md=" << ModeName(st.row.mode)
+           << ";hp=" << st.row.hp
+           << ";mx=" << MaxHpFor(st.row)
+           << ";en=" << st.energy
+           << ";oc=" << st.row.ownerCharId
+           << ";eq=" << EqCsv(st.row);
+    }
+    const std::string sv = SavedToken(st, none);
+    if (!sv.empty()) os << ";sv=" << sv;
+    std::string out = os.str();
+    // Extremely defensive: a chat packet cannot carry more than 254 bytes.
+    if (out.size() > TEXT_LENGTH - 1) out.resize(TEXT_LENGTH - 1);
+    return out;
+}
+
+std::string PlayerStatusText(CHARLIST *ch)
+{
+    std::ostringstream os;
+    os << "P hp=" << ch->Hp << ";mx=" << ch->HpMax << ";mn=" << ch->Money << ";dd=" << ((ch->Hp <= 0) ? 1 : 0);
+    return os.str();
+}
+
+// Optional "npc=<slot>" argument for hospital actions.  Returns -1 when absent.
+// Only the clicked healer's server slot is accepted; the slot is re-validated
+// against the live NPC list in HospitalNearOwner().  GM "force" / owner names
+// are not parsed at all on this path.
+int ParseTargetNpc(const std::string &rest)
+{
+    int target = -1;
+    std::istringstream rs(rest);
+    std::string tok;
+    while (rs >> tok)
+    {
+        if (tok.compare(0, 4, "npc=") == 0)
+        {
+            const int v = atoi(tok.c_str() + 4);
+            if (v > 0) target = v;
+        }
+    }
+    return target;
+}
+
+} // namespace
+
+void MercenarySendPlayerReply(int cn, const std::string &text)
+{
+    if (cn < 0) return;
+    t_packet p;
+    memset(&p, 0, sizeof(p));
+    std::string t = text;
+    if (t.size() > TEXT_LENGTH - 1) t.resize(TEXT_LENGTH - 1);
+    p.h.header.type = CMD_CHAT_DATA;
+    p.h.header.size = (WORD)(sizeof(t_server_chat_data) - TEXT_LENGTH + t.size() + 1);
+    p.u.server_chat_data.server_id = (short)cn;
+    p.u.server_chat_data.type = CHATTYPE_MERC_PROTOCOL_REPLY;
+    p.u.server_chat_data.length = (unsigned char)t.size();
+    memcpy(p.u.server_chat_data.text, t.c_str(), t.size());
+    QueuePacket(connections, cn, &p, 1);
+}
+
+bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
+{
+    EnsureInitialized();
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || !ch->Name[0]) { reply = "ERR 未进入世界，请重新登录后再试。"; return false; }
+    EnsureOwnerState(cn);
+    OwnerState *st = FindStateByOwner(ch->Name);
+    if (!st) { reply = "ERR 未找到角色状态，请重新登录后再试。"; return false; }
+    const std::string line = text ? Trim(text) : std::string();
+    std::istringstream iss(line);
+    std::string cmd;
+    iss >> cmd;
+    cmd = Lower(cmd);
+    std::string rest;
+    std::getline(iss, rest);
+    rest = Trim(rest);
+    const std::string auditBase = "via=player owner_char_id=" + std::to_string(st->ownerCharId) + " owner=" + st->ownerName;
+    std::string msg;
+
+    if (cmd == "detail" || cmd == "status")
+    {
+        reply = PlayerDetailText(*st);
+        return true;
+    }
+    if (cmd == "player")
+    {
+        reply = PlayerStatusText(ch);
+        return true;
+    }
+    if (cmd == "hire")
+    {
+        std::string cs;
+        std::istringstream rs(rest);
+        rs >> cs;
+        const int cls = ParseClass(cs);
+        if (cls == 0) { reply = "ERR 请选择要雇佣的职业（战士/法师/祭司/盗贼）。"; return true; }
+        // forceNpc is ALWAYS false here: a player request can never bypass the
+        // bar distance check (any "force" text is ignored).
+        if (ComputeHire(*st, cls, false, msg))
+        {
+            reply = "OK " + PlayerOkText(msg);
+            Audit("PLAYER_HIRE", st->ownerName, auditBase + " class=" + ClassName(cls) + " ok=1");
+        }
+        else
+        {
+            reply = "ERR " + PlayerErrText(msg);
+            Audit("PLAYER_HIRE_DENY", st->ownerName, auditBase + " class=" + ClassName(cls) + " ok=0 reason=" + msg);
+        }
+        return true;
+    }
+    if (cmd == "dismiss")
+    {
+        if (ComputeDismiss(*st, msg))
+        {
+            reply = "OK " + PlayerOkText(msg);
+            Audit("PLAYER_DISMISS", st->ownerName, auditBase + " ok=1");
+        }
+        else
+        {
+            reply = "ERR " + PlayerErrText(msg);
+            Audit("PLAYER_DISMISS_DENY", st->ownerName, auditBase + " ok=0 reason=" + msg);
+        }
+        return true;
+    }
+    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop")
+    {
+        std::string ms;
+        if (cmd == "mode") { std::istringstream rs(rest); rs >> ms; }
+        else ms = cmd;
+        ms = Lower(ms);
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE)
+        {
+            reply = "ERR 当前没有可操作的存活佣兵。";
+            Audit("PLAYER_MODE_DENY", st->ownerName, auditBase + " ok=0 reason=no_active");
+            return true;
+        }
+        const int m = ms == "hold" ? MERC_MODE_HOLD : (ms == "stop" ? MERC_MODE_STOP : (ms == "follow" ? MERC_MODE_FOLLOW : -1));
+        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop。"; return true; }
+        st->row.mode = m;
+        st->dirty = true;
+        if (m == MERC_MODE_STOP && st->npcId >= 0 && st->npcId < MAX_NPC_LIST) NPCList[st->npcId].targetid = -1;
+        const bool saved = DbSaveRow(st->ownerName, st->row);
+        Audit("PLAYER_MODE", st->ownerName, auditBase + std::string(" mode=") + ModeName(m) + " saved=" + (saved ? "1" : "0"));
+        reply = saved ? ("OK " + PlayerOkText(std::string("mode=") + ModeName(m)))
+                      : "ERR 保存佣兵数据失败，请联系管理员检查数据库。";
+        return true;
+    }
+    if (cmd == "revive" || cmd == "heal" || cmd == "healplayer")
+    {
+        const int targetNpc = ParseTargetNpc(rest);
+        bool ok = false;
+        if (cmd == "revive") ok = ComputeRevive(*st, false, msg, targetNpc);
+        else if (cmd == "heal") ok = ComputeHeal(*st, false, msg, targetNpc);
+        else ok = ComputeHealPlayer(*st, false, msg, targetNpc);
+        if (ok)
+        {
+            reply = "OK " + PlayerOkText(msg);
+            Audit("PLAYER_" + std::string(cmd == "healplayer" ? "HEALPLAYER" : (cmd == "revive" ? "REVIVE" : "HEAL")),
+                  st->ownerName, auditBase + " target_npc=" + std::to_string(targetNpc) + " ok=1");
+        }
+        else
+        {
+            reply = "ERR " + PlayerErrText(msg);
+            Audit("PLAYER_" + std::string(cmd == "healplayer" ? "HEALPLAYER" : (cmd == "revive" ? "REVIVE" : "HEAL")) + "_DENY",
+                  st->ownerName, auditBase + " target_npc=" + std::to_string(targetNpc) + " ok=0 reason=" + msg);
+        }
+        return true;
+    }
+    reply = "ERR 未知的佣兵操作。";
+    Audit("PLAYER_UNKNOWN", st->ownerName, auditBase + " cmd=" + cmd);
+    return true;
 }

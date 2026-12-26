@@ -410,6 +410,8 @@ extern	int InsertWisperList(const char* name);
 extern bool SendChatWisper(const char *name, char *msg);
 extern bool SendChatNormal(char* msg);
 extern bool SendChatGuild(char *msg );//020515 lsw
+// task-130: normal-player mercenary protocol (CHATTYPE_MERC_PROTOCOL).
+extern void SendMercProtocol(const char *msg);
 extern void SetChatTarget(const int iType);
 extern bool IsChatBoxLock();
 extern int GetChatTarget();//현재 채팅 상대 가지고 오기

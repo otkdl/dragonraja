@@ -1,4 +1,4 @@
-// MercenaryManager.h -- task-79 first vertical slice (server-only, config-gated).
+﻿// MercenaryManager.h -- task-79 first vertical slice (server-only, config-gated).
 //
 // Ownership model: a mercenary is a CHARLIST NPC entity (GT_MERCENARY) owned by one
 // player character (owner name).  Persistent state lives in DB table `mercenary`
@@ -43,6 +43,14 @@ void MercenaryTick(void);
 
 // /merc chat command.  Returns true when handled (message consumed).
 bool MercenaryHandleChat(int cn, const char* text);
+
+// task-130: normal-player mercenary protocol (CMD_CHAT_DATA with
+// CHATTYPE_MERC_PROTOCOL).  The owner is always the connection's current
+// character; no admin token/port/force is involved.  Returns the reply text
+// (DETAIL -> "D ...", PLAYER -> "P ...", actions -> "OK ..."/"ERR ...") and
+// MercenarySendPlayerReply() delivers it as CHATTYPE_MERC_PROTOCOL_REPLY.
+bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply);
+void MercenarySendPlayerReply(int cn, const std::string &text);
 
 // GM AdminControl MERC\t<args> handler; returns an ASCII status line.
 std::string MercenaryAdminCommand(const char* args);

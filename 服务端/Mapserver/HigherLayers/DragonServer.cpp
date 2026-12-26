@@ -1,4 +1,4 @@
-#include "..\stdafx.h"
+﻿#include "..\stdafx.h"
 #include <mmsystem.h>
 #include "DefaultHeader.h"
 #include "Scrp_int.h"
@@ -1311,6 +1311,18 @@ int HandleCommand( int cn, t_packet *packet)
 				::CheckChatingData( ch->Name, packet->u.client_chat_data.text);
 				::ConvString( packet->u.client_chat_data.text );
 				ch->attackedblock = 0;
+
+				// task-130: normal-player mercenary protocol.  Unlike the GM
+				// AdminControl channel it needs no token/loopback port; the
+				// owner is this authenticated connection's character and all
+				// owner/distance/active/DB checks are enforced server-side.
+				if (packet->u.client_chat_data.type == CHATTYPE_MERC_PROTOCOL)
+				{
+					std::string mercReply;
+					MercenaryHandlePlayerProtocol(cn, packet->u.client_chat_data.text, mercReply);
+					if (!mercReply.empty()) MercenarySendPlayerReply(cn, mercReply);
+					break;
+				}
 				
 				if ((packet->u.client_chat_data.type == CHATTYPE_NORMAL || packet->u.client_chat_data.type == CHATTYPE_MERCHANT_BBS) &&
 					MercenaryHandleChat(cn, packet->u.client_chat_data.text))
