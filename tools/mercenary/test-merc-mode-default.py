@@ -121,7 +121,8 @@ def part_a():
           "仅怪物，不攻击玩家/友方/NPC" in srv and "目标消失回跟随" in srv)
     check("A26 player OK texts: attack=跟随+攻击 / hired default / restored keeps mode / revive keeps mode",
           '已切换为「跟随+攻击」模式' in srv and "默认模式「跟随+攻击」" in srv and
-          "并沿用已保存模式" in srv and "等级/经验/技能/装备与所选模式全部保留" in srv)
+          "模式沿用" in srv and "等级/经验/技能/装备与模式全部保留" in srv and
+          "旧进度与模式已归档保留" in srv)
     check("A27 hire audit records selected mode", '" mode=" + ModeName(target.mode)' in srv)
 
     # --- client ---
@@ -137,13 +138,21 @@ def part_a():
           'b.x = kRightX + 370; b.y = 428; b.w = 92;' in cli and
           'b.x = kRightX + 468; b.y = 428; b.w = 82;' in cli and 468 + 82 <= 552)
     check("C06 class window 2nd column fits: mx 540 + 114 + 118 = 772 <= 780", 540 + 114 + 118 <= 780)
-    check("C07 client OK texts: 跟随+攻击 + default / restored / revive",
+    check("C07 client OK texts: 跟随+攻击 + default / restored / revive / archive keeps mode",
           '已切换为「跟随+攻击」模式' in cli and "默认模式「跟随+攻击」" in cli and
-          "并沿用已保存模式" in cli and "等级/经验/技能/装备与所选模式全部保留" in cli)
+          "模式沿用" in cli and "等级/经验/技能/装备与模式全部保留" in cli and
+          "旧进度与模式已归档保留" in cli and "已沿用该职业已保存的模式" not in cli)
     check("C08 visible default hints: class header / standby line / HUD tooltip",
           '佣兵模式（默认：跟随+攻击）' in cli and
-          '可在「跟随/停留/停手/跟随+攻击」间切换（默认跟随+攻击）' in cli and
+          '可在「跟随/停留/停手/跟随+攻击」间切换。' in cli and
           '查看佣兵详情 · 切换：跟随 / 停留 / 停手 / 跟随+攻击' in cli)
+    # text-width guard: the player-facing standby hint must end before the mode grid (x+540; 12px font)
+    hint = "该职业佣兵已在身边待命，可在「跟随/停留/停手/跟随+攻击」间切换。"
+    hint_px = sum(12 if ord(c) > 127 else 4 for c in hint)
+    check("C08b standby hint fits left block (40 + width <= 540)", 40 + hint_px <= 540, "est_px=%d" % hint_px)
+    check("C08c GM mode row geometry: no overlap & inside panel",
+          (264 + 100 <= 370) and (370 + 92 <= 468) and (468 + 82 <= 552) and (176 + 82 <= 264))
+    check("C08d class mode grid geometry: 2nd column fits window", (114 + 118 <= 780 - 540) and (780 - 540 - 114 >= 118))
     check("C09 OwnerMode maps wire tokens to policy + unknown defaults to 3",
           'if (g_d.mode == "hold") return MercenaryModePolicy::Hold;' in cli and
           'if (g_d.mode == "stop") return MercenaryModePolicy::Stop;' in cli and

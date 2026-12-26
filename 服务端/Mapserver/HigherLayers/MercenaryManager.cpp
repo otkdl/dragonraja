@@ -3163,19 +3163,15 @@ namespace {
 std::string PlayerOkText(const std::string &raw)
 {
     if (raw.compare(0, 6, "hired ") == 0)
-        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。默认模式「跟随+攻击」：无怪跟随，有怪主动攻击（仅怪物）。";
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。默认模式「跟随+攻击」。";
     if (raw.compare(0, 9, "replaced ") == 0)
-    {
-        if (raw.find("restored ") != std::string::npos)
-            return "已自动替换当前佣兵：" + raw.substr(9) + "。已沿用该职业已保存的模式；旧佣兵进度与模式已归档保留。";
-        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度与模式已归档保留；新佣兵默认「跟随+攻击」。";
-    }
+        return "已自动替换：" + raw.substr(9) + "。旧进度与模式已归档保留，重雇可恢复。";
     if (raw.compare(0, 9, "restored ") == 0)
-        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留，并沿用已保存模式。";
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留，模式沿用。";
     if (raw.compare(0, 15, "already active ") == 0)
         return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
     if (raw.compare(0, 8, "revived ") == 0)
-        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备与所选模式全部保留。";
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备与模式全部保留。";
     if (raw.compare(0, 13, "healed player") == 0)
         return "已治疗玩家：" + raw.substr(13);
     if (raw.compare(0, 7, "healed ") == 0)
@@ -3188,7 +3184,7 @@ std::string PlayerOkText(const std::string &raw)
         if (m == "follow") return "已切换为「跟随」模式。";
         if (m == "hold") return "已切换为「停留」模式。";
         if (m == "stop") return "已切换为「停手」模式。";
-        if (m == "attack") return "已切换为「跟随+攻击」模式：有怪时主动攻击附近怪物（仅怪物，不攻击玩家/友方/NPC），无目标时跟随。";
+        if (m == "attack") return "已切换为「跟随+攻击」模式：有怪时主动攻击（仅怪物，不攻击玩家/友方/NPC），无目标时跟随。";
         return "模式已切换：" + m;
     }
     return raw;
