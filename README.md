@@ -19,6 +19,19 @@
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
 
+## 2026-12-26 · 佣兵系统 M1（三合一面板 / 四职业 Lv20 技能 / D1·D2 修复）
+
+已合入 `main`（`release/merc-m1` `8f44211`，自 `d2cc8c8` **fast-forward**，21 提交 / 31 文件，无冲突、未手改代码；`main` 地图 V3/Santa 与文档完整保留）并部署共享；M1 修复候选经独立 QA-119 **PASS**，共享实机冒烟核心通过（非阻断残余见下）：
+
+- **三合一面板（GM 客户端）**：聊天 `/merc ui`（别名 `/merc panel`）打开 1280×720 单窗口——左「佣兵酒吧」四职业中文卡+雇佣；右上「佣兵面板」等级/经验/状态/HP/精力/5 技能/8 装备槽（M1 仅查看）/跟随·停留·停手·解雇二次确认·刷新；右下「医院」阵亡复活。一次 `Esc` 或「关闭」退出；不占快捷格，不吞聊天/F9/F10。数据经 `MERC DETAIL` + 现有 loopback GM token 通道，服务端保留 NPC 距离/唯一佣兵/DB 校验。
+- **四职业 Lv20 技能（实际效果/冷却/精力）**：战士·挑衅（6 格内怪物转火，CD12s/25）、法师·魔法飞弹（9 格追加真实攻击，CD3s/20）、祭司·治疗术（HP% 最低且 `<70%`，回 `25+3*Lv`=85，CD6s/25；Lv20 上限 720 → `<504` 触发）、盗贼·远程射击（9 格追加真实攻击，CD2.5s/15）；精力 0..100 每秒 +5，施放写 `MERC_SKILL` 审计；Lv40–100 仅解锁展示（M2）。
+- **D1/D2 修复**：D1 升级后 `SyncEntityStats()` 同步活实体 `HpMax/Hp/row.hp`（战 760/法 710/盗 720/祭 720），Heal 按新上限（504 不触发、503→+85→588/720、CD≈6.8s）；D2 聊天 EDIT 按键路由到佣兵面板（Map→Merc→GM），`/merc ui`、`/merc panel` 一次 Esc 关；F10/F9 分层、关闭按钮、普通聊天、`by=ui` MODE 审计通过。另修 `owner_char_id/created_at/dismissed_at/DB hp`、登录按 DB hp 恢复、KILL 审计；rollback 固化 V3 基线（`A4AE967B…`）不再回退陈旧 C4D1。
+- **DB 迁移 / INI**：真实库 `dragonraja_total` **43→44 表**，新增 `mercenary`（InnoDB/utf8mb4；`AutoMigrate=0`，显式 `mercenary-schema.sql` + `mercenary-rollback.sql`）；迁移前完整备份 `backups\merc-m1-20261226\db\dragonraja_total-before.sql`（81,718 B / `4C98E4A8…` / 43 表）。新增 `D:\DragonRajaServer\resources\mercenary.ini`（235 B / `388E5923…`；`Enabled=1 AutoMigrate=0 DbName=dragonraja_total ExpPercent=25 MaxLevel=100 BarNpcNo=76 HospitalNpcNo=79 …`，仓库示例 `服务端/Mapserver/mercenary.ini.example`）；测试佣兵已解雇为归档 1 行（`state=0`、`archive_kept=1`，未物理删除）。
+- **共享部署（2026-12-26）**：GM 客户端 exe **`0CEB21CC4C31119B4DBF865955D4D11E85762215126C49D6555E22A11A0B3555`**（4,615,680 B）；ODBC 版 98/98 MapServer **`FE6185FC832BE430DFACCCA7EEC723B1715118CDFC711529828D167460359D04`**（1,862,656 B，4 运行图 ma_in 342576 / k_sung2 314004 / scholium 343364 / scholium2 341900 已重启，DB/Agent 未重启）；clean 候选 `674A05F3…` 未部署/未实机；备份：旧客户端 `E911CC4F…`、旧 Map `4A2E216D…`（`D:\DragonRajaServer\backups\merc-m1-20261226\`）；V3 overlay `7741DC51…`（601 B）与 Santa/GM 资产未变；共享客户端 PID **340092** 留世界。
+- **QA / 交付**：独立 QA-119 `D:\BuildTools\qa-batch\REPORT-merc-m1-fix.md` **PASS**（D1/D2/rollback/四职业技能实机、真实点击 4 次雇佣/复活/重登均通过；前序 QA-117 `REPORT-merc-m1.md` 的条件通过项已修）；部署/冒烟/回滚 `D:\DragonRajaGM\docs\MERC-M1-DEPLOY.md`。残余（非阻断）：共享真实 UI 雇佣成功链路未验（距离拒→admin force；隔离 QA 已覆盖真实点击雇佣）、共享仅验 Lv20 解锁未释放技能/治疗、共享未做死亡复活/重登/自然 AGGRO/owner 治疗/聊天锁；clean 未实机；`by=ui` 仅 MODE；`TESTHP` admin-only 测试辅助保留；装备穿脱/Lv40–100 技能效果/中文实体名/新美术留 M2。当前主工作区仅用户 ODBC 3 脏文件 + `artifacts/` 未提交、未覆盖。
+- **关联发布 NPC L1（RajaGM 工具，非本仓库代码）**：同日已部署 `D:\DragonRajaGM\app\RajaGM.dll` `2C39C5F8…`（旧 `F1325D4C…` 已备份），QA-115 通过（入口探针 5/5、工作台独立冒烟 PASS），「真实 GUI 点击导航→拉起工作台」未实机、真实 MySQL 写回未验；见 `D:\DragonRajaGM\docs\NPC-L1-DEPLOY.md`、`NPC-L1报告.md`、`D:\BuildTools\qa-batch\REPORT-npc-l1.md`。
+- 发布说明与提交范围：[MERC-M1 佣兵系统 M1 发布说明](docs/MERC-M1-佣兵系统M1-发布说明.md)；仓库内报告 `docs/mercenary/M1-report.md`、`M1-FIX-report.md`、`first-slice-report.md`、`isolated-runbook.md`。
+
 ## 2026-12-26 · F10 地图编辑 V2 与 Santa V2 统一（合并发布）
 
 已合入 `main`（合并提交 `cff3395`，合入 `feature/map-editor-v3` `2695263` = 地图编辑 V2 `5e994e3` + Santa V2 `acee895`）并部署共享，最终独立 QA-111 **通过（合并版核心实机，非阻断）**：
@@ -91,7 +104,7 @@
 - **RajaGM 物品/装备缩略图 P0**：槽位表/编辑区/物品选择器 32×32 图标；`itemdata\%07d.csp` + 11 表 `Image_Number`（禁止 item_no*100）；缺图 31/1487 有图 中性占位；缓存/异步/只读 DB/资源；`--selftest-icons` 57 项 PASS。
 - **Help 编辑器**：仅 `small_tips.txt`（81 页/33 索引/≤12 行/前 33 行关键词/GBK/CRLF/颜色标签/页序权威）；工作副本默认不写共享；备份/diff/原子替换/回滚/审计；`--selftest-help` 174 项 PASS；共享 small_tips 未改。
 - **NPC 任务编辑器 L0 只读原型**：`D:\DragonRajaGM\map-npc-proto`（`start_proto.cmd`/`index.html` 无依赖）；NORTHERN_W 底图+NPC 标记（261 点、22 脚本、13 任务）+ 全量 94 图 catalog（16,281 点）；只读，无写 `.skb/.zs/DB`；数据设计 `docs\DATA_DESIGN.md`。
-- **佣兵系统第一切片（隔离分支 feature/batch-mercenary，未合 main）**：四职业数据模型、持久化、`/merc`+`GM MERC`、跟随/怪物可选佣兵/反击/归属主人、独立经验 25%（不受 100 倍）、升级/技能记录、阵亡→医院复活保留、每角色 1；显式 SQL+回滚（AutoMigrate 默认 0）；隔离实机核心纵切**已通过**（task-81：hire/跟随/AGGRO受击/归属/EXP→Lv20+Taunt/KILL/REVIVE/DISMISS/重登持久化；报告 `D:\BuildTools\qa-batch\REPORT-task81-merc.md`；环境已还原）；UI/职业技能/盗取等为 M1/M2 未完成；分支未合 main。
+- **佣兵系统第一切片（隔离分支 feature/batch-mercenary，未合 main）**：四职业数据模型、持久化、`/merc`+`GM MERC`、跟随/怪物可选佣兵/反击/归属主人、独立经验 25%（不受 100 倍）、升级/技能记录、阵亡→医院复活保留、每角色 1；显式 SQL+回滚（AutoMigrate 默认 0）；隔离实机核心纵切**已通过**（task-81：hire/跟随/AGGRO受击/归属/EXP→Lv20+Taunt/KILL/REVIVE/DISMISS/重登持久化；报告 `D:\BuildTools\qa-batch\REPORT-task81-merc.md`；环境已还原）；UI/职业技能/盗取等为 M1/M2 未完成；分支未合 main（**已随 2026-12-26 佣兵 M1 `8f44211` 合入 main，见顶部发布段**）。
 - 共享部署（2026-12-25 02:53）：合并版 MapServer `3FC20136…`（hover+rates；带 ODBC DSN patch）替换 98 张图并重启 4 张运行图；`gm-client\dragonraja-gm.exe` = `A5B1E156…`（hover 客户端）；备份 `D:\DragonRajaServer\backups\batch-20261225\`、`gm-client\dragonraja-gm.exe.0EDDB9C2-pre-batch.bak`；RajaGM app 最终 DLL `F1325D4C…`（rates+icons+Help）。未验/残余见交付报告。
 
 ### M4b · 地图编辑增强（地表纹理 / 物件替换 / 刷怪点）
