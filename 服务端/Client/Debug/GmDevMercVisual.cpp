@@ -82,6 +82,9 @@
 //     independent of the in-world sprite; fallback = old idle d0 crop.
 //   * Bar body scale: same template common scale, +7% to keep the seated body from
 //     reading smaller than standing (generated sit rows came out ~6% shorter).
+//   * EXT states (run/hurt/die) from a second one-shot repaint on native run(46,48) /
+//     hurt(51,50) / die(53,51,50,52) body rows: ST_RUN/ST_RUN2 (ACTION_RUN loop),
+//     ST_HURT/ST_HURT2 (ACTION_ATTACKED), ST_DIE1..ST_DIE4 (ACTION_DIE, last = lying).
 #include "stdafx.h"
 
 #include <windows.h>
@@ -108,10 +111,12 @@ const double kWorldH = 76.0;     // task-134: logical screen height of the idle 
 const double kWorldScale = kWorldH / kIdleCellH;
 
 enum { ST_IDLE = 0, ST_WALK, ST_BATTLE, ST_ATTACK1, ST_ATTACK2, ST_BAR, ST_BARDRINK,
-       ST_IDLE1, ST_IDLE2, ST_IDLE3, ST_BAR2, ST_BUST, ST_COUNT };
+       ST_IDLE1, ST_IDLE2, ST_IDLE3, ST_BAR2, ST_BUST,
+       ST_RUN, ST_RUN2, ST_HURT, ST_HURT2, ST_DIE1, ST_DIE2, ST_DIE3, ST_DIE4, ST_COUNT };
 
 const char *kStateStem[ST_COUNT] = {"idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink",
-                                    "idle1", "idle2", "idle3", "bar2", "bust"};
+                                    "idle1", "idle2", "idle3", "bar2", "bust",
+                                    "run", "run2", "hurt", "hurt2", "die1", "die2", "die3", "die4"};
 const char *kClassStem[5] = {"", "warrior", "mage", "priest", "rogue"};
 const char *kClassAscii[5] = {"", "Warrior", "Mage", "Priest", "Rogue"};
 // GBK / UTF-8 "战士","法师","祭司","盗贼" (same encodings as GmDevMerc.cpp)
@@ -495,7 +500,6 @@ bool IsWalkingAction(int action)
     {
         case ACTION_BASIC_WALK:
         case ACTION_BATTLE_WALK_OWNHAND:
-        case ACTION_RUN:
         case ACTION_BATTLE_WALK_TWOHAND:
             return true;
         default:
@@ -532,6 +536,52 @@ int MercPose(CCharacter *ch, int *bob)
 {
     *bob = 0;
     const int action = (int)ch->nCurrentAction;
+    // task-141 ext: run / hurt / die, from the native AniTable actions 12 / 13 / 14.
+    //   die  : one-shot 4-phase fall 53 -> 51 -> 50 -> 52 (lying), last phase held; never loops back to idle.
+    //   hurt : ACTION_ATTACKED -> 2-phase flinch (51 -> 50), 8 directions.
+    //   run  : ACTION_RUN -> 2 alternating run strides (native run frames 44-49), looped; no longer reuses walk.
+    if (action == ACTION_DIE)
+    {
+        int cnt = 4;
+        if (action >= 0 && action < MAX_ANIMATION)
+        {
+            int n = ch->AnimationTable[action].nCount;
+            if (n >= 4) cnt = n;
+        }
+        int cf = ch->nCurrentFrame;
+        if (cf < 0) cf = 0;
+        if (cf >= cnt) cf = cnt - 1;
+        int phase = (cf * 4) / cnt;
+        if (phase < 0) phase = 0;
+        if (phase > 3) phase = 3;
+        return ST_DIE1 + phase;
+    }
+    if (action == ACTION_ATTACKED)
+    {
+        int cnt = 2;
+        if (action >= 0 && action < MAX_ANIMATION)
+        {
+            int n = ch->AnimationTable[action].nCount;
+            if (n >= 2) cnt = n;
+        }
+        int cf = ch->nCurrentFrame;
+        if (cf < 0) cf = 0;
+        if (cf >= cnt) cf = cnt - 1;
+        return ((cf * 2) / cnt >= 1) ? ST_HURT2 : ST_HURT;
+    }
+    if (action == ACTION_RUN)
+    {
+        int cnt = 2;
+        if (action >= 0 && action < MAX_ANIMATION)
+        {
+            int n = ch->AnimationTable[action].nCount;
+            if (n >= 2) cnt = n;
+        }
+        int cf = ch->nCurrentFrame;
+        if (cf < 0) cf = 0;
+        int phase = ((cf % cnt) * 2) / cnt;
+        return (phase & 1) ? ST_RUN2 : ST_RUN;
+    }
     if (IsWalkingAction(action))
     {
         int cnt = 12;
@@ -651,12 +701,17 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
         }
     }
 
+    // shadow uses the current pose sheet (run/hurt/die follow the body like native), except that the
+    // breathing frames always use their base sheet so the shadow does not wobble during idle/bar.
+    int shadowState = state;
+    if (state == ST_IDLE1 || state == ST_IDLE2 || state == ST_IDLE3) shadowState = ST_IDLE;
+    if (state == ST_BAR2) shadowState = ST_BAR;
     if (shadow == 0)
     {
         // Early shadow pass: native-style half-dark silhouette copy of the SAME cell,
         // cast to the lower-right by half the body height (see BlendCellShadow above).
-        // Base sheet only -> the shadow does not move during idle/bar breathing.
-        unsigned char *sh = LoadSheet(cls, isBar ? ST_BAR : ST_IDLE);
+        unsigned char *sh = LoadSheet(cls, shadowState);
+        if (!sh) sh = LoadSheet(cls, ST_IDLE);
         if (!sh) return;
         const int half = (int)(kWorldH * 0.5);
         BlendCellShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale,
