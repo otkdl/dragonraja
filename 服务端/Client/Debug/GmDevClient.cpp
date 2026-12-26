@@ -179,6 +179,12 @@ void ParseKeyValues(const std::string &text, std::vector<std::pair<std::string, 
 
 } // namespace
 
+bool GmDevAdminOp(int port, const std::string &op, std::string &reply, std::string &errorCode)
+{
+    if (port <= 0) { errorCode = "NO_PORT"; return false; }
+    return GmSend(port, op, reply, errorCode);
+}
+
 GmPortProbe::GmPortProbe()
     : port(0), reachable(false), pingOk(false), players(0), preview(0),
       ownPort(0), gmEnabled(false), auditSeq(0)

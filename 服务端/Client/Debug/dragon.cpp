@@ -29,6 +29,7 @@
 #ifdef GM_DEV_BUILD
 #include "GmDevPanel.h"
 #include "GmDevMap.h"
+#include "GmDevMerc.h"
 #endif
 #ifdef GM_DEV_BUILD
 extern bool GmDevFocusLoginEditOnMainFocus();
@@ -1229,6 +1230,7 @@ void MouseProcess( UINT message, WPARAM wParam, LPARAM lParam)
 		// map editor consumes the event (otherwise it freezes outside the UI).
 		g_pointMouseX = g_pointMouse.x = pmx;
 		g_pointMouseY = g_pointMouse.y = pmy;
+		if (GmDevMercMouse(message, pmx, pmy)) return;
 		if (GmDevPanelMouse(message, pmx, pmy)) return;
 		if (GmDevMapMouse(message, pmx, pmy)) return;
 	}
@@ -1550,6 +1552,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			}
 #ifdef GM_DEV_BUILD
 			if (GmDevMapOnKeyDown(wParam, lParam)) return 0;
+			if (GmDevMercOnKeyDown(wParam, lParam)) return 0;
 			if (GmDevPanelOnKeyDown(wParam, lParam)) return 0;
 #endif
 			DoSomeThingWithKey( wParam, lParam );		// tool.cpp

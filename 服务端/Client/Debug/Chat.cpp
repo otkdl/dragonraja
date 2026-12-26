@@ -20,6 +20,9 @@
 #include "TextOutMgr.h"
 #include "CurrentMsgMgr.h"
 #include "QuestFunction.h" // 021128 kyo
+#ifdef GM_DEV_BUILD
+#include "GmDevMerc.h"
+#endif
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -1191,6 +1194,25 @@ bool SendChatNormal(char* msg)
 	if(0 >= iSize ){return true;}
 
 	EatRearWhiteChar( msg );//020725 lsw
+#ifdef GM_DEV_BUILD
+	// task-113 (M1): "/merc ui" opens the client mercenary panel; purely local, not sent.
+	// Other /merc subcommands fall through to IsLineCommand/CMD_CHAT_DATA -> server.
+	{
+		const char *p = msg;
+		while (*p == ' ' || *p == '\t') ++p;
+		if (_strnicmp(p, "/merc", 5) == 0)
+		{
+			const char *r = p + 5;
+			while (*r == ' ' || *r == '\t') ++r;
+			if (_stricmp(r, "ui") == 0 || _stricmp(r, "panel") == 0)
+			{
+				EWndMgr.ClearTxt(HWND_CHAT_INPUT);
+				GmDevMercOpen();
+				return false;
+			}
+		}
+	}
+#endif
 
 	if( IsLineCommand( msg, iSize ) ) 
 	{

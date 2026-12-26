@@ -33,6 +33,10 @@ struct GmPortProbe
 bool GmDevProbePort(int port, bool wantWho, GmPortProbe &out);
 void GmDevProbeAll(bool wantWho, std::vector<GmPortProbe> &out);
 
+// task-113 (M1): send one arbitrary AdminControl op (e.g. "MERC\t<base64>") on the
+// loopback GM channel.  Used by the mercenary panel; same token/timeout as probes.
+bool GmDevAdminOp(int port, const std::string &op, std::string &reply, std::string &errorCode);
+
 #pragma pack(pop)
 
 #endif // GM_DEV_BUILD
