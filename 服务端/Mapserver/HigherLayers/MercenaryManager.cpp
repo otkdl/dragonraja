@@ -675,6 +675,12 @@ OwnerState *FindStateByOwnerChar(const CHARLIST *ch)
     return FindStateByOwner(ch->Name);
 }
 
+// task-154: owner-only mercenary system prompt.  Delivered as CMD_CHAT_DATA with
+// CHATTYPE_MERC_SYSTEM (15) to the owner's connection ONLY (QueuePacket unicast to
+// cn; never broadcast / party / world).  The client renders it as transient yellow
+// system text (same channel as PK / cast / battle notices): no player name, no
+// speech bubble, not in the chat log.  Earlier it reused CHATTYPE_NORMAL, which
+// made every merc state/skill line look like the player speaking in chat.
 void SendNotice(int cn, const std::string &msg)
 {
     if (cn < 0) return;
@@ -685,7 +691,7 @@ void SendNotice(int cn, const std::string &msg)
     p.h.header.type = CMD_CHAT_DATA;
     p.h.header.size = (WORD)(sizeof(t_server_chat_data) - TEXT_LENGTH + text.size() + 1);
     p.u.server_chat_data.server_id = (short)cn;
-    p.u.server_chat_data.type = CHATTYPE_NORMAL;
+    p.u.server_chat_data.type = CHATTYPE_MERC_SYSTEM; // task-154: self-only system prompt (was CHATTYPE_NORMAL = player chat)
     p.u.server_chat_data.length = (unsigned char)text.size();
     memcpy(p.u.server_chat_data.text, text.c_str(), text.size());
     QueuePacket(connections, cn, &p, 1);

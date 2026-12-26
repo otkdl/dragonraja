@@ -1334,7 +1334,7 @@ void Render()
         if (!svAll.empty())
             TextL(hdc, view, kRightX, 552, "已保存其他职业：" + svAll + "（重雇自动恢复等级/经验/技能/装备）", cGreen, false);
         else
-            TextL(hdc, view, kRightX, 552, "M1 说明：精力每秒 +5；冷却/消耗/效果见技能行与 [Merc] 提示。", cMuted, false);
+            TextL(hdc, view, kRightX, 552, "M1 说明：精力每秒 +5；冷却/消耗/效果见技能行与佣兵系统提示（仅自己可见）。", cMuted, false);
     }
     else
     {
