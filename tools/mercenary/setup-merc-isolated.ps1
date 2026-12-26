@@ -11,7 +11,11 @@ SAFETY
     (DbName=merc_tmp_20261225).  The existing `dragonraja` database is NOT
     modified by this script.  MapServer still logs in with drgame; the script
     grants drgame access only to the new merc_* DB (using isolated root).
-  * Backs up the current isolated MapServer.exe and mercenary.ini first.
+  * task-118: rollback baseline is now explicit and verified.  On setup the
+    current V3-line quick8 MapServer.exe / MapServer.ini are captured under
+    <EnvRoot>\baseline\ (expected MapServer A4AE967B..., MapServer.ini
+    7F4CEDB8...); rollback restores ONLY that verified baseline and refuses
+    to fall back to the stale C4D1 MapServer.pre-merc-20261225.exe backup.
   * Run ONLY after lead/qa-build confirms the isolated-env window.
 
 USAGE (from any PowerShell)
@@ -32,6 +36,11 @@ param(
     [string]$MercExe = 'D:\BuildTools\merc-m1-server-build\out\MapServer.exe',
     [string]$MercDb = 'merc_tmp_20261226',
     [string]$ExpectedHash = '8074E76FC73E623F4EED04F6116968D88EC30F0E8172D504B2BC92D23BE4FB11',
+    # task-118: V3-line quick8 baseline that rollback must restore.  Pass
+    # -ExpectedBaselineHash '' together with -BaselineExe for a future baseline.
+    [string]$ExpectedBaselineHash = 'A4AE967B6C87957C80C5F59F2D5392A54995A13D03AC0B98B1410AFBE98977C8',
+    [string]$ExpectedBaselineIniHash = '7F4CEDB8CB311BD4CE13E302E5CFB364369A8A4C668716D41DD5D0B298400CF2',
+    [string]$BaselineExe = '',
     [string]$EvidenceDir = 'D:\BuildTools\merc-evidence',
     [string]$SqlDir = '',
     [switch]$KeepDb,
@@ -50,16 +59,37 @@ $mysql = 'D:\MySQL\mysql\bin\mysql.exe'
 $mapDir = Join-Path $EnvRoot 'server\runtime\maps\scholium2'
 $mapExe = Join-Path $mapDir 'MapServer.exe'
 $mapBackup = Join-Path $mapDir 'MapServer.pre-merc-20261225.exe'
+$mapIni = Join-Path $mapDir 'MapServer.ini'
 $iniDir = Join-Path $EnvRoot 'server\resources'
 $mercIni = Join-Path $iniDir 'mercenary.ini'
-$mercIniBackup = Join-Path $env:ProgramData 'merc-evidence-backup'  # unused placeholder
 $backupDir = Join-Path $EvidenceDir 'backup'
+# task-118: canonical rollback baseline lives INSIDE the isolated env so any
+# EvidenceDir / any later QA run resolves the same verified baseline.
+$baselineDir = Join-Path $EnvRoot 'baseline'
+$baselineExeBackup = Join-Path $baselineDir 'MapServer.exe'
+$baselineIniBackup = Join-Path $baselineDir 'MapServer.ini'
+$baselineMeta = Join-Path $baselineDir 'baseline-meta.txt'
+$lastSetupMeta = Join-Path $baselineDir 'last-setup.txt'
 $pidsFile = Join-Path $EnvRoot 'runtime-pids.json'
 $auditDir = Join-Path $EnvRoot 'audit-m22'
 $logsDir = Join-Path $EnvRoot 'logs'
 if (-not $SqlDir) { $SqlDir = Join-Path $PSScriptRoot '..\..\服务端\Mapserver\sql' }
 
 function Say([string]$s) { Write-Host "[merc-setup] $s" }
+function Get-Sha256([string]$path) {
+    if ($path -and (Test-Path -LiteralPath $path)) { return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+    return ''
+}
+function Read-Meta([string]$path) {
+    $h = @{}
+    if (Test-Path -LiteralPath $path) {
+        Get-Content -LiteralPath $path -Encoding UTF8 | ForEach-Object {
+            $i = $_.IndexOf('=')
+            if ($i -gt 0) { $h[$_.Substring(0, $i).Trim()] = $_.Substring($i + 1).Trim() }
+        }
+    }
+    return $h
+}
 function Test-Port([int]$p) {
     $c = New-Object Net.Sockets.TcpClient
     try { $c.Connect('127.0.0.1', $p); $c.Close(); return $true } catch { return $false }
@@ -181,6 +211,47 @@ function Restart-EnvMap {
     return $id
 }
 
+function Get-VerifiedBaselineExe {
+    # task-118: only a file whose SHA256 matches the expected V3 baseline (or the
+    # baseline recorded with -BaselineExe when no hash is pinned) is accepted.
+    $cands = @()
+    if ($BaselineExe) { $cands += $BaselineExe }
+    $cands += $baselineExeBackup
+    $cands += (Join-Path $EvidenceDir 'baseline\MapServer.exe')
+    $cands += 'D:\BuildTools\merc-m1-fix-evidence\baseline\MapServer.exe'
+    $cands += 'D:\BuildTools\merc-m1-evidence\baseline\MapServer.exe'
+    $cands += 'D:\BuildTools\merc-evidence\baseline\MapServer.exe'
+    foreach ($c in ($cands | Where-Object { $_ } | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $c)) { continue }
+        $h = Get-Sha256 $c
+        if ($ExpectedBaselineHash) {
+            if ($h -eq $ExpectedBaselineHash) { return $c }
+        } elseif ($BaselineExe -and $c -eq $BaselineExe) {
+            return $c
+        }
+    }
+    return ''
+}
+function Get-VerifiedBaselineIni {
+    $cands = @()
+    $cands += $baselineIniBackup
+    $cands += $mapIni
+    $cands += (Join-Path $EvidenceDir 'baseline\MapServer.ini')
+    $cands += 'D:\BuildTools\merc-m1-fix-evidence\baseline\MapServer.ini'
+    $cands += 'D:\BuildTools\merc-m1-evidence\baseline\MapServer.ini'
+    $cands += 'D:\BuildTools\merc-evidence\baseline\MapServer.ini'
+    foreach ($c in ($cands | Where-Object { $_ } | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $c)) { continue }
+        $h = Get-Sha256 $c
+        if ($ExpectedBaselineIniHash) {
+            if ($h -eq $ExpectedBaselineIniHash) { return $c }
+        } else {
+            return $c
+        }
+    }
+    return ''
+}
+
 Write-Host "=== task-79 mercenary isolated helper: $Action ==="
 Assert-Isolated
 $envRootAbs = (Resolve-Path $EnvRoot).Path
@@ -189,7 +260,13 @@ $mapDirAbs = (Resolve-Path $mapDir).Path
 if ($Action -eq 'status') {
     $hash = if (Test-Path $mapExe) { (Get-FileHash $mapExe -Algorithm SHA256).Hash } else { 'MISSING' }
     Say "MapServer.exe=$hash size=$((Get-Item $mapExe -ErrorAction SilentlyContinue).Length)"
-    Say "backup=$((Test-Path $mapBackup)) ($(if (Test-Path $mapBackup) { (Get-FileHash $mapBackup -Algorithm SHA256).Hash } else { '-' }))"
+    $bHash = Get-Sha256 $baselineExeBackup
+    $bIniHash = Get-Sha256 $baselineIniBackup
+    Say "rollback baseline exe=$bHash expected=$ExpectedBaselineHash match=$(if ($ExpectedBaselineHash) { $bHash -eq $ExpectedBaselineHash } else { 'n/a' })"
+    Say "rollback baseline ini=$bIniHash expected=$ExpectedBaselineIniHash match=$(if ($ExpectedBaselineIniHash) { $bIniHash -eq $ExpectedBaselineIniHash } else { 'n/a' })"
+    Say "legacy pre-merc backup (NOT used for rollback)=$(Test-Path $mapBackup) ($(if (Test-Path $mapBackup) { Get-Sha256 $mapBackup } else { '-' }))"
+    if (Test-Path $mapIni) { Say "current MapServer.ini=$(Get-Sha256 $mapIni)" }
+    if (Test-Path $lastSetupMeta) { Say "last setup: $((Get-Content -LiteralPath $lastSetupMeta -Encoding UTF8) -join '; ')" }
     Say "mercenary.ini=$((Test-Path $mercIni)) $(if (Test-Path $mercIni) { ($mercIni) } else { '' })"
     if (Test-Path $mercIni) { Get-Content $mercIni -Encoding UTF8 | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" } }
     Say "MapServer pids: $((Get-EnvMapProcs | ForEach-Object { $_.Id }) -join ',')"
@@ -218,18 +295,44 @@ if ($Action -eq 'setup') {
     $schema = Join-Path $SqlDir 'mercenary-schema.sql'
     if (-not (Test-Path $schema)) { throw "schema missing: $schema" }
     Ensure-EnvRunning
-    New-Item -ItemType Directory -Force -Path $EvidenceDir, $backupDir | Out-Null
-    # backup current exe + ini once (do not overwrite an existing backup)
-    if (-not (Test-Path $mapBackup)) { Copy-Item $mapExe $mapBackup -Force; Say "backed up old exe -> $mapBackup" }
-    $preIni = Join-Path $backupDir 'mercenary.ini.pre-merc'
-    $preIniMarker = Join-Path $backupDir 'mercenary.ini.pre-state'
-    if (-not (Test-Path $preIni) -and -not (Test-Path $preIniMarker)) {
-        if (Test-Path $mercIni) { Copy-Item $mercIni $preIni -Force; Set-Content $preIniMarker 'had-pre-ini' -Encoding ASCII }
-        else { Set-Content $preIniMarker 'none-before' -Encoding ASCII }
+    New-Item -ItemType Directory -Force -Path $EvidenceDir, $backupDir, $baselineDir | Out-Null
+    # task-118: capture/verify the V3-line baseline.  NEVER use the stale C4D1
+    # MapServer.pre-merc-20261225.exe (older than V3) as the rollback target.
+    $baselineSrc = Get-VerifiedBaselineExe
+    if (-not $baselineSrc -and $ExpectedBaselineHash -and ((Get-Sha256 $mapExe) -eq $ExpectedBaselineHash)) { $baselineSrc = $mapExe }
+    if (-not $baselineSrc) {
+        throw "no verified V3 baseline MapServer.exe found (expected $ExpectedBaselineHash); current quick8 exe=$(Get-Sha256 $mapExe). Pass -BaselineExe <known baseline> (or restore the baseline first). Refusing to back up a mercenary candidate as rollback baseline."
     }
+    Copy-Item -LiteralPath $baselineSrc -Destination $baselineExeBackup -Force
+    $oldHash = Get-Sha256 $baselineExeBackup
+    if ($ExpectedBaselineHash -and $oldHash -ne $ExpectedBaselineHash) { throw "baseline exe copy hash mismatch: $oldHash" }
+    Say "rollback baseline exe sha256=$oldHash (source=$baselineSrc)"
+    $baselineIniSrc = Get-VerifiedBaselineIni
+    if (-not $baselineIniSrc) {
+        throw "no verified V3 baseline MapServer.ini found (expected $ExpectedBaselineIniHash); current=$(Get-Sha256 $mapIni). Restore the baseline INI first."
+    }
+    Copy-Item -LiteralPath $baselineIniSrc -Destination $baselineIniBackup -Force
+    $oldIniHash = Get-Sha256 $baselineIniBackup
+    Say "rollback baseline ini sha256=$oldIniHash (source=$baselineIniSrc)"
+    $mercIniBefore = if (Test-Path -LiteralPath $mercIni) { 'present' } else { 'none' }
+    # Keep an evidence copy of the verified baseline; later runs accept it too.
+    $evBaseline = Join-Path $EvidenceDir 'baseline'
+    New-Item -ItemType Directory -Force -Path $evBaseline | Out-Null
+    Copy-Item -LiteralPath $baselineExeBackup -Destination (Join-Path $evBaseline 'MapServer.exe') -Force
+    Copy-Item -LiteralPath $baselineIniBackup -Destination (Join-Path $evBaseline 'MapServer.ini') -Force
+    @(
+        "time=$(Get-Date -Format o)",
+        "env=$envRootAbs",
+        "baseline_exe_sha256=$oldHash",
+        "baseline_ini_sha256=$oldIniHash",
+        "baseline_exe_source=$baselineSrc",
+        "baseline_ini_source=$baselineIniSrc",
+        "expected_baseline_exe=$ExpectedBaselineHash",
+        "expected_baseline_ini=$ExpectedBaselineIniHash",
+        "mercenary_ini_before=$mercIniBefore"
+    ) | Set-Content -LiteralPath $baselineMeta -Encoding UTF8
+    Copy-Item -LiteralPath $baselineMeta -Destination (Join-Path $evBaseline 'baseline-meta.txt') -Force
     Copy-Item $pidsFile (Join-Path $backupDir 'runtime-pids.pre-merc.json') -Force -ErrorAction SilentlyContinue
-    $oldHash = (Get-FileHash $mapBackup -Algorithm SHA256).Hash
-    Say "backup old exe sha256=$oldHash"
     # temp DB on 13306 only
     Say "creating isolated temp DB $MercDb on 13306 (existing dragonraja is NOT modified)"
     Invoke-Mysql @('-e', "CREATE DATABASE IF NOT EXISTS ``$MercDb`` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;") | Out-Null
@@ -278,7 +381,9 @@ if ($Action -eq 'setup') {
         "env=$envRootAbs",
         "merc_exe=$MercExe",
         "installed_sha256=$installedHash",
-        "old_backup=$mapBackup sha256=$oldHash",
+        "baseline_exe=$baselineExeBackup sha256=$oldHash",
+        "baseline_ini=$baselineIniBackup sha256=$oldIniHash",
+        "mercenary_ini_before=$mercIniBefore",
         "temp_db=$MercDb",
         "schema=$schema",
         "ini=$mercIni",
@@ -287,34 +392,81 @@ if ($Action -eq 'setup') {
         "audit=$auditDir\merc-audit-scholium2.jsonl"
     )
     $meta | Set-Content (Join-Path $EvidenceDir 'setup-meta.txt') -Encoding UTF8
+    @(
+        "time=$(Get-Date -Format o)",
+        "temp_db=$MercDb",
+        "evidence_dir=$EvidenceDir",
+        "installed_sha256=$installedHash",
+        "baseline_exe_sha256=$oldHash",
+        "baseline_ini_sha256=$oldIniHash",
+        "mercenary_ini_before=$mercIniBefore"
+    ) | Set-Content -LiteralPath $lastSetupMeta -Encoding UTF8
     Get-MapLogMercLines 200 | Select-Object -Last 20 | Set-Content (Join-Path $EvidenceDir 'setup-map-log-tail.txt') -Encoding UTF8
     Say 'SETUP_OK'
     exit 0
 }
 
 if ($Action -eq 'rollback') {
-    if (-not (Test-Path $mapBackup)) { throw "old exe backup missing: $mapBackup" }
     New-Item -ItemType Directory -Force -Path $EvidenceDir, $backupDir | Out-Null
     Get-MapLogMercLines 200 | Select-Object -Last 40 | Set-Content (Join-Path $EvidenceDir 'rollback-map-log-before.txt') -Encoding UTF8
-    Stop-EnvMap
-    Copy-Item $mapBackup $mapExe -Force
-    Say "restored old isolated MapServer.exe sha256=$((Get-FileHash $mapExe -Algorithm SHA256).Hash)"
-    $preIni = Join-Path $backupDir 'mercenary.ini.pre-merc'
-    $preIniMarker = Join-Path $backupDir 'mercenary.ini.pre-state'
-    if (Test-Path $preIni) { Copy-Item $preIni $mercIni -Force; Say 'restored previous mercenary.ini' }
-    elseif ((Test-Path $preIniMarker) -or (Test-Path $mercIni)) {
-        if (Test-Path $mercIni) { Remove-Item $mercIni -Force; Say 'removed mercenary.ini (none existed before)' }
+    # task-118: restore ONLY the verified V3 baseline.  The legacy
+    # MapServer.pre-merc-20261225.exe is C4D1 (older than V3) and is ignored.
+    $baselineSrc = Get-VerifiedBaselineExe
+    if (-not $baselineSrc) {
+        throw "verified V3 baseline MapServer.exe missing (expected $ExpectedBaselineHash); refusing to restore the stale C4D1 pre-merc backup. Pass -BaselineExe <known V3 baseline>."
     }
+    if ($baselineSrc -ne $baselineExeBackup) { Copy-Item -LiteralPath $baselineSrc -Destination $baselineExeBackup -Force }
+    $baselineHash = Get-Sha256 $baselineExeBackup
+    if ($ExpectedBaselineHash -and $baselineHash -ne $ExpectedBaselineHash) { throw "baseline exe hash mismatch: $baselineHash" }
+    $baselineIniSrc = Get-VerifiedBaselineIni
+    if (-not $baselineIniSrc) { throw "verified V3 baseline MapServer.ini missing (expected $ExpectedBaselineIniHash); refusing to leave an unverified INI." }
+    if ($baselineIniSrc -ne $baselineIniBackup) { Copy-Item -LiteralPath $baselineIniSrc -Destination $baselineIniBackup -Force }
+    $baselineIniHash = Get-Sha256 $baselineIniBackup
+    if ($ExpectedBaselineIniHash -and $baselineIniHash -ne $ExpectedBaselineIniHash) { throw "baseline ini hash mismatch: $baselineIniHash" }
+    $setupMeta = Read-Meta $lastSetupMeta
+    $dbList = @()
+    if ($setupMeta['temp_db'] -and ($setupMeta['temp_db'] -match '^merc_[A-Za-z0-9_]+$')) { $dbList += $setupMeta['temp_db'] }
+    if ($dbList -notcontains $MercDb) { $dbList += $MercDb }
+    Stop-EnvMap
+    Copy-Item -LiteralPath $baselineExeBackup -Destination $mapExe -Force
+    $restoredHash = Get-Sha256 $mapExe
+    if ($ExpectedBaselineHash -and $restoredHash -ne $ExpectedBaselineHash) { throw "restored exe hash mismatch: $restoredHash" }
+    Say "restored V3 baseline MapServer.exe sha256=$restoredHash"
+    Copy-Item -LiteralPath $baselineIniBackup -Destination $mapIni -Force
+    $restoredIniHash = Get-Sha256 $mapIni
+    if ($ExpectedBaselineIniHash -and $restoredIniHash -ne $ExpectedBaselineIniHash) { throw "restored MapServer.ini hash mismatch: $restoredIniHash" }
+    Say "restored V3 baseline MapServer.ini sha256=$restoredIniHash"
+    # V3 baseline has no mercenary.ini: always remove the mercenary config on
+    # rollback (keep a copy for evidence), never restore a stale pre-merc one.
+    if (Test-Path -LiteralPath $mercIni) {
+        $kept = Join-Path $EvidenceDir ('mercenary.ini.removed-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.txt')
+        Copy-Item -LiteralPath $mercIni -Destination $kept -Force
+        Remove-Item -LiteralPath $mercIni -Force
+        Say "removed mercenary.ini (copy kept at $kept; V3 baseline has no mercenary.ini)"
+    } else { Say 'mercenary.ini already absent (matches V3 baseline)' }
     if (-not $KeepDb) {
         if (Test-Port 13306) {
-            Invoke-Mysql @('-e', "DROP DATABASE IF EXISTS ``$MercDb``;") | Out-Null
-            Say "dropped temp DB $MercDb (dragonraja untouched)"
+            foreach ($db in $dbList) {
+                Invoke-Mysql @('-e', "DROP DATABASE IF EXISTS ``$db``;") | Out-Null
+                Say "dropped temp DB $db (dragonraja untouched)"
+            }
         } else { Say 'WARN 13306 not listening; temp DB not dropped' }
     }
     $mapPid = Start-EnvMap
     Start-Sleep -Seconds 3
-    $meta = @("time=$(Get-Date -Format o)", "action=rollback", "exe_sha256=$((Get-FileHash $mapExe -Algorithm SHA256).Hash)", "temp_db_dropped=$(-not $KeepDb)", "map_pid=$mapPid")
+    $mercLines = @(Get-MapLogMercLines 80 | Where-Object { $_ -match 'Mercenary: enabled=' })
+    $meta = @(
+        "time=$(Get-Date -Format o)",
+        "action=rollback",
+        "exe_sha256=$restoredHash",
+        "ini_sha256=$restoredIniHash",
+        "mercenary_ini_present=$((Test-Path $mercIni))",
+        "temp_db_dropped=$(-not $KeepDb)",
+        "temp_dbs=$($dbList -join ',')",
+        "map_pid=$mapPid",
+        "merc_init_lines_after_restore=$($mercLines.Count)"
+    )
     $meta | Set-Content (Join-Path $EvidenceDir 'rollback-meta.txt') -Encoding UTF8
-    Say 'ROLLBACK_OK'
+    Say "ROLLBACK_OK exe=$restoredHash ini=$restoredIniHash mercenary_ini=$((Test-Path $mercIni)) merc_lines=$($mercLines.Count) map_pid=$mapPid"
     exit 0
 }
