@@ -4,8 +4,8 @@
 #include "GmDevSelf.h"
 #include "GmDevMap.h"
 #include "GmDevPanel.h"
-#include "GmDevMerc.h"
 #endif
+#include "GmDevMerc.h"
 #include "CombatShotClient.h"
 #include "QuestTrace.h"
 #include "AutoPlay.h"
@@ -525,8 +525,8 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 	GmDevSelfTick();
 	GmDevMapTick();
 	GmDevPanelTick();
-	GmDevMercTick();
 #endif
+	GmDevMercTick();
 
 	ViewCheckRoutine( 10 );
 													
@@ -735,7 +735,9 @@ JUMP_SKIP:
 	DrawParticleEffect();	// LTS DRAGON
 
 	MapBright();
+#ifdef GM_DEV_BUILD
 	GmDevMapRenderWorld();
+#endif
 
 	ViewCheckRoutine( 180 );
 	
@@ -769,8 +771,8 @@ JUMP_SKIP:
 #ifdef GM_DEV_BUILD
 	GmDevMapRenderHud();
 	GmDevPanelRender();
-	GmDevMercRender();
 #endif
+	GmDevMercRender();
 
 	CursorDisplayBack();
 
@@ -909,7 +911,9 @@ BOOL GameTestProc( LPDIRECTDRAWINFO lpDirectDrawInfo )
 	
 //	MapCurtain();
 	MapBright();
+#ifdef GM_DEV_BUILD
 	GmDevMapRenderWorld();
+#endif
 	
 	MenuDisplay();     //메뉴 구성요소의 충돌체크MenuChecking();     //메뉴 구성요소의 충돌체크MenuDisplay();      //메뉴의 활성여부를 판단해 출력하는 함수	
 	
@@ -2270,6 +2274,39 @@ int GetItemKind(int itemno)
 //////////////////////////// 0522 LKH 수정 //////////////////////////////
 void HeroActionProc( int mousebutton, int mx, int my  )
 {	//< CSD-030930
+	{
+		// task-125: resolve the bar/healer target from the CURRENT pointer world
+		// position.  The g_GameInfo selection computed by CalcOrder is one frame
+		// stale and the frame rate can drop to ~6 fps, so a click right after the
+		// cursor moved between adjacent NPC columns used to open the PREVIOUS
+		// class window.  A click on a bar NPC opens only its class window (never an
+		// attack, a normal talk or a walk); the hospital returns false and keeps
+		// the legacy #79 event path.
+		LPCHARACTER target = NULL;
+		int bestScore = 0x7fffffff;
+		for( LPCHARACTER c = g_CharacterList.lpFirst; c != NULL; c = c->lpNext )
+		{
+			if( c == Hero || !GmDevMercIsClickableNpc( (const void *)c ) ) continue;
+			int dx = Mox - c->x;
+			int dy = Moy - c->y;
+			if( dx < -24 || dx > 24 || dy < -96 || dy > 14 ) continue;
+			int score = dx * dx + dy * dy;
+			if( score < bestScore ) { bestScore = score; target = c; }
+		}
+		if( target != NULL )
+		{
+			g_GameInfo.lpvSelectedSprite = (LPVOID)target;
+			g_GameInfo.nSelectedSpriteType = target->type;
+			g_GameInfo.lpcharacter = target;
+			MouseCheckCharacterName = target;
+			GmDevMercDiag( "HEROACT target name='%s' mouse=(%d,%d) hero=(%d,%d)", target->name, Mox, Moy, Hero ? Hero->x : -1, Hero ? Hero->y : -1 );
+			if( GmDevMercHandleNpcClick( target ) )
+			{
+				if( Hero ) { Hero->nAttackedType = 0; Hero->lpAttacked = NULL; }
+				return;
+			}
+		}
+	}
 	if( g_StartMenuOn == TRUE )  return;
 	if( IsMouseOnMenu() ) return;
 	
@@ -3356,8 +3393,54 @@ void CalcOrder( void )
 			break;	
 		}					
 	}	
-}		
+	// task-125: tolerant click target for seated bar NPCs / the tagged healer.
+	// The visible chair sprite and name tag are much larger than the body hit
+	// box tested above, so clicks on the chair/name (or blocked by a map object)
+	// fell through to "walk here" and never selected the NPC.  When nothing
+	// character-like is picked, accept a click in the NPC's tile column and in
+	// the body+chair+name strip above it, choosing the nearest NPC centre.
+	if( g_GameInfo.nSelectedSpriteType == SPRITETYPE_NONE
+		|| g_GameInfo.nSelectedSpriteType == SPRITETYPE_OBJECT
+		|| g_GameInfo.nSelectedSpriteType == SPRITETYPE_ALPHAOBJECT
+		|| g_GameInfo.nSelectedSpriteType == SPRITETYPE_ITEM
+		|| g_GameInfo.nSelectedSpriteType == SPRITETYPE_TILE )
+	{
+		LPCHARACTER best = NULL;
+		int bestScore = 0x7fffffff;
+		for( LPCHARACTER c = g_CharacterList.lpFirst; c != NULL; c = c->lpNext )
+		{
+			if( c == Hero || !GmDevMercIsClickableNpc( (const void *)c ) ) continue;
+			int dx = Mox - c->x;
+			int dy = Moy - c->y;
+			if( dx < -24 || dx > 24 || dy < -96 || dy > 14 ) continue;
+			int score = dx * dx + dy * dy;
+			if( score < bestScore ) { bestScore = score; best = c; }
+		}
+		if( best != NULL )
+		{
+			g_GameInfo.lpvSelectedSprite = (LPVOID)best;
+			g_GameInfo.nSelectedSpriteType = best->type;
+			g_GameInfo.lpcharacter = best;
+			MouseCheckCharacterName = best;
+			GmDevMercDiag( "PICK tolerant name='%s' type=%d at (%d,%d) mouse=(%d,%d) screen=(%d,%d) hero=(%d,%d)",
+				best->name, best->type, best->x, best->y, Mox, Moy, g_pointMouseX, g_pointMouseY, Hero ? Hero->x : -1, Hero ? Hero->y : -1 );
+		}
+	}
+	if( GmDevMercDiagEnabled() && g_nLButtonState == STATE_BUTTON_PRESSED )
+	{
+		LPCHARACTER sc = (LPCHARACTER)g_GameInfo.lpcharacter;
+		GmDevMercDiag( "CALC click mouse=(%d,%d) selType=%d selName='%s'", Mox, Moy, g_GameInfo.nSelectedSpriteType, sc ? sc->name : "" );
+		for( LPCHARACTER c = g_CharacterList.lpFirst; c != NULL; c = c->lpNext )
+		{
+			if( c == Hero ) continue;
+			char hx[80]; int hp = 0;
+			for( int bi = 0; bi < 12 && c->name[bi]; ++bi ) hp += sprintf( hx + hp, "%02X ", (unsigned char)c->name[bi] );
+			hx[hp] = 0;
+			GmDevMercDiag( "  char name='%s' hex=%s type=%d host='%s' x=%d y=%d spr=%d chair=%d dx=%d dy=%d justani=%d hide=%d", c->name, hx, c->type, c->HostName, c->x, c->y, c->sprno, c->ChairNum, Mox - c->x, Moy - c->y, (int)c->just_ani, (int)DragonAutoPlayClient::HidePlayer(c) );
+		}
+	}		
 		
+}
 void DisplaySpriteUnderTile( void )
 {		
 	int i;

@@ -26,9 +26,7 @@
 #include "Menuset.h"
 #include "Tool.h"
 #include "MenuNetWork.h"// 030307 soto�߰�.
-#ifdef GM_DEV_BUILD
 #include "GmDevConfig.h"
-#endif
 
 extern HWND	g_hMultiDlg;//soto-030603
 
@@ -1106,12 +1104,11 @@ BOOL CALLBACK ModeSettingProc(HWND hDlg, UINT Message, WPARAM wParam, LPARAM lPa
 void ModeSetting ( HWND hwnd, HINSTANCE hInstance)
 {
 	
-#ifdef GM_DEV_BUILD
+	// task-125: read gm-dev.txt in EVERY build (player-facing mercenary windows use the loopback channel).
 	// M1 GM shell: read gm-dev.txt (menu + loopback GM channel settings) and
 	// keep the Release window-mode defaults below.  The legacy _DEBUG dialog /
 	// dragonrajaonline_hongdoit.txt path stays compiled out in the GM build.
 	GmDevLoadConfig();
-#endif
 #ifdef _DEBUG
 	FILE *fp, *wp;
 AGAIN_:	

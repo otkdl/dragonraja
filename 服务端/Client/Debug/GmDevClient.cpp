@@ -1,11 +1,9 @@
-// GmDevClient.cpp -- GM_DEV_BUILD only: loopback GM command client.
+// GmDevClient.cpp -- loopback GM command client (compiled in every build since task-125).
 // Wire format (one request per TCP connection, 127.0.0.1 only):
 //   GM\t<token>\t<PING|STATUS|WHO>\n
 // Reply: OK\t... or ERR\t<CODE>[\t<detail>]
 // The token is never written to logs, files or UI.
 #include "stdafx.h"
-
-#ifdef GM_DEV_BUILD
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -261,5 +259,3 @@ void GmDevProbeAll(bool wantWho, std::vector<GmPortProbe> &out)
         out.push_back(p);
     }
 }
-
-#endif // GM_DEV_BUILD

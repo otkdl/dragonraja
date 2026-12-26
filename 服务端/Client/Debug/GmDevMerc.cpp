@@ -1,4 +1,7 @@
-﻿// GmDevMerc.cpp -- GM_DEV_BUILD only: task-113 (M1) mercenary bar / panel / hospital UI.
+﻿// GmDevMerc.cpp -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
+// hospital UI.  Since task-125 the player-facing windows (per-class bar window
+// + hospital window) are compiled in EVERY build; only the GM three-in-one
+// debug panel (/merc ui) is GM_DEV_BUILD / env-only.
 //
 // Self-contained overlay drawn over the world frame with the same ordered GDI
 // approach as GmDevPanel (fills + text via DRT_GetGDI + GdiFlush).  It does not
@@ -13,11 +16,10 @@
 // Server-side NPC distance / one-merc-per-owner / DB checks stay authoritative.
 #include "stdafx.h"
 
-#ifdef GM_DEV_BUILD
-
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdarg.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -1127,28 +1129,91 @@ bool GmDevMercVisible()
 // GT_MERC_BAR ("独酌·战士" .. "独酌·盗贼"); the original healer NPC (#79) is
 // tagged by the server with HostName "医院".  Returns true when the click was
 // consumed by a mercenary window.
+bool GmDevMercDiagEnabled()
+{
+    static int enabled = -1;
+    if (enabled < 0)
+    {
+        const char *e = getenv("DR_MERC_DIAG");
+        enabled = (e && e[0] && e[0] != '0') ? 1 : 0;
+    }
+    return enabled == 1;
+}
+
+void GmDevMercDiag(const char *fmt, ...)
+{
+    if (!GmDevMercDiagEnabled()) return;
+    FILE *fp = fopen("merc-click.log", "a");
+    if (!fp) return;
+    fprintf(fp, "[%lu] ", (unsigned long)GetTickCount());
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(fp, fmt, ap);
+    va_end(ap);
+    fputc('\n', fp);
+    fclose(fp);
+}
+
+// task-125: the bar NPC names arrive as CP936/GBK bytes on the wire (verified
+// with DR_MERC_DIAG: "独酌·战士" = B6 C0 D7 C3 A1 A4 D5 BD CA BF), while a
+// /utf-8 server build or a future protocol change would send UTF-8.  Accept
+// both encodings.  The previous fix compared 8 bytes of the 5-byte GBK prefix
+// and then only UTF-8, so it never matched and the click hook never fired.
+static bool GmDevMercHasBarPrefix(const CHARACTER *ch)
+{
+    return strncmp(ch->name, "\xB6\xC0\xD7\xC3\xA1\xA4", 5) == 0            // GBK 独酌·
+        || strncmp(ch->name, "\xE7\x8B\xAC\xE9\x85\x8C\xC2\xB7", 8) == 0;   // UTF-8 独酌·
+}
+
+static bool GmDevMercHasHospitalHost(const CHARACTER *ch)
+{
+    if (!ch->HostName[0]) return false;
+    return strstr(ch->HostName, "\xD2\xBD\xD4\xBA") != NULL                // GBK 医院
+        || strstr(ch->HostName, "\xE5\x8C\xBB\xE9\x99\xA2") != NULL;        // UTF-8 医院
+}
+
+static int GmDevMercBarClassOf(const CHARACTER *ch)
+{
+    static const char *kGbk[5] = {"", "\xD5\xBD\xCA\xBF", "\xB7\xA8\xCA\xA6", "\xBC\xC0\xCB\xBE", "\xB5\xC1\xD4\xF4"};
+    static const char *kUtf[5] = {"", "\xE6\x88\x98\xE5\xA3\xAB", "\xE6\xB3\x95\xE5\xB8\x88", "\xE7\xA5\xAD\xE5\x8F\xB8", "\xE7\x9B\x97\xE8\xB4\xBC"};
+    for (int i = 1; i <= 4; ++i)
+        if (strstr(ch->name, kGbk[i]) != NULL || strstr(ch->name, kUtf[i]) != NULL) return i;
+    return 0;
+}
+
+bool GmDevMercIsBarNpc(const void *npcPtr)
+{
+    if (!npcPtr) return false;
+    const CHARACTER *ch = (const CHARACTER *)npcPtr;
+    if (ch->type != SPRITETYPE_NPC && ch->type != SPRITETYPE_MONSTER) return false;
+    return GmDevMercHasBarPrefix(ch);
+}
+
+bool GmDevMercIsClickableNpc(const void *npcPtr)
+{
+    if (!npcPtr) return false;
+    const CHARACTER *ch = (const CHARACTER *)npcPtr;
+    if (GmDevMercIsBarNpc(ch)) return true;
+    if (ch->type != SPRITETYPE_NPC && ch->type != SPRITETYPE_MONSTER) return false;
+    return GmDevMercHasHospitalHost(ch);
+}
+
 bool GmDevMercHandleNpcClick(const void *npcPtr)
 {
     if (!Hero || !Hero->name[0] || !npcPtr) return false;
     const CHARACTER *ch = (const CHARACTER *)npcPtr;
-    // RecvNpcAdd marks every server-spawned NPC as SPRITETYPE_MONSTER on the
-    // client (network.cpp), so accept MONSTER as well.  The name/host checks
-    // below keep this hook limited to the bar NPCs and the tagged healer.
-    if (ch->type != SPRITETYPE_NPC && ch->type != SPRITETYPE_MONSTER) return false;
-    // The server is built with /utf-8 and sends raw UTF-8 names, while this
-    // client's narrow literals are CP936 at runtime; compare the UTF-8 bytes
-    // explicitly so "独酌·法师" / "医院" actually match ch->name / HostName.
-    if (strncmp(ch->name, "\xE7\x8B\xAC\xE9\x85\x8C\xC2\xB7", 8) == 0)
+    GmDevMercDiag("HANDLE npc=%p type=%d kind=%d spr=%d name='%s' host='%s' hero=(%d,%d) sel=(%d,%d)",
+        (const void *)ch, ch->type, (int)ch->nCurrentAction, ch->sprno, ch->name, ch->HostName,
+        Hero->x, Hero->y, Hero->x / TILE_SIZE, Hero->y / TILE_SIZE);
+    if (GmDevMercIsBarNpc(ch))
     {
-        int cls = 0;
-        if (strstr(ch->name, "\xE6\x88\x98\xE5\xA3\xAB")) cls = 1;       // 战士
-        else if (strstr(ch->name, "\xE6\xB3\x95\xE5\xB8\x88")) cls = 2;  // 法师
-        else if (strstr(ch->name, "\xE7\xA5\xAD\xE5\x8F\xB8")) cls = 3;  // 祭司
-        else if (strstr(ch->name, "\xE7\x9B\x97\xE8\xB4\xBC")) cls = 4;  // 盗贼
+        int cls = GmDevMercBarClassOf(ch);
+        GmDevMercDiag("HANDLE bar match cls=%d", cls);
         if (cls) { GmDevMercOpenClass(cls); return true; }
     }
-    if (ch->HostName[0] && strstr(ch->HostName, "\xE5\x8C\xBB\xE9\x99\xA2") != NULL) // 医院
+    if (GmDevMercHasHospitalHost(ch))
     {
+        GmDevMercDiag("HANDLE hospital match");
         GmDevMercOpenHospital();
         // Keep the original #79 NPC event alive: the hospital window is an extra
         // layer, not a replacement for the healer's original in-game function.
@@ -1276,7 +1341,13 @@ void GmDevMercTick()
         {
             autoTried = true;
             const std::string v(autoOpen);
-            if (v == "1" || v == "gm" || v == "GM") GmDevMercOpen();
+            if (v == "1" || v == "gm" || v == "GM") {
+#ifdef GM_DEV_BUILD
+                GmDevMercOpen();
+#else
+                GmDevMercOpenClass(1); // player build: no GM debug panel
+#endif
+            }
             else if (v == "hospital") GmDevMercOpenHospital();
             else if (v == "warrior" || v == "class1") GmDevMercOpenClass(1);
             else if (v == "mage" || v == "class2") GmDevMercOpenClass(2);
@@ -1300,5 +1371,3 @@ void GmDevMercRender()
 {
     Render();
 }
-
-#endif // GM_DEV_BUILD

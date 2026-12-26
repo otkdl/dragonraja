@@ -1,9 +1,7 @@
-// GmDevConfig.cpp -- GM_DEV_BUILD only configuration loader.
+// GmDevConfig.cpp -- configuration loader (compiled in every build since task-125).
 // Reads <exe dir>\gm-dev.txt (key=value, ASCII).  If the file is missing or
 // malformed the GM shell stays disabled (menu off, channel off) -- fail-closed.
 #include "stdafx.h"
-
-#ifdef GM_DEV_BUILD
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -259,11 +257,13 @@ void GmDevLoadConfig()
         }
     }
 
-    // Apply the legacy SysInfo fields only where the new GM shell needs them.
+    // Apply the legacy SysInfo fields only in the GM shell.  task-125: the normal
+    // player build loads gm-dev.txt too (for the loopback mercenary channel) but
+    // must not inherit GM menu / notdead / game-make-mode switches.
+#ifdef GM_DEV_BUILD
     SysInfo.enable_menu = g_gmConfig.enableMenu ? 1 : 0;
     SysInfo.notdead = g_gmConfig.notdead ? 1 : 0;
     SysInfo.gamemakemode = g_gmConfig.gamemakemode ? 1 : 0;
     SysInfo.viewcharacterframe = g_gmConfig.viewcharacterframe ? 1 : 0;
+#endif
 }
-
-#endif // GM_DEV_BUILD
