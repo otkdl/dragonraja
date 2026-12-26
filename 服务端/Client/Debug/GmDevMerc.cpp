@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include "GmDevMerc.h"
+#include "GmDevMercVisual.h"
 #include "GmDevClient.h"
 #include "GmDevConfig.h"
 #include "dragon.h"
@@ -730,6 +731,8 @@ void RenderClass()
     const int x = kCwX, y = kCwY, w = kCwW;
 
     OrigFrameL(hdc, view, x, y, w, kCwH, std::string("独酌·") + c.cn + " · 佣兵酒吧", cls);
+    // task-128: new original class portrait (idle d0 of gm_merc_<class>_idle.rgba)
+    GmDevMercVisual_DrawPortrait(cls, x + w - 186, y + 64, 168, 196, 1);
 
     // identity block
     DrawMedallionL(hdc, view, x + 76, y + 108, 42, kEmblems[cls]);
@@ -946,6 +949,8 @@ void Render()
                    (g_d.state == "dead" ? "（已阵亡）" : "（存活）"), cGreen, false);
         else
             TextL(hdc, view, kLeftX + 12, y + 80, "点击此卡选择职业", cMuted, false);
+        // task-128: new class card portrait (same new art as the in-world NPC)
+        GmDevMercVisual_DrawPortrait(i, kLeftX + kLeftW - 64, y + 8, 56, 106, 2);
     }
 
     // ---------- right: mercenary panel + hospital ----------
