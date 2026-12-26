@@ -129,6 +129,10 @@ enum MercWindow { MW_NONE = 0, MW_GM, MW_CLASS, MW_HOSPITAL };
 MercWindow g_win = MW_NONE;
 bool g_visible = false;
 MercDetail g_d;
+// task-152: set once a DETAIL reply (full or compact) has been parsed.  The world
+// tick uses it to fetch the owner's merc mode exactly once when no merc window is
+// open; an OK/ERR reply seen while no window is open clears it for one re-read.
+bool g_detailSeen = false;
 int g_selectedClass = 1;
 int g_focusClass = 1;
 int g_hoverAct = 0;
@@ -223,6 +227,7 @@ bool MercRequest(const std::string &args, std::string &payload, std::string &err
 
 void ParseDetail(const std::string &payload)
 {
+    g_detailSeen = true;
     g_d = MercDetail();
     if (payload == "none" || payload.empty()) return;
     size_t pos = 0;
@@ -365,6 +370,7 @@ void RefreshPlayer(bool reportError)
 //   ;hp=..;mx=..;en=..;oc=..;eq=a,b,c,d,e,f,g,h[;sv=class,lv,exp,eqc,hp;...]
 void ParseDetailCompact(const std::string &payload)
 {
+    g_detailSeen = true;
     g_d = MercDetail();
     if (payload == "none") return;
     size_t pos = 0;
@@ -1396,6 +1402,13 @@ void GmDevMercHandleServerReply(const char *text, int length)
             Refresh(false);
             RefreshPlayer(false);
         }
+        else if (!g_visible)
+        {
+            // task-152: a hire/dismiss/mode change done without an open window (e.g.
+            // via the /merc text protocol) must be followed by one DETAIL re-read so
+            // the mercenary base stance uses the new mode.
+            g_detailSeen = false;
+        }
         return;
     }
 }
@@ -1723,6 +1736,21 @@ void GmDevMercTick()
             else GmDevMercOpen();
         }
     }
+    // task-152: the mercenary base stance (Follow/Hold/Stop vs Attack) must know the
+    // owner's current merc mode even when no mercenary window is open.  Fetch DETAIL
+    // once after entering the world over the normal player protocol (or the GM admin
+    // channel if the GM panel is open); an OK/ERR reply seen while no window is open
+    // clears g_detailSeen so the next tick re-reads the mode (hire/dismiss/mode).
+    if (Hero && Hero->name[0] && !g_visible && !g_detailSeen)
+    {
+        static DWORD s_autoDetailAt = 0;
+        const DWORD autoNow = timeGetTime();
+        if (s_autoDetailAt == 0 || autoNow - s_autoDetailAt >= 2000)
+        {
+            s_autoDetailAt = autoNow;
+            Refresh(false);
+        }
+    }
     if (!g_visible) return;
     if (!Hero || !Hero->name[0]) { GmDevMercClose(); return; }
     const DWORD now = timeGetTime();
@@ -1737,4 +1765,15 @@ void GmDevMercTick()
 void GmDevMercRender()
 {
     Render();
+}
+
+// task-152 (MERC-ANIM-NATIVE): owner's mercenary mode for the base stance.
+// Decoded from the latest DETAIL/MODE reply (g_d.mode, refreshed by DETAIL or the
+// MODE reply).  Unknown / no merc => Follow (0), which mirrors the owner state.
+int GmDevMercOwnerMode()
+{
+    if (g_d.mode == "hold") return 1;
+    if (g_d.mode == "stop") return 2;
+    if (g_d.mode == "attack") return 3;
+    return 0; // follow (default)
 }

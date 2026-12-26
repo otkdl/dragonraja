@@ -116,14 +116,13 @@
 #include "dragon.h"
 #include "RGB565Target.h"
 
+// SmallMenu.cpp: the game's three-state peace/battle/PK selector (0 peace, 1 battle,
+// 2 PK).  Hero->peacests is normalised to 0/1 by SettingBasicAction(), so PK is only
+// visible through GetBattlePeace() (main_interface.data[IF_BATTLE_PEACE]).
+extern int GetBattlePeace();
+
 namespace {
 
-const int kSheetW = 768;
-const int kSheetH = 768;
-const int kCellW = 192;
-const int kCellH = 384;
-const int kAnchorX = 96;         // cell px, foot centre x (all cells)
-const int kAnchorY = 362;        // cell px, lowest boot / stool row
 const double kIdleCellH = 250.0; // composed idle bbox height (cell px)
 const double kWorldH = 76.0;     // task-134: logical screen height of the idle body (was 66)
 const double kWorldScale = kWorldH / kIdleCellH;
@@ -136,18 +135,43 @@ const double kWorldScale = kWorldH / kIdleCellH;
 const double kShadowLeanX = 0.45;
 const double kShadowLeanY = 0.42;
 const double kShadowSquashX = 0.75;
-const int kShadowMaskW = 128;
+const int kShadowMaskW = 144;
 const int kShadowMaskH = 96;
-const int kShadowMaskX0 = -40;   // mask origin relative to anchorX (world px)
+const int kShadowMaskX0 = -48;   // mask origin relative to anchorX (world px); covers 384-wide action cells
 const int kShadowMaskY0 = -40;   // mask origin relative to anchorY (world px)
 
-enum { ST_IDLE = 0, ST_WALK, ST_BATTLE, ST_ATTACK1, ST_ATTACK2, ST_BAR, ST_BARDRINK,
-       ST_IDLE1, ST_IDLE2, ST_IDLE3, ST_BAR2, ST_BUST,
-       ST_RUN, ST_RUN2, ST_HURT, ST_HURT2, ST_DIE1, ST_DIE2, ST_DIE3, ST_DIE4, ST_COUNT };
+// task-152 (MERC-ANIM-NATIVE): the mercenary now plays the DEFAULT PLAYER AniTable
+// frame sequences tick-for-tick (idle 1/2/3/2 x4t, walk 4-9 x2t, battle_walk 10-15 x2t,
+// battle 16-18/17 x3t, run 44-49 x2t, attack_sword1 19,21,22 / attack_bong_down
+// 27-30 / attack_pensing2 41,42,40, hurt 51/50, die 53/51/50/52 male or
+// 24/51/50/52 female).  Frames are the native player frames themselves (recoloured
+// per class for the MVP), so poses, foot origins and timing are native by construction.
+enum { ST_IDLE = 0, ST_WALK, ST_BATTLE_WALK, ST_BATTLE, ST_RUN, ST_ATTACK, ST_HURT, ST_DIE,
+       ST_BAR, ST_BAR2, ST_BUST, ST_COUNT };
 
-const char *kStateStem[ST_COUNT] = {"idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink",
-                                    "idle1", "idle2", "idle3", "bar2", "bust",
-                                    "run", "run2", "hurt", "hurt2", "die1", "die2", "die3", "die4"};
+const char *kStateStem[ST_COUNT] = {"idle", "walk", "battle_walk", "battle", "run", "attack", "hurt", "die",
+                                    "bar", "bar2", "bust"};
+
+// Per-state raw sheet geometry.  The native animation frames are wider than the old
+// single-pose cells, so the action sheets use wider cells (4 cols x 2 rows for 8 dirs):
+//   idle/walk      768x768   cell 192x384  anchor(96,338)
+//   battle_walk/battle/run/hurt  1024x768  cell 256x384  anchor per state (see below)
+//   attack/die     1536x768  cell 384x384  anchor(192,305 / 192,265)
+// bar/bar2 keep the ORIGINAL 768x768 / 192x384 / (96,362) geometry and files, untouched.
+struct SheetGeom { int sw, sh, cw, ch, ax, ay; };
+static const SheetGeom kGeom[ST_COUNT] = {
+    {768, 768, 192, 384, 96, 338},    // ST_IDLE
+    {768, 768, 192, 384, 96, 338},    // ST_WALK
+    {1024, 768, 256, 384, 102, 330},  // ST_BATTLE_WALK
+    {1024, 768, 256, 384, 102, 330},  // ST_BATTLE
+    {1024, 768, 256, 384, 129, 330},  // ST_RUN
+    {1536, 768, 384, 384, 192, 305},  // ST_ATTACK
+    {1024, 768, 256, 384, 106, 330},  // ST_HURT
+    {1536, 768, 384, 384, 192, 265},  // ST_DIE
+    {768, 768, 192, 384, 96, 362},    // ST_BAR (old geometry, untouched)
+    {768, 768, 192, 384, 96, 362},    // ST_BAR2 (old geometry, untouched)
+    {0, 0, 0, 0, 0, 0},               // ST_BUST (special 168x196)
+};
 const char *kClassStem[5] = {"", "warrior", "mage", "priest", "rogue"};
 const char *kClassAscii[5] = {"", "Warrior", "Mage", "Priest", "Rogue"};
 // GBK / UTF-8 "战士","法师","祭司","盗贼" (same encodings as GmDevMerc.cpp)
@@ -155,8 +179,9 @@ const char *kClsGbk[5] = {"", "\xD5\xBD\xCA\xBF", "\xB7\xA8\xCA\xA6", "\xBC\xC0\
 const char *kClsUtf[5] = {"", "\xE6\x88\x98\xE5\xA3\xAB", "\xE6\xB3\x95\xE5\xB8\x88",
                           "\xE7\xA5\xAD\xE5\x8F\xB8", "\xE7\x9B\x97\xE8\xB4\xBC"};
 
-unsigned char *g_sheet[5][ST_COUNT];
-bool g_tried[5][ST_COUNT];
+const int kMaxSlots = 6; // most unique native frames in one action (walk / run = 6)
+unsigned char *g_sheet[5][ST_COUNT][kMaxSlots];
+bool g_tried[5][ST_COUNT][kMaxSlots];
 unsigned char *g_bust[5];
 bool g_bust_tried[5];
 const int kBustW = 168;
@@ -237,15 +262,28 @@ bool BarAnimEnabled()
     return s == 1;
 }
 
-unsigned char *LoadSheet(int cls, int state)
+unsigned char *LoadSheet(int cls, int state, int slot)
 {
     if (cls < 1 || cls > 4 || state < 0 || state >= ST_COUNT) return 0;
-    if (g_tried[cls][state]) return g_sheet[cls][state];
-    g_tried[cls][state] = true;
-    const size_t bytes = (size_t)kSheetW * kSheetH * 4u;
+    if (state == ST_BUST || slot < 0 || slot >= kMaxSlots) return 0;
+    if (g_tried[cls][state][slot]) return g_sheet[cls][state][slot];
+    g_tried[cls][state][slot] = true;
+    const SheetGeom &g = kGeom[state];
+    if (g.sw <= 0 || g.sh <= 0) return 0;
+    const size_t bytes = (size_t)g.sw * g.sh * 4u;
     char p1[256], p2[256];
-    snprintf(p1, sizeof(p1), "./data/gm_merc_%s_%s.rgba", kClassStem[cls], kStateStem[state]);
-    snprintf(p2, sizeof(p2), "./gm_merc_%s_%s.rgba", kClassStem[cls], kStateStem[state]);
+    // bar / bar2 keep the original un-suffixed filenames (and geometry); all new native
+    // frame sheets are gm_merc_<cls>_<state>_<slot>.rgba.
+    if (state == ST_BAR || state == ST_BAR2)
+    {
+        snprintf(p1, sizeof(p1), "./data/gm_merc_%s_%s.rgba", kClassStem[cls], kStateStem[state]);
+        snprintf(p2, sizeof(p2), "./gm_merc_%s_%s.rgba", kClassStem[cls], kStateStem[state]);
+    }
+    else
+    {
+        snprintf(p1, sizeof(p1), "./data/gm_merc_%s_%s_%d.rgba", kClassStem[cls], kStateStem[state], slot);
+        snprintf(p2, sizeof(p2), "./gm_merc_%s_%s_%d.rgba", kClassStem[cls], kStateStem[state], slot);
+    }
     const char *paths[2] = {p1, p2};
     unsigned char *buf = (unsigned char *)malloc(bytes);
     if (!buf) return 0;
@@ -261,7 +299,7 @@ unsigned char *LoadSheet(int cls, int state)
         fclose(fp);
         if (got == bytes)
         {
-            g_sheet[cls][state] = buf;
+            g_sheet[cls][state][slot] = buf;
             return buf;
         }
     }
@@ -324,7 +362,7 @@ unsigned char *LoadBust(int cls)
 // dst = (dst & 0xF7DE) >> 1 (~50%, hard edge).  Drawn in the early shadow pass
 // (shadow==0) so map foreground occludes it exactly like native shadows.
 void BlendGroundShadow(const unsigned char *sheet, int d, drt::RGB565View &view,
-                       double anchorX, double anchorY, double scale)
+                       double anchorX, double anchorY, double scale, const SheetGeom &g)
 {
     if (!sheet) return;
     if (d < 0 || d > 7) d = 0;
@@ -333,19 +371,19 @@ void BlendGroundShadow(const unsigned char *sheet, int d, drt::RGB565View &view,
     const int maskY0 = (int)anchorY + kShadowMaskY0;
     unsigned char mask[kShadowMaskH * kShadowMaskW];
     memset(mask, 0, sizeof(mask));
-    const int rowBase = row * kCellH;
-    for (int sy = 0; sy < kCellH; ++sy)
+    const int rowBase = row * g.ch;
+    for (int sy = 0; sy < g.ch; ++sy)
     {
-        const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
-        const double h = (double)(kAnchorY - sy) * scale;
+        const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * g.sw + col * g.cw) * 4u;
+        const double h = (double)(g.ay - sy) * scale;
         const int iy = (int)(anchorY + 1.0 - h * kShadowLeanY) - maskY0;   // up-right: y decreases
         if (iy < 0 || iy >= kShadowMaskH) continue;
         unsigned char *mrow = mask + (size_t)iy * kShadowMaskW;
-        for (int sx = 0; sx < kCellW; ++sx)
+        for (int sx = 0; sx < g.cw; ++sx)
         {
             if (srow[sx * 4 + 3] == 0) continue;
             const double wx = anchorX
-                + ((double)sx - (double)kAnchorX) * scale * kShadowSquashX
+                + ((double)sx - (double)g.ax) * scale * kShadowSquashX
                 + h * kShadowLeanX;
             const int ix = (int)wx - maskX0;
             if (ix < 0 || ix >= kShadowMaskW) continue;
@@ -373,17 +411,17 @@ void BlendGroundShadow(const unsigned char *sheet, int d, drt::RGB565View &view,
 // 3x3 box-supersampled alpha blending; clip rect restricts output to a panel.
 void BlendCell(const unsigned char *sheet, int d, drt::RGB565View &view,
                double anchorX, double anchorY, double scale, int bob,
-               int clipX0, int clipY0, int clipX1, int clipY1)
+               int clipX0, int clipY0, int clipX1, int clipY1, const SheetGeom &g)
 {
     if (!sheet) return;
     if (d < 0 || d > 7) d = 0;
     const int col = d % 4, row = d / 4;
-    const double cellX = anchorX - kAnchorX * scale;
-    const double cellY = anchorY - kAnchorY * scale - (double)bob;
+    const double cellX = anchorX - g.ax * scale;
+    const double cellY = anchorY - g.ay * scale - (double)bob;
     int x0 = (int)(cellX); if (x0 < 0) x0 = 0;
     int y0 = (int)(cellY); if (y0 < 0) y0 = 0;
-    int x1 = (int)(cellX + kCellW * scale) + 1; if (x1 > view.width) x1 = view.width;
-    int y1 = (int)(cellY + kCellH * scale) + 1; if (y1 > view.height) y1 = view.height;
+    int x1 = (int)(cellX + g.cw * scale) + 1; if (x1 > view.width) x1 = view.width;
+    int y1 = (int)(cellY + g.ch * scale) + 1; if (y1 > view.height) y1 = view.height;
     if (clipX0 > x0) x0 = clipX0;
     if (clipY0 > y0) y0 = clipY0;
     if (clipX1 < x1) x1 = clipX1;
@@ -391,7 +429,7 @@ void BlendCell(const unsigned char *sheet, int d, drt::RGB565View &view,
     if (x0 >= x1 || y0 >= y1) return;
     const double inv = 1.0 / scale;
     const double sub = inv / 3.0;
-    const int rowBase = row * kCellH;
+    const int rowBase = row * g.ch;
     for (int py = y0; py < y1; ++py)
     {
         unsigned short *dstRow = drt::Row565(view, py);
@@ -403,12 +441,12 @@ void BlendCell(const unsigned char *sheet, int d, drt::RGB565View &view,
             for (int j = -1; j <= 1; ++j)
             {
                 int sy = (int)(vc + j * sub);
-                if (sy < 0) sy = 0; else if (sy >= kCellH) sy = kCellH - 1;
-                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
+                if (sy < 0) sy = 0; else if (sy >= g.ch) sy = g.ch - 1;
+                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * g.sw + col * g.cw) * 4u;
                 for (int i = -1; i <= 1; ++i)
                 {
                     int sx = (int)(uc + i * sub);
-                    if (sx < 0) sx = 0; else if (sx >= kCellW) sx = kCellW - 1;
+                    if (sx < 0) sx = 0; else if (sx >= g.cw) sx = g.cw - 1;
                     const unsigned char *p = srow + sx * 4;
                     int a = p[3];
                     if (!a) continue;
@@ -440,14 +478,15 @@ void BlendCell(const unsigned char *sheet, int d, drt::RGB565View &view,
 // crop the class-window portrait bust without hard-coding a per-class height.
 int IdleTop(const unsigned char *sheet)
 {
-    if (!sheet) return (int)(kAnchorY - kIdleCellH);
-    for (int y = 0; y < kCellH; ++y)
+    const SheetGeom &g = kGeom[ST_IDLE];
+    if (!sheet) return (int)(g.ay - kIdleCellH);
+    for (int y = 0; y < g.ch; ++y)
     {
-        const unsigned char *row = sheet + (size_t)y * kSheetW * 4u; // d0: col 0, row 0
-        for (int x = 0; x < kCellW; ++x)
+        const unsigned char *row = sheet + (size_t)y * g.sw * 4u; // d0: col 0, row 0
+        for (int x = 0; x < g.cw; ++x)
             if (row[x * 4 + 3] > 64) return y;
     }
-    return (int)(kAnchorY - kIdleCellH);
+    return (int)(g.ay - kIdleCellH);
 }
 
 // Like BlendCell but draws a sub-rectangle [sx0,sx1) x [sy0,sy1) of cell d,
@@ -462,8 +501,9 @@ void BlendCrop(const unsigned char *sheet, int d, drt::RGB565View &view,
     if (d < 0 || d > 7) d = 0;
     if (sx0 < 0) sx0 = 0;
     if (sy0 < 0) sy0 = 0;
-    if (sx1 > kCellW) sx1 = kCellW;
-    if (sy1 > kCellH) sy1 = kCellH;
+    const SheetGeom &g = kGeom[ST_IDLE];
+    if (sx1 > g.cw) sx1 = g.cw;
+    if (sy1 > g.ch) sy1 = g.ch;
     if (sx1 <= sx0 || sy1 <= sy0) return;
     const int col = d % 4, row = d / 4;
     const double w = (double)(sx1 - sx0) * scale;
@@ -481,7 +521,7 @@ void BlendCrop(const unsigned char *sheet, int d, drt::RGB565View &view,
     if (x0 >= x1 || y0 >= y1) return;
     const double inv = 1.0 / scale;
     const double sub = inv / 3.0;
-    const int rowBase = row * kCellH;
+    const int rowBase = row * g.ch;
     for (int py = y0; py < y1; ++py)
     {
         unsigned short *dstRow = drt::Row565(view, py);
@@ -494,7 +534,7 @@ void BlendCrop(const unsigned char *sheet, int d, drt::RGB565View &view,
             {
                 int sy = (int)(vc + j * sub);
                 if (sy < sy0) sy = sy0; else if (sy >= sy1) sy = sy1 - 1;
-                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
+                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * g.sw + col * g.cw) * 4u;
                 for (int i = -1; i <= 1; ++i)
                 {
                     int sx = (int)(uc + i * sub);
@@ -561,124 +601,186 @@ bool IsAttackAction(int action)
     }
 }
 
-// task-145: owner peace/battle mode.  The local player (Hero) is the mercenary's owner
-// (one merc per owner, server enforced).  The game's own peace/battle state is
-// Hero->peacests: char.cpp SettingBasicAction() sets it from the peace/battle button and
-// SettingBasicActionSub() maps it to the player's basic actions:
-//   peacests == 0 (peace):  basicAction = ACTION_NONE,       basicWalk = ACTION_BASIC_WALK
-//   peacests == 1 (battle): basicAction = ACTION_BATTLE_NONE, basicWalk = ACTION_BATTLE_WALK_*
-// The merc's base stance mirrors that same source of truth (never its own attacked state).
+// task-145 / task-152: owner stance mode for the mercenary base stance.
+// The local player (Hero) is the mercenary's owner (one merc per owner, server enforced).
+// The game's own peace/battle/PK state is main_interface.data[IF_BATTLE_PEACE]
+// (GetBattlePeace(): 0 peace, 1 battle, 2 PK); char.cpp SettingBasicAction() sets it
+// from the peace/battle button and normalises Hero->peacests to 0/1, then
+// SettingBasicActionSub() maps it to basicAction / basicWalk:
+//   peace  (0)   basicAction = ACTION_NONE,        basicWalk = ACTION_BASIC_WALK
+//   battle (1)   basicAction = ACTION_BATTLE_NONE, basicWalk = ACTION_BATTLE_WALK_*
+//   PK     (2)   same as battle (peacests == 1)
+// Owner stance rule (user, 2026-12-26):
+//   * Follow(0) / Hold(1) / Stop(2): base stance MIRRORS the owner's peace/battle/PK.
+//   * Attack(3): base stance is ALWAYS battle (battle / battle_walk), even while the
+//     owner is in peace mode; it only matches the battle/PK stance, never peace idle.
+//   * attack / hurt / die one-shots always override the base stance; when they end the
+//     merc returns to the mode-derived base stance above.
+// The merc's base stance uses the owner's state (never its own attacked state).
 bool OwnerInBattle()
 {
-    return (Hero != 0 && Hero->peacests != 0);
+    const int mode = GmDevMercOwnerMode();
+    const int peacests = (Hero != 0) ? (int)Hero->peacests : 0;
+    const int battlePeace = GetBattlePeace();
+    return GmDevMercBaseStanceIsBattle(mode, battlePeace, peacests) != 0;
 }
 
-// Pick the sheet + gait bob for a hired mercenary entity (same mapping rules
-// as the GM Santa layer in GmDevVisual.cpp).  task-145: the base (idle / walk)
-// stance is selected from the owner's peace/battle mode exactly like the player's
-// basicAction/basicWalk; attack / hurt / die / run keep their own action mapping
-// (native ACTION_RUN is mode independent; ACTION_ATTACKED / ACTION_DIE are one-shots).
-int MercPose(CCharacter *ch, int *bob)
+// ---- task-152: native player AniTable driven playback ------------------------------
+// tick tables: index = tick, value = unique-frame slot of the state sheet.
+static const int kIdleTicks[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1};
+static const int kWalkTicks[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+static const int kBattleWalkTicks[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+static const int kBattleTicks[12] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 1, 1, 1};
+static const int kRunTicks[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+static const int kHurtTicks[6] = {0, 1, 1, 1, 0, 0};
+// class attack sequences: the native player weapon action for the merc's class
+// (8 ticks = 533 ms, exactly the native action nCount):
+//   warrior  attack_sword1  (action 4)  cFrames 19,19,19,21,22,22,22,22
+//   mage/priest attack_bong_down (action 6) cFrames 27,27,28,28,28,29,30,30
+//   rogue    attack_pensing2 (action 11) cFrames 41,41,41,41,41,42,40,40
+static const int kAttackSword1[8] = {0, 0, 0, 1, 2, 2, 2, 2};
+static const int kAttackBongDown[8] = {0, 0, 1, 1, 1, 2, 3, 3};
+static const int kAttackPensing2[8] = {0, 0, 0, 0, 0, 1, 2, 2};
+// die: male 18 ticks (53x2, 51x3, 50x2, 52x11 held); female 14 ticks (24x4, 51x3, 50x4, 52x3 held)
+static const int kDieMale[18] = {0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
+static const int kDieFemale[14] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3};
+
+static bool IsOneShotNative(int s)
 {
-    *bob = 0;
-    const int action = (int)ch->nCurrentAction;
-    // task-141 ext: run / hurt / die, from the native AniTable actions 12 / 13 / 14.
-    //   die  : one-shot 4-phase fall 53 -> 51 -> 50 -> 52 (lying), last phase held; never loops back to idle.
-    //   task-143: a hired mercenary is an NPC on the wire, so its death arrives as
-    //   MON1_DIE (RecvCMD_CHARACTER_CONDITION -> CharDoAni(..., MON1_DIE)) and a
-    //   re-entering viewer restores the last MON1_DIE frame.  Map that action to
-    //   the same ST_DIE1..4 phases so the corpse falls and holds the lying frame
-    //   until REVIVE/DISMISS removes it.  The 9 MON1_DIE frames of the merc
-    //   tables (e.g. 081AniTable.bin) spread as 0-1,2-3,4-5,6-8.
-    //   hurt : ACTION_ATTACKED -> 2-phase flinch (51 -> 50), 8 directions.
-    //   run  : ACTION_RUN -> 2 alternating run strides (native run frames 44-49), looped; no longer reuses walk.
-    if (action == ACTION_DIE || action == MON1_DIE)
+    return s == ST_ATTACK || s == ST_HURT;
+}
+
+static int NativeTickCount(int state, int cls)
+{
+    switch (state)
     {
-        int cnt = 4;
-        if (action >= 0 && action < MAX_ANIMATION)
-        {
-            int n = ch->AnimationTable[action].nCount;
-            if (n >= 4) cnt = n;
-        }
-        int cf = ch->nCurrentFrame;
-        if (cf < 0) cf = 0;
-        if (cf >= cnt) cf = cnt - 1;
-        int phase = (cf * 4) / cnt;
-        if (phase < 0) phase = 0;
-        if (phase > 3) phase = 3;
-        return ST_DIE1 + phase;
+        case ST_IDLE: return 16;
+        case ST_WALK: return 12;
+        case ST_BATTLE_WALK: return 12;
+        case ST_BATTLE: return 12;
+        case ST_RUN: return 12;
+        case ST_HURT: return 6;
+        case ST_ATTACK: return 8;
+        case ST_DIE: return (cls == 3 || cls == 4) ? 14 : 18;
+        default: return 12;
     }
-    if (action == ACTION_ATTACKED)
+}
+
+static const int *NativeTickTable(int state, int cls, int *len)
+{
+    switch (state)
     {
-        int cnt = 2;
-        if (action >= 0 && action < MAX_ANIMATION)
-        {
-            int n = ch->AnimationTable[action].nCount;
-            if (n >= 2) cnt = n;
-        }
-        int cf = ch->nCurrentFrame;
-        if (cf < 0) cf = 0;
-        if (cf >= cnt) cf = cnt - 1;
-        return ((cf * 2) / cnt >= 1) ? ST_HURT2 : ST_HURT;
+        case ST_IDLE: *len = 16; return kIdleTicks;
+        case ST_WALK: *len = 12; return kWalkTicks;
+        case ST_BATTLE_WALK: *len = 12; return kBattleWalkTicks;
+        case ST_BATTLE: *len = 12; return kBattleTicks;
+        case ST_RUN: *len = 12; return kRunTicks;
+        case ST_HURT: *len = 6; return kHurtTicks;
+        case ST_ATTACK:
+            *len = 8;
+            if (cls == 1) return kAttackSword1;
+            if (cls == 4) return kAttackPensing2;
+            return kAttackBongDown;
+        case ST_DIE:
+            if (cls == 3 || cls == 4) { *len = 14; return kDieFemale; }
+            *len = 18; return kDieMale;
+        default: *len = 16; return kIdleTicks;
     }
-    if (action == ACTION_RUN)
-    {
-        int cnt = 2;
-        if (action >= 0 && action < MAX_ANIMATION)
-        {
-            int n = ch->AnimationTable[action].nCount;
-            if (n >= 2) cnt = n;
-        }
-        int cf = ch->nCurrentFrame;
-        if (cf < 0) cf = 0;
-        int phase = ((cf % cnt) * 2) / cnt;
-        return (phase & 1) ? ST_RUN2 : ST_RUN;
-    }
-    if (IsWalkingAction(action))
-    {
-        int cnt = 12;
-        if (action >= 0 && action < MAX_ANIMATION)
-        {
-            int n = ch->AnimationTable[action].nCount;
-            if (n >= 4) cnt = n;
-        }
-        int cf = ch->nCurrentFrame;
-        if (cf < 0) cf = 0;
-        if (cf >= cnt) cf = cnt - 1;
-        int phase = (cf * 4) / cnt;
-        if (phase < 0) phase = 0;
-        if (phase > 3) phase = 3;
-        if (OwnerInBattle())
-        {
-            // owner battle: armed battle stance (the template has no separate battle-walk
-            // row; native ACTION_BATTLE_WALK_* is approximated by the battle stance) with
-            // the same 2-of-4 gait bob so movement stays readable.
-            *bob = (phase == 0 || phase == 2) ? 1 : 0;
-            return ST_BATTLE;
-        }
-        if (phase == 0 || phase == 2) { *bob = 1; return ST_WALK; }
-        return ST_IDLE;
-    }
-    if (IsAttackAction(action))
-    {
-        int cnt = 8;
-        if (action >= 0 && action < MAX_ANIMATION)
-        {
-            int n = ch->AnimationTable[action].nCount;
-            if (n >= 3) cnt = n;
-        }
-        int cf = ch->nCurrentFrame;
-        if (cf < 0) cf = 0;
-        if (cf >= cnt) cf = cnt - 1;
-        if (cf <= 0) return ST_ATTACK1;           // windup
-        if (cf >= cnt - 1) return OwnerInBattle() ? ST_BATTLE : ST_IDLE; // recover to the owner-mode base stance
-        return ST_ATTACK2;                        // strike
-    }
-    if (action == ACTION_BATTLE_NONE || action == ACTION_BATTLE_NONE_TWOHAND) return ST_BATTLE;
-    // Base stance = player's basicAction selected by the owner's peace/battle mode.
-    // (MODE=3: the merc's own attack action is handled above; when it is idle again in a
-    //  peace-mode party the stance returns to peace, i.e. the owner's mode wins at rest.)
+}
+
+static int BaseStance()
+{
     return OwnerInBattle() ? ST_BATTLE : ST_IDLE;
+}
+
+// Map the mercenary's wire action (ANIMATION_TYPE_MON1: 0 none, 1 battle_walk,
+// 2 attacked, 3 die, 4 battle_attack, 5 magic, 6 standup, 7 casting, 8-10 attack2/3/just)
+// onto the native player action timeline.  Player action codes are accepted too
+// (ACTION_RUN=12 and ACTION_ATTACKED=13 never collide with the MON1 enum).
+// Note: action 2 is BOTH MON1_ATTACKED and ACTION_BATTLE_WALK_OWNHAND; for MON1
+// entities (all mercenaries are NPC/MON1 on the wire) it is a hurt flinch.
+// The pure rule lives in GmDevMercVisual.h (GmDevMercNativeStateForAction /
+// GmDevMercRunFlag) so it can be unit-tested offline (scripts/test_anim_rule.cpp).
+static_assert(ST_IDLE == GMERC_ST_IDLE && ST_WALK == GMERC_ST_WALK && ST_BATTLE_WALK == GMERC_ST_BATTLE_WALK &&
+              ST_BATTLE == GMERC_ST_BATTLE && ST_RUN == GMERC_ST_RUN && ST_ATTACK == GMERC_ST_ATTACK &&
+              ST_HURT == GMERC_ST_HURT && ST_DIE == GMERC_ST_DIE,
+              "GmDevMercNativeState must match the ST_* order");
+
+static int DesiredNativeState(CCharacter *ch)
+{
+    const int action = (int)ch->nCurrentAction;
+    const int mon1 = (ch->animationType == ANIMATION_TYPE_MON1) ? 1 : 0;
+    const int ownerBattle = OwnerInBattle() ? 1 : 0;
+    int running = 0;
+    // Run trigger (task-152 follow-up): MON1 walk never carries ACTION_RUN; mirror the
+    // owner's real movement cadence (run frames 44-49) instead of always playing walk.
+    if (action == ACTION_RUN || action == ACTION_BASIC_WALK || action == 2 || action == ACTION_BATTLE_WALK_TWOHAND)
+        running = GmDevMercRunFlag(action, (Hero != 0) ? (int)Hero->nCurrentAction : 0, (int)ch->pathcount);
+    return GmDevMercNativeStateForAction(action, mon1, ownerBattle, running);
+}
+
+// Per-entity native clock: tick = elapsed * 15 / 1000 (66.67 ms/tick, the AniTable
+// rate nCount/15.0 printed in char.cpp:2759).  Reset on state change or when the
+// engine re-triggers the same action (nCurrentFrame reset to 0).  Attack/hurt are
+// allowed to finish their native 8/6 ticks even when the merc table's shorter
+// action count has already fallen back to the base action; die holds its last frame.
+struct MercAnimMemo { CCharacter *ch; int state; DWORD t0; int lastCf; };
+static MercAnimMemo g_memo[16];
+
+int MercPose(CCharacter *ch, int *slot)
+{
+    *slot = 0;
+    const int cls = ClassFromChar(ch);
+    const int want = DesiredNativeState(ch);
+    const DWORD now = GetTickCount();
+    const int cf = (int)ch->nCurrentFrame;
+    MercAnimMemo *m = 0;
+    for (int i = 0; i < 16; ++i) if (g_memo[i].ch == ch) { m = &g_memo[i]; break; }
+    if (!m)
+    {
+        for (int i = 0; i < 16; ++i) if (g_memo[i].ch == 0) { m = &g_memo[i]; break; }
+        if (!m) m = &g_memo[0];
+        m->ch = ch; m->state = want; m->t0 = now; m->lastCf = cf;
+    }
+    if (m->state != want)
+    {
+        bool keep = false;
+        if (IsOneShotNative(m->state))
+        {
+            const DWORD elapsed = now - m->t0;
+            const int len = NativeTickCount(m->state, cls);
+            if (elapsed < (DWORD)(len * 67)) keep = true; // let the full native one-shot play
+        }
+        if (!keep) { m->state = want; m->t0 = now; }
+    }
+    else if (cf == 0 && m->lastCf != 0)
+    {
+        m->t0 = now; // same action re-triggered (CharDoAni sets nCurrentFrame=0)
+    }
+    m->lastCf = cf;
+
+    const DWORD elapsed = now - m->t0;
+    int tick = (int)(elapsed * 15u / 1000u);
+    int state = m->state;
+    const int len = NativeTickCount(state, cls);
+    if (state == ST_DIE)
+    {
+        if (tick >= len) tick = len - 1; // hold the lying frame
+    }
+    else if (IsOneShotNative(state))
+    {
+        if (tick >= len)
+        {
+            state = BaseStance();
+            m->state = state; m->t0 = now; tick = 0;
+        }
+    }
+    if (tick < 0) tick = 0;
+    int tlen = 0;
+    const int *tab = NativeTickTable(state, cls, &tlen);
+    if (tlen > 0) tick %= tlen;
+    *slot = tab[tick];
+    return state;
 }
 
 } // namespace
@@ -699,11 +801,18 @@ void GmDevMercVisual_Reload()
     {
         for (int s = 0; s < ST_COUNT; ++s)
         {
-            if (g_sheet[c][s]) { free(g_sheet[c][s]); g_sheet[c][s] = 0; }
-            g_tried[c][s] = false;
+            for (int k = 0; k < kMaxSlots; ++k)
+            {
+                if (g_sheet[c][s][k]) { free(g_sheet[c][s][k]); g_sheet[c][s][k] = 0; }
+                g_tried[c][s][k] = false;
+            }
         }
         if (g_bust[c]) { free(g_bust[c]); g_bust[c] = 0; }
         g_bust_tried[c] = false;
+    }
+    for (int i = 0; i < 16; ++i)
+    {
+        g_memo[i].ch = 0; g_memo[i].state = 0; g_memo[i].t0 = 0; g_memo[i].lastCf = 0;
     }
     g_envState = -1;
 }
@@ -713,9 +822,9 @@ bool GmDevMercVisual_ShouldOverride(CCharacter *ch)
     if (!EnvEnabled()) return false;
     int cls = ClassFromChar(ch);
     if (!cls) return false;
-    // Only override when the new idle sheet is actually present: a missing
+    // Only override when the new native idle sheet is actually present: a missing
     // deployment silently falls back to the legacy sprite.
-    return LoadSheet(cls, ST_IDLE) != 0;
+    return LoadSheet(cls, ST_IDLE, 0) != 0;
 }
 
 void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
@@ -723,7 +832,7 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
     if (!EnvEnabled()) return;
     int cls = ClassFromChar(ch);
     if (!cls) return;
-    if (!LoadSheet(cls, ST_IDLE)) return;
+    if (!LoadSheet(cls, ST_IDLE, 0)) return;
     drt::RGB565View view;
     if (!DRT_GetView(&view) || !view.valid()) return;
 
@@ -735,17 +844,14 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
     int footY = y - ch->height + 1;
 
     int state = ST_IDLE;
-    int bob = 0;
+    int slot = 0;
     const bool isBar = GmDevMercIsBarNpc(ch) != 0;
     if (isBar)
     {
-        // task-141: stable 2-frame breathing loop on ONE fixed seated base.
-        // ST_BAR is the composed seated frame (body at the same scale as standing:
-        // template row 6, scaled by the shared class scale * 1.07); ST_BAR2 is the
-        // SAME base warped above the hip (rows >= 270 identical: stool, seat, hips,
-        // thighs, boots frozen).  DR_MERC_BAR_ANIM=0 -> static ST_BAR only.
+        // task-141/152: bar stays EXACTLY as before (old sheets, old geometry 96/362,
+        // stable 2-frame loop on one fixed seated base; DR_MERC_BAR_ANIM=0 -> static).
         state = ST_BAR;
-        if (BarAnimEnabled() && LoadSheet(cls, ST_BAR2))
+        if (BarAnimEnabled() && LoadSheet(cls, ST_BAR2, 0))
         {
             const DWORD now = GetTickCount();
             if (((now / 534) & 1) != 0) state = ST_BAR2;
@@ -753,49 +859,39 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
     }
     else
     {
-        state = MercPose(ch, &bob);
-        const int action = (int)ch->nCurrentAction;
-        const bool pureIdle = !IsWalkingAction(action) && !IsAttackAction(action) &&
-                              action != ACTION_BATTLE_NONE && action != ACTION_BATTLE_NONE_TWOHAND;
-        if (state == ST_IDLE && pureIdle && IdleAnimEnabled())
-        {
-            // task-145: native idle loop = AniTable frames 1,2,3,2 x 4 ticks @ 15 fps -> 267 ms per
-            // pose, 1068 ms cycle.  idle1 == idle3 == pose 2; idle2 == pose 3.  Poses are derived
-            // from the same idle base by a gentle upper-body weight sway + chest expansion (no
-            // whole-body vertical lift, no scaling); knees/boots rows >= 287 are byte-identical.
-            // DR_MERC_IDLE_ANIM=0 -> static idle fallback.
-            static const int kIdleSeq[4] = {ST_IDLE, ST_IDLE1, ST_IDLE2, ST_IDLE3};
-            const int phase = (int)((GetTickCount() / 267) % 4);
-            const int cand = kIdleSeq[phase];
-            if (cand == ST_IDLE || LoadSheet(cls, cand)) state = cand;
-        }
+        // task-152: native player AniTable frame/tick timeline (idle 1/2/3/2, walk 4-9,
+        // battle_walk 10-15, battle 16-18/17, run 44-49, full class attack, hurt, die).
+        state = MercPose(ch, &slot);
     }
 
     // task-150: the shadow is the CURRENT drawn frame's silhouette projected ONTO THE GROUND
-    // from the foot contact point along a fixed lower-right light direction (idle breathing /
+    // from the foot contact point along a fixed UP-RIGHT light direction (idle breathing /
     // bar 2nd frame / run / hurt / die included; never a base sheet).  No upright silhouette
-    // translation: see BlendGroundShadow() above.
+    // translation: see BlendGroundShadow() above.  task-152: the shadow uses the CURRENT
+    // native state cell/slot and its per-state anchor (wide action sheets keep their own feet).
     if (shadow == 0)
     {
         // Early shadow pass: foot-rooted ground projection of the current cell's silhouette
         // (hard 50% darkening, native 565 halving); map foreground occludes it.
-        unsigned char *sh = LoadSheet(cls, state);
-        if (!sh) sh = LoadSheet(cls, ST_IDLE);
+        const SheetGeom *g = &kGeom[state];
+        unsigned char *sh = LoadSheet(cls, state, slot);
+        if (!sh) { sh = LoadSheet(cls, ST_IDLE, 0); g = &kGeom[ST_IDLE]; }
         if (!sh) return;
-        BlendGroundShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale);
+        BlendGroundShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale, *g);
         return;
     }
-    unsigned char *sheet = LoadSheet(cls, state);
-    if (!sheet) sheet = LoadSheet(cls, ST_IDLE);
+    const SheetGeom *g = &kGeom[state];
+    unsigned char *sheet = LoadSheet(cls, state, slot);
+    if (!sheet) { sheet = LoadSheet(cls, ST_IDLE, 0); g = &kGeom[ST_IDLE]; }
     if (!sheet) return;
-    BlendCell(sheet, dir, view, (double)centerX, (double)footY, kWorldScale, bob,
-              0, 0, view.width, view.height);
+    BlendCell(sheet, dir, view, (double)centerX, (double)footY, kWorldScale, 0,
+              0, 0, view.width, view.height, *g);
 }
 
 bool GmDevMercVisual_DrawPortrait(int cls, int lx, int ly, int lw, int lh, int style)
 {
     if (cls < 1 || cls > 4) return false;
-    unsigned char *sheet = LoadSheet(cls, ST_IDLE);
+    unsigned char *sheet = LoadSheet(cls, ST_IDLE, 0);
     if (!sheet) return false;
     drt::RGB565View view;
     if (!DRT_GetView(&view) || !view.valid()) return false;
@@ -888,9 +984,10 @@ bool GmDevMercVisual_DrawPortrait(int cls, int lx, int ly, int lw, int lh, int s
         // class-window portrait: idle d0 BUST crop (head + shoulders) so the
         // pretty-realism face / hair / armour detail stays readable in the card.
         int top = IdleTop(sheet);
-        int sx0 = kAnchorX - 60, sx1 = kAnchorX + 60;
+        const SheetGeom &ig = kGeom[ST_IDLE];
+        int sx0 = ig.ax - 60, sx1 = ig.ax + 60;
         int sy0 = top - 8; if (sy0 < 0) sy0 = 0;
-        int sy1 = sy0 + 120; if (sy1 > kCellH) sy1 = kCellH;
+        int sy1 = sy0 + 120; if (sy1 > ig.ch) sy1 = ig.ch;
         double sH = (double)availH / (double)(sy1 - sy0);
         double sW = (double)availW / (double)(sx1 - sx0);
         double s = sH < sW ? sH : sW;
@@ -903,6 +1000,9 @@ bool GmDevMercVisual_DrawPortrait(int cls, int lx, int ly, int lw, int lh, int s
     double sW = (double)availW / 192.0;
     double s = sH < sW ? sH : sW;
     double anchorY = (double)(y1 - inset + 2);
-    BlendCell(sheet, 0, view, anchorX, anchorY, s, 0, x0 + bw, y0 + bw, x1 - bw, y1 - bw);
+    // native origin (geom.ay) sits above the lowest boot; for the small full-body card
+    // anchor the boot line (old 362 row) to the card bottom so nothing is clipped.
+    anchorY += (362.0 - (double)kGeom[ST_IDLE].ay) * s;
+    BlendCell(sheet, 0, view, anchorX, anchorY, s, 0, x0 + bw, y0 + bw, x1 - bw, y1 - bw, kGeom[ST_IDLE]);
     return true;
 }
