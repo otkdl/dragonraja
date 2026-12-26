@@ -11,6 +11,7 @@
 
 #include "stdafx.h"
 #include "GmDevVisual.h"
+#include "GmDevMercVisual.h"
 #include "AutoPlayExtras.h"
 #include <Ddraw.h>
 #include <Math.h>
@@ -2155,6 +2156,13 @@ void h_DisplayNPC( LPCHARACTER ch, int shadow )
 	x -= Mapx;
 	y -= Mapy;
 	
+	
+	// task-128 (MERC-NEW-ART): original class artwork for the bar NPCs
+	// ("bar NPCs") and hired mercenary entities
+	// ("Merc-Warrior".."Merc-Rogue").  Draws its own soft shadow in the early
+	// shadow pass; falls through to the legacy NPC/MONSTER sprite when the
+	// gm_merc_*.rgba sheets are absent or the name does not match.
+	if( GmDevMercVisual_ShouldOverride(ch) ) { GmDevMercVisual_DrawNpc(ch, x, y, shadow); return; }
 	
 #ifdef _DEBUG
 	if(SysInfo.notconectserver)

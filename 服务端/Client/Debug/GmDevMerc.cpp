@@ -1,4 +1,4 @@
-﻿// GmDevMerc.cpp -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
+// GmDevMerc.cpp -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
 // hospital UI.  Since task-125 the player-facing windows (per-class bar window
 // + hospital window) are compiled in EVERY build; only the GM three-in-one
 // debug panel (/merc ui) is GM_DEV_BUILD / env-only.
@@ -33,6 +33,7 @@
 #include <vector>
 #include <map>
 #include "GmDevMerc.h"
+#include "GmDevMercVisual.h"
 #include "GmDevClient.h"
 #include "GmDevConfig.h"
 #include "dragon.h"
@@ -941,6 +942,8 @@ void RenderClass()
     const int x = kCwX, y = kCwY, w = kCwW;
 
     OrigFrameL(hdc, view, x, y, w, kCwH, std::string("独酌·") + c.cn + " · 佣兵酒吧", cls);
+    // task-128: new original class portrait (idle d0 of gm_merc_<class>_idle.rgba)
+    GmDevMercVisual_DrawPortrait(cls, x + w - 186, y + 64, 168, 196, 1);
 
     // identity block
     DrawMedallionL(hdc, view, x + 76, y + 108, 42, kEmblems[cls]);
@@ -1207,6 +1210,8 @@ void Render()
                 TextL(hdc, view, kLeftX + 12, y + 80, "点击此卡选择职业（尚无保存进度）", cMuted, false);
             }
         }
+        // task-128: new class card portrait (same new art as the in-world NPC)
+        GmDevMercVisual_DrawPortrait(i, kLeftX + kLeftW - 64, y + 8, 56, 106, 2);
     }
 
     // ---------- right: mercenary panel + hospital ----------
