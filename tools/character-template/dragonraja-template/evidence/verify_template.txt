@@ -1,4 +1,4 @@
-PASS 619 / FAIL 0 / NOTES 4
+PASS 655 / FAIL 0 / NOTES 4
 PASS A raw warrior_idle 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_walk 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_battle 768x768 RGBA 2359296B | 2359296
@@ -88,12 +88,14 @@ PASS B bar2 bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click
 PASS B battle foot/base anchor |err| <= 1.5 raw px | worst=0.50
 PASS B attack1 foot/base anchor |err| <= 1.5 raw px | worst=0.47
 PASS B attack2 foot/base anchor |err| <= 1.5 raw px | worst=0.49
-PASS B run foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.76
-PASS B run2 foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.49
-PASS B hurt foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.49
-PASS B hurt2 foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.50
-PASS B die1 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
-PASS B die2 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
+PASS B run foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.48
+PASS B run2 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.46
+PASS B hurt foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.50
+PASS B hurt2 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.45
+PASS B die1 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.49
+PASS B die2 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.46
+PASS B die1 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.49
+PASS B die2 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.46
 PASS B die3 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
 PASS B die4 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
 PASS B bottom anchor == 362 for all 352 cells | bad=0
@@ -104,13 +106,13 @@ PASS B idle1: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 
 PASS B idle2: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B idle3: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B die4: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
-PASS B run: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=68 {'L': 68, 'R': 59, 'T': 0, 'B': 0}
-PASS B run2: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=68 {'L': 68, 'R': 68, 'T': 0, 'B': 0}
-PASS B hurt: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=56 {'L': 56, 'R': 46, 'T': 0, 'B': 0}
-PASS B hurt2: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=77 {'L': 77, 'R': 49, 'T': 0, 'B': 0}
-PASS B die1: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=35 {'L': 26, 'R': 35, 'T': 0, 'B': 0}
-PASS B die2: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=67 {'L': 67, 'R': 28, 'T': 0, 'B': 0}
-PASS B die3: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=37 {'L': 37, 'R': 34, 'T': 0, 'B': 0}
+PASS B run: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=82 {'L': 82, 'R': 72, 'T': 0, 'B': 0}
+PASS B run2: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=86 {'L': 68, 'R': 86, 'T': 0, 'B': 0}
+PASS B hurt: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=46 {'L': 11, 'R': 46, 'T': 0, 'B': 0}
+PASS B hurt2: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=77 {'L': 77, 'R': 50, 'T': 0, 'B': 0}
+PASS B die1: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=43 {'L': 43, 'R': 34, 'T': 0, 'B': 0}
+PASS B die2: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=66 {'L': 64, 'R': 66, 'T': 0, 'B': 0}
+PASS B die3: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=61 {'L': 61, 'R': 48, 'T': 0, 'B': 0}
 PASS B walk: no alpha touches raw cell border (no cut; mage d5 shrunk to fit) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B battle: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=69 {'L': 23, 'R': 69, 'T': 0, 'B': 0}
 PASS B attack1: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=55 {'L': 55, 'R': 44, 'T': 0, 'B': 0}
@@ -605,6 +607,40 @@ PASS G2 warrior: bar/idle directional height ratios follow native SITDOWN law (x
 PASS G2 mage: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[0.98, 0.954, 0.874, 0.814, 0.683, 0.81, 0.866, 0.911] expect=[1.038, 0.974, 0.867, 0.76, 0.706, 0.76, 0.877, 0.995] maxdiff=0.084
 PASS G2 priest: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.048, 0.988, 0.855, 0.734, 0.71, 0.755, 0.876, 0.992] expect=[1.016, 0.974, 0.845, 0.706, 0.653, 0.696, 0.835, 0.974] maxdiff=0.059
 PASS G2 rogue: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.04, 0.981, 0.831, 0.764, 0.716, 0.767, 0.835, 0.965] expect=[1.016, 0.974, 0.845, 0.706, 0.653, 0.696, 0.835, 0.974] maxdiff=0.071
+PASS G3 warrior:run per-direction body height / template target in [0.92, 1.08] | 0.94-1.00
+PASS G3 warrior:run2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:hurt per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:hurt2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die1 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die3 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.84-1.00
+PASS G3 mage:run per-direction body height / template target in [0.92, 1.08] | 0.95-1.00
+PASS G3 mage:run2 per-direction body height / template target in [0.92, 1.08] | 0.94-1.00
+PASS G3 mage:hurt per-direction body height / template target in [0.92, 1.08] | 0.93-1.00
+PASS G3 mage:hurt2 per-direction body height / template target in [0.92, 1.08] | 0.97-1.00
+PASS G3 mage:die1 per-direction body height / template target in [0.92, 1.08] | 0.97-1.00
+PASS G3 mage:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 mage:die3 per-direction body height / template target in [0.92, 1.08] | 0.93-1.00
+PASS G3 mage:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.91-1.00
+PASS G3 priest:run per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:run2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:hurt per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:hurt2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die1 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die3 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.94-1.00
+PASS G3 rogue:run per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:run2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:hurt per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:hurt2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die1 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die3 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.90-1.00
+PASS G3 ext side-clip budget: no cell > 56 raw cols (~17px display; only 2 widest cells >48) | max=55 cols; clipped cells=103/256
+PASS G3 ext height ratio (all 256 ext cells): 0.843-1.004; ext clipped cells 103/256 (details in ext_meta.json)
 PASS H warrior: bust opaque card 168x196
 PASS H warrior: 2001 source idle exists | gm_merc_warrior_idle.rgba
 PASS H warrior: C++ loads bust via LoadBust (style==1)

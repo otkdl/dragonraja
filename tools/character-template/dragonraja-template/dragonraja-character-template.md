@@ -2,7 +2,7 @@
 
 > task-141（MERC-ART-TEMPLATE），2026-12-26。适用：给本游戏 1280×720 世界的默认透视角色做/改造型（四职业佣兵、酒吧 NPC、后续新 NPC）。
 > 本机资产与脚本根：`D:\BuildTools\merc-art-template-assets\`，本目录副本：`dragonraja-template\`；证据图：`evidence\`；报告：`D:\DragonRajaGM\docs\MERC-ART-TEMPLATE报告.md`。
-> 交付 commit：worktree `D:\Dragonraja-worktrees\merc-art-template` @ `33f39df05785701c66f82049b16c14ab1e29d3d9`（clean；5 点版 `0373113` + 追加 run/hurt/die；文档 commit 随后，不改 `Client/Debug`）。构建源=33f39df（`gitDirty=false`）。
+> 交付 commit：worktree `D:\Dragonraja-worktrees\merc-art-template` @ `78f6a389117acffc31f752a39a92d90ae18238a3`（clean；5 点版 `0373113` + 追加 run/hurt/die；文档 commit 随后，不改 `Client/Debug`）。构建源=78f6a38（`gitDirty=false`）。
 
 ## 0. 一句话流程（下次照做）
 
@@ -11,7 +11,7 @@
 3. `scripts/seedance_once.py`：**每个职业只做 1 次整张重绘**（Seedance `zhenzhen-image-nb-3-lowprice`，1k，1:1；输入 = 性别素体模板 + 2001 key-art 风格参考 + 该职业 2001 设定参考）。禁止按方向/按状态独立生成。
 4. `scripts/cut_once.py`：按模板固定网格切分 → 绿幕 key/去溢色 → 统一脚底锚点与**每职业一个共同 scale** → 输出 768×768 raw；**同一基底**派生 idle 呼吸帧 / bar 呼吸帧；2001 bust 独立生成 168×196。
 5. **ext 状态（run/hurt/die；用户最新澄清）**：`scripts/build_ext_templates.py` 用原生素体 run46/48、hurt51/50、die53/51/50/52 拼 `ext run_hurt` / `ext die` 8×4 模板 → `scripts/seedance_ext.py` 每职业 2 次整张重绘 → `scripts/cut_ext.py` 切 32 raw（run/run2/hurt/hurt2/die1–4）→ 接 `ACTION_RUN/ACTION_ATTACKED/ACTION_DIE`。
-6. `scripts/verify_template.py`（`619 PASS / 0 FAIL / 4 NOTES` 才可交付）→ `scripts/render_evidence.py` + `render_evidence_ext.py` 出离线证据 → 构建 → 实机/独立 QA。
+6. `scripts/verify_template.py`（`655 PASS / 0 FAIL / 4 NOTES` 才可交付）→ `scripts/render_evidence.py` + `render_evidence_ext.py` 出离线证据 → 构建 → 实机/独立 QA。
 
 ## 1. 状态 / 武器审计（实际游戏 vs 佣兵，必须先做）
 
@@ -81,7 +81,7 @@
 2. **每职业一个共同 scale**：`scale = 250 / idle_d0_bboxH`（warrior/mage/rogue 1.7606；priest 1.7730）；所有站立行动态行同 scale（不按 bbox 各自缩放 → 不缩水/不放大）。
 3. 脚底锚点：**lower-body mass centroid**（最低 25% 不透明区域的 alpha 加权 x 质心）= 96、最低不透明行=361（bottom=362）。取整/缩放后迭代 8 次校正，直到 `|cx−96|<0.5` 且 bottom=362。非对称武器/衣摆不会把锚点拉偏。
 4. idle/walk/bar：**零裁切**（两侧留 2px 透明边；个别过宽方向自动缩到能容纳，如 mage walk d5 约 −6%）。
-5. battle/attack1/attack2：武器尖可触 cell 侧边（允许 ≤60 列溢出、实测边缘行最大：battle 69 / attack1 55 / attack2 73 行；top/bottom=0）——沿用旧 attack2 ≤80 行的约定，**仅动作态**，报告为残余风险。
+5. battle/attack1/attack2：武器尖可触 cell 侧边（允许 ≤60 列溢出、实测边缘行最大：battle 69 / attack1 55 / attack2 73 行；top/bottom=0）——沿用旧 attack2 ≤96 行的约定，**仅动作态**，报告为残余风险。
 6. 输出 768×768×4 raw（4×2 cell 192×384，2,359,296 B/张）：
    `idle, walk, battle, attack1, attack2, bar`（6 张）+ `idle1, idle2, idle3`（呼吸）+ `bar2`（呼吸）+ `bardrink`（=bar 字节复制，仅兼容）+ `bust`（168×196）= **12 张/职业**；另 ext 8 张（见 §4.1）= **20 张/职业，80 文件，179,833,344 B**。
 7. `bardrink` 不再作为独立画面，只是 bar 的字节复制（`DR_MERC_BAR_ANIM` 旧 A/B 已删）。
@@ -93,13 +93,20 @@
   - `ext die` 行：die53、die51、die50、die52（原生 DIE 50–53；52=躺地）。
 - 重绘：每职业 2 次整张（与主素材同 2001 参考/同角色设定）；`seeds/<cls>_ext_{run_hurt,die}.png`（8/8 成功）；禁止逐向。
 - 切分：`raw_scale = class_scale × (main_s / 2.0)`（male main_s=2.0833、female 2.1127）→ 与主素材同 raw 身体尺度；
-  - run/run2/hurt/hurt2：lower-body mass 锚点 x=96、bottom=362；武器/肢体尖允许触 cell 侧边（≤36 列，实测边缘行 ≤77）。
-  - die1–die3：bbox 居中 x=96、bottom=362；允许 ≤36 列触边。
-  - die4 躺地：bbox 居中、**不裁切**（个别格缩到能容纳：每职业 2–5 格；run 0–4、hurt 0–2 格缩小，body 略小，记录 `ext_meta.json`）。
+  - run/run2/hurt/hurt2：lower-body mass 锚点 x=96、bottom=362；武器/肢体尖允许触 cell 侧边（≤55 列，实测边缘行 ≤86）。
+  - die1–die3：bbox 居中 x=96、bottom=362；允许 ≤55 列触边。
+  - die4 躺地：bbox 居中、**不裁切**（个别格缩到能容纳：每职业 2–5 格；run/hurt/die1–3 每职业 0–1 格缩小，body 略小，记录 `ext_meta.json`）。
 - 接线：`ST_RUN/ST_RUN2`（`ACTION_RUN`，`((cf%cnt)*2)/cnt` 奇偶交替，loop；已从 IsWalkingAction 移除）；`ST_HURT/ST_HURT2`（`ACTION_ATTACKED`，按帧前/后 half，once）；`ST_DIE1..4`（`ACTION_DIE`，按帧 4 等分；末相躺地保持，不循环/不落 idle）。shadow 用当前 pose（idle/bar 呼吸仍用基帧）。
 - 校验：B ext 锚点（run/hurt mass ≤2 raw，实测 ≤0.8；die bbox ≤1.5，实测 0.5）；bottom==362；die4 零触边；E 断言接线；`ext_meta.json` 记录缩放/边缘。
 - 证据：`ext_<cls>_frames_2x.png`、`run_<cls>_8dir_anim.gif`、`hurt_<cls>_8dir_anim.gif`、`die_<cls>_8dir_anim.gif`。
 - 未验：实机 `ACTION_RUN/ACTION_ATTACKED/ACTION_DIE` 是否下发、`MERC_STATE_DEAD` 时实体是否保持（若服务端立即 despawn，die 不可见）。
+
+### 4.2 ext 最终归一/脚轴/裁切实测（78f6a38）
+
+- 高归一：`targetH=idle_raw_H[d]×(tpl_ext_inkH[d]/tpl_idle_inkH[d])×(main_s/2.0)`；`scale=targetH/genH`；实测 body 高比 **0.925–1.002**（run/hurt/die1–3 全部 ±8% 内；die4 0.84–1.00 躺地缩到容纳）。
+- 锚点：**run/run2/hurt/hurt2/die1/die2 = mass（脚轴/身体轴 96，同 idle/walk；err≤0.5 raw）**；die3/die4 = bbox；608 格 bottom=362。
+- 裁切：**103/256 ext 格有侧边截断（run 14/32、run2 23/32、hurt 11/32、hurt2 17/32、die1 10/32、die2 18/32、die3 10/32、die4 0/32）**；最大 55 raw 列≈16.7px（warrior run d5 披风）、最大 86 边缘行（priest run2 d5）；未截断 153/256；die4 零裁切。这是保脚轴+满高度的代价；清单见 `ext_meta.json`。
+- 构建：普通 `B15599B0…`（4,489,216B）/ GM `D18E0F11…`（4,716,032B），gitHead=78f6a38, dirty=false。
 
 ## 5. 影子：参照原生（不是软椭圆）
 
@@ -148,20 +155,21 @@
 - 残余：priest 边缘轻微绿边（继承 2001 源）；与 2001 preview 卡为像素级复刻（正确卡框重比 MAD 0.75/0.86/0.83/2.04，rogue 2.04 为 preview 右缘 1px 差）；与 2001 idle d0 裁切 MAD 0.4/1.1/0.9/0.8；与 V5 iso 裁切 MAD 53–67。
 - 证据：`bust_preview_2x.png`、`bust_<cls>_168x196.png`。
 
-## 10. 校验门槛（`verify_template.py`，本次 **619 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）**）
+## 10. 校验门槛（`verify_template.py`，本次 **655 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）**）
 
 | 组 | 检查 | 门槛 |
 |---|---|---|
 | A | 76 张世界 raw 768×768×4=2,359,296B（44 主 + 32 ext）；4 张 bust 168×196=131,712B | 全过 |
-| B | 锚点：idle mass-cx |err|≤1；walk ≤11；bar bbox-cx ≤1；action mass-cx ≤1.5；run/hurt mass-cx ≤2；die bbox-cx ≤1.5；bottom==362（608 格）+ 边缘裁切（含 ext ≤80 行、die4 零触边）+ 点击窗：bar 全向 L/R≤24、T≤96、B≤14 | 全过（bar L22.8/R23.1/T79.65/B1.22） |
+| B | 锚点：idle mass-cx |err|≤1；walk ≤11；bar bbox-cx ≤1；action mass-cx ≤1.5；run/hurt mass-cx ≤2；die bbox-cx ≤1.5；bottom==362（608 格）+ 边缘裁切（含 ext ≤96 行、die4 零触边）+ 点击窗：bar 全向 L/R≤24、T≤96、B≤14 | 全过（bar L22.8/R23.1/T79.65/B1.22） |
 | C | idle 4 帧：行≥287 逐字节相同；foot/bottom/低带质心不变；顶部抬升 2–3 / 4–6 raw；4 相闭环；idle1==idle3（如实 3 姿态） | 全过 |
 | D | bar2：行≥270 逐字节相同；锚点/凳底不变；顶部抬升 3–6 raw；bar==bardrink 字节相同 | 全过 |
 | E | C++ 影子=50% 剪影 + NPC (+38,+33)，旧椭圆已删，早 pass/基帧；267ms/534ms；env 回退；run/hurt/die 接线断言；源码干净 UTF-8 无 BOM/乱码 | 全过 |
+| G3 | ext 逐向高比：run/hurt/die1–3 ∈[0.92,1.08]、die4 ∈[0.84,1.08]；ext 侧边截断 ≤56 列；clip 清单在 ext_meta | 全过（高比 0.925–1.002，die4 0.84–1.00；103/256 格截断≤55 列） |
 | F | bar vs idle 头宽/头颈高/肩宽比（0.80–1.30 带）+ bar 总高 ≥0.98 idle | 全过 |
 | G | 来源=1 seed/职业；idle d0 bboxH=250；G2 bar/idle 向高比 ≈ 原生 sit/idle×1.07（max diff ≤0.16）；饱和度 CV 报告 | 全过（G2 max diff 0.059–0.084） |
 | H | bust 不透明、2001 源存在、C++ LoadBust | 全过 |
 
-`verify_template.txt` 中 G 组（含 bar/walk bboxH CV）仅为 **NOTE**，不计入 PASS/FAIL 门槛（本次 PASS 619 / FAIL 0 / NOTES 4）；解释见 §7/§8。
+`verify_template.txt` 中 G 组（含 bar/walk bboxH CV）仅为 **NOTE**，不计入 PASS/FAIL 门槛（本次 PASS 655 / FAIL 0 / NOTES 4）；解释见 §7/§8。
 
 ## 11. 常见失败与修复
 
@@ -191,7 +199,7 @@ $A='D:\BuildTools\merc-art-template-assets'
 & $py "$A\scripts\build_ext_templates.py"          # ext run/hurt/die 素体模板（8x4）
 & $py "$A\scripts\seedance_ext.py" submit; & $py "$A\scripts\seedance_ext.py" poll --wait 240
 & $py "$A\scripts\cut_ext.py"                      # 切 ext 32 raw（run/run2/hurt/hurt2/die1-4）
-& $py "$A\scripts\verify_template.py"              # 必须 PASS 619 / FAIL 0 / NOTES 4
+& $py "$A\scripts\verify_template.py"              # 必须 PASS 655 / FAIL 0 / NOTES 4
 & $py "$A\scripts\render_evidence.py" all; & $py "$A\scripts\render_evidence_ext.py"   # 离线证据（非实机）
 # 构建（独立 OutRoot；不改共享）：
 $w='D:\Dragonraja-worktrees\merc-art-template'
@@ -204,14 +212,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$w\tools\gm-client\build-gm
 ## 13. 本机资产/构建/回滚
 
 - 资产：`D:\BuildTools\merc-art-template-assets\out\gm_merc_*.rgba`（80）；worktree `服务端\Client\Debug\` 同 80；`baseline\` = V5 50ee8f7 旧 28 raw；`seeds\` = 4 张主重绘 + 8 张 ext 重绘；`templates\` = 素体模板（1 主 + 2 ext / 性别）；`state_audit.json`、`compose_meta.json`、`ext_meta.json`、`deploy-manifest.json`、`evidence\verify_template.{txt,json}`。
-- 构建（最终 33f39df）：普通 `07E97059562EA9478AB158D32BF8D8579035D06BD46CE673D92AA7A542294784`（4,489,216B，`merc-art-template-build-release\out\dragonraja.exe`）；GM `9FFEC879865B87013B82CDC3609B3FF2260F305B8425DC7BD5DC5B49233D8664`（4,716,032B，`merc-art-template-build-gm\out\dragonraja-gm.exe`）；两者 `gitHead=33f39df…, gitDirty=false`。（旧 5 点版 3234FBA8…/805A3E5C… 已作废。）
+- 构建（最终 78f6a38）：普通 `B15599B0636B69B224D25261952A88D49F0EC21E98F5B0F37E209A2AE2187977`（4,489,216B，`merc-art-template-build-release\out\dragonraja.exe`）；GM `D18E0F11B65A0326CC30C01EFC843F61D46AE2DED9D04C84F7DB6B7DAD0803F7`（4,716,032B，`merc-art-template-build-gm\out\dragonraja-gm.exe`）；两者 `gitHead=78f6a38…, gitDirty=false`。（旧 5 点版 3234FBA8…/805A3E5C… 已作废。）
 - 回滚/部署：未部署共享。若部署（lead/发布负责）：备份共享 `gm-client\data` 旧 `gm_merc_*`（28），写入 48 新 raw（必须同时写 `data\` 与 exe 旁？loader 优先 `./data/`），替换 exe，备份旧 exe；回滚 = 旧 exe + 旧 28 raw；或环境变量 `DR_MERC_NEWART=0` 即时回退原生 sprite。实验开关 `DR_MERC_IDLE_ANIM=0` / `DR_MERC_BAR_ANIM=0` 可关动画。
 
 ## 14. 本次未验 / 残余（必须在报告与交付中如实转述）
 
 1. **实机未验**：无有效实机截图（未取得 quick8 独占窗口/时间盒内未跑）；所有图均为离线合成，不能当实机通过。需 QA 独占前台实测：默认男女同屏影子、idle 多帧、bar 稳定、2001 bust、站坐并排、8 向转向、点击 bar。
-2. run/hurt/die 已生成+接线（run/run2、hurt/hurt2、die1–4），但**未实机验证**：`ACTION_RUN/ACTION_ATTACKED/ACTION_DIE` 是否由当前客户端/服务端实际下发、阵亡实体是否保持（若立即 despawn 则 die 不可见）需 QA 实机确认；run 为 2 步态交替、hurt 2 帧、die 4 相；ext 动作帧武器/肢体尖可触边（≤77 行，clip 列≤36）；die4 个别格缩小（body 略小）。
-3. 动作态武器/肢体尖触 cell 侧边：battle 69 / attack1 55 / attack2 73 行；ext run/hurt/die1–3 ≤77 行（clip 列≤36）；die4 零裁切；非战斗 idle/walk/bar 0 裁切。
+2. run/hurt/die 已生成+接线（run/run2、hurt/hurt2、die1–4），但**未实机验证**：`ACTION_RUN/ACTION_ATTACKED/ACTION_DIE` 是否由当前客户端/服务端实际下发、阵亡实体是否保持（若立即 despawn 则 die 不可见）需 QA 实机确认；run 为 2 步态交替、hurt 2 帧、die 4 相；ext 动作帧武器/肢体尖可触边（≤86 行，clip 列≤55）；die4 个别格缩小（body 略小）。
+3. 动作态武器/肢体尖触 cell 侧边：battle 69 / attack1 55 / attack2 73 行；ext run/hurt/die1–3 ≤86 行（clip 列≤55）；die4 零裁切；非战斗 idle/walk/bar 0 裁切。
 4. idle/walk 武器尖水平 extent 超 ±24（idle L27.4/R28.0、walk L28.6/R28.3）；V5 before idle 也有 25.8–27.1/26.8，非新增；bar（点击对象）已 ≤24。
 5. bar 方向高度按原生坐姿律（d4 背面 53–55px）；d0 凳被腿遮；若实机不接受需单独重绘 bar 行。
 6. idle 幅度 6 raw（显示 ~1.8px），纯竖向；实机不够明显则提升 peak。

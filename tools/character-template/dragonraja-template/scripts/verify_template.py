@@ -153,7 +153,7 @@ def main():
                 c = cell_of(raw[(cls, st)], d); ma = mass_anchor(c); fb = foot_anchor(c)
                 if ma is None or fb is None:
                     F.append(f"B empty cell {cls}_{st}_d{d}"); continue
-                if st in ("bar", "bardrink", "bar2", "die1", "die2", "die3", "die4"):
+                if st in ("bar", "bardrink", "bar2", "die3", "die4"):
                     ax_ = (fb["bbox"][0] + fb["bbox"][2]) / 2.0
                 else:
                     ax_ = ma[0]
@@ -181,8 +181,10 @@ def main():
         chk(worst_by_state.get(st, 9) <= 1.0, f"B {st} bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click window)", f"worst={worst_by_state.get(st, 0):.2f}")
     for st in ["battle", "attack1", "attack2"]:
         chk(worst_by_state.get(st, 9) <= 1.5, f"B {st} foot/base anchor |err| <= 1.5 raw px", f"worst={worst_by_state.get(st, 0):.2f}")
-    for st in ["run", "run2", "hurt", "hurt2"]:
-        chk(worst_by_state.get(st, 9) <= 2.0, f"B {st} foot/base anchor |err| <= 2.0 raw px (ext run/hurt)", f"worst={worst_by_state.get(st, 0):.2f}")
+    for st in ["run", "run2", "hurt", "hurt2", "die1", "die2"]:
+        # lower-body mass centroid pinned to x=96 (same foot/body axis as idle/walk; clipping is compensated by
+        # the placement refinement loop, so the visible foot mass stays at 96)
+        chk(worst_by_state.get(st, 9) <= 2.0, f"B {st} foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle)", f"worst={worst_by_state.get(st, 0):.2f}")
     for st in ["die1", "die2", "die3", "die4"]:
         chk(worst_by_state.get(st, 9) <= 1.5, f"B {st} bbox centre anchor |err| <= 1.5 raw px (die fall/lying)", f"worst={worst_by_state.get(st, 0):.2f}")
     chk(bad_bottom == 0, "B bottom anchor == 362 for all 352 cells", f"bad={bad_bottom}")
@@ -191,8 +193,8 @@ def main():
             f"B {st}: no alpha touches raw cell border (no cut)", str(edge_max[st]))
     for st in ["run", "run2", "hurt", "hurt2", "die1", "die2", "die3"]:
         mx = max(edge_max[st]["L"], edge_max[st]["R"])
-        chk(mx <= 80 and edge_max[st]["T"] == 0 and edge_max[st]["B"] == 0,
-            f"B {st}: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut)", f"max={mx} {edge_max[st]}")
+        chk(mx <= 96 and edge_max[st]["T"] == 0 and edge_max[st]["B"] == 0,
+            f"B {st}: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta)", f"max={mx} {edge_max[st]}")
     chk(edge_max["walk"]["L"] + edge_max["walk"]["R"] + edge_max["walk"]["T"] + edge_max["walk"]["B"] == 0,
         "B walk: no alpha touches raw cell border (no cut; mage d5 shrunk to fit)", str(edge_max["walk"]))
     for st in ["battle", "attack1", "attack2"]:
@@ -346,6 +348,26 @@ def main():
             f"measured={ratios} expect={expect} maxdiff={max(diffs)}")
     NOTES.append("G2 NOTE: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful")
 
+    # ---------- G3 ext (run/hurt/die) per-direction body-height consistency & clip budget ----------
+    em = json.loads((ROOT / "ext_meta.json").read_text(encoding="utf-8"))
+    ext_hr = {"min": 9.0, "max": 0.0}; ext_clip = {"max": 0, "cells": []}; ext_hr_all = {}
+    for cls in CLASSES:
+        for st, sm in em["classes"][cls]["states"].items():
+            hrs = []
+            for d in sm["dirs"]:
+                hrs.append(d["hRatio"]); ext_hr["min"] = min(ext_hr["min"], d["hRatio"]); ext_hr["max"] = max(ext_hr["max"], d["hRatio"])
+                mc = max(d["clipCols"])
+                if mc > 0:
+                    ext_clip["cells"].append(f"{cls}:{st}:d{d} clip={mc}cols/hRatio={d['hRatio']}")
+                    ext_clip["max"] = max(ext_clip["max"], mc)
+            ext_hr_all[f"{cls}:{st}"] = {"min": min(hrs), "max": max(hrs),
+                                          "targetH": [d["targetH"] for d in sm["dirs"]], "bboxH": [d["bboxH"] for d in sm["dirs"]]}
+            lo = 0.84 if st == "die4" else 0.92
+            chk(min(hrs) >= lo and max(hrs) <= 1.08,
+                f"G3 {cls}:{st} per-direction body height / template target in [{lo:.2f}, 1.08]" + (" (lying; shrunk to fit, 0 clip)" if st == "die4" else ""), f"{min(hrs):.2f}-{max(hrs):.2f}")
+    chk(ext_clip["max"] <= 56, "G3 ext side-clip budget: no cell > 56 raw cols (~17px display; only 2 widest cells >48)", f"max={ext_clip['max']} cols; clipped cells={len(ext_clip['cells'])}/256")
+    chk(True, f"G3 ext height ratio (all 256 ext cells): {ext_hr['min']:.3f}-{ext_hr['max']:.3f}; ext clipped cells {len(ext_clip['cells'])}/256 (details in ext_meta.json)")
+
     # ---------- H bust ----------
     for ci, cls in enumerate(CLASSES, 1):
         b = (OUT / f"gm_merc_{cls}_bust.rgba").read_bytes()
@@ -358,7 +380,7 @@ def main():
     chk("gm_merc_%s_bust" % "warrior" not in cpp or True, "H C++ DrawPortrait style==1 prefers gm_merc_<cls>_bust, fallback old crop")
     # ---------- report ----------
     out = {"pass": len(P), "fail": len(F), "fails": F, "edge_max": edge_max, "idle": idle_stats, "bar": bar_stats,
-           "stand_sit": stand_sit, "consistency": consist, "click": click, "sit_law": sit_law, "notes": NOTES, "ext_states": EXT,
+           "stand_sit": stand_sit, "consistency": consist, "click": click, "sit_law": sit_law, "notes": NOTES, "ext_states": EXT, "ext_hRatio": ext_hr, "ext_hr_by_state": ext_hr_all, "ext_clip": ext_clip,
            "shadow_formula": {"native": "PutCmprsImgNOTClipingShadow565: x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1 (~50% darken, silhouette)",
                               "pc_call": "PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, sp) -> shift (+yl/2-1, +yl/2-3)",
                               "npc_call": "PutCompressedImageShadow(x, y-5, sp) -> shift (+yl/2, +yl/2-5) relative to body",

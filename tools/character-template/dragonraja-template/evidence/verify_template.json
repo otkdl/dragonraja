@@ -1,5 +1,5 @@
 {
- "pass": 619,
+ "pass": 655,
  "fail": 0,
  "fails": [],
  "edge_max": {
@@ -70,44 +70,44 @@
    "B": 0
   },
   "run": {
-   "L": 68,
-   "R": 59,
+   "L": 82,
+   "R": 72,
    "T": 0,
    "B": 0
   },
   "run2": {
    "L": 68,
-   "R": 68,
+   "R": 86,
    "T": 0,
    "B": 0
   },
   "hurt": {
-   "L": 56,
+   "L": 11,
    "R": 46,
    "T": 0,
    "B": 0
   },
   "hurt2": {
    "L": 77,
-   "R": 49,
+   "R": 50,
    "T": 0,
    "B": 0
   },
   "die1": {
-   "L": 26,
-   "R": 35,
+   "L": 43,
+   "R": 34,
    "T": 0,
    "B": 0
   },
   "die2": {
-   "L": 67,
-   "R": 28,
+   "L": 64,
+   "R": 66,
    "T": 0,
    "B": 0
   },
   "die3": {
-   "L": 37,
-   "R": 34,
+   "L": 61,
+   "R": 48,
    "T": 0,
    "B": 0
   },
@@ -1287,58 +1287,58 @@
   "run": {
    "L": 29.18,
    "R": 29.18,
-   "T": 95.15,
-   "B": 1.52,
+   "T": 85.73,
+   "B": 6.08,
    "worst": "mage d6"
   },
   "run2": {
    "L": 29.18,
    "R": 29.18,
-   "T": 82.38,
+   "T": 87.25,
    "B": 0.91,
-   "worst": "priest d4"
+   "worst": "mage d4"
   },
   "hurt": {
    "L": 29.18,
    "R": 29.18,
-   "T": 84.82,
+   "T": 76.3,
    "B": 0.91,
-   "worst": "warrior d6"
+   "worst": "mage d4"
   },
   "hurt2": {
    "L": 29.18,
    "R": 29.18,
-   "T": 81.47,
+   "T": 82.08,
    "B": 2.43,
    "worst": "priest d5"
   },
   "die1": {
    "L": 29.18,
    "R": 29.18,
-   "T": 82.38,
-   "B": 1.22,
+   "T": 77.82,
+   "B": 1.82,
    "worst": "priest d6"
   },
   "die2": {
    "L": 29.18,
    "R": 29.18,
-   "T": 81.17,
+   "T": 76.3,
    "B": 0.91,
-   "worst": "priest d0"
+   "worst": "mage d4"
   },
   "die3": {
    "L": 29.18,
    "R": 29.18,
-   "T": 85.42,
-   "B": 0.91,
-   "worst": "priest d0"
+   "T": 82.08,
+   "B": 5.17,
+   "worst": "priest d4"
   },
   "die4": {
    "L": 28.58,
    "R": 28.58,
-   "T": 52.59,
-   "B": 4.56,
-   "worst": "priest d4"
+   "T": 48.03,
+   "B": 5.78,
+   "worst": "priest d1"
   }
  },
  "sit_law": {
@@ -1451,6 +1451,888 @@
   "die3",
   "die4"
  ],
+ "ext_hRatio": {
+  "min": 0.843,
+  "max": 1.004
+ },
+ "ext_hr_by_state": {
+  "warrior:run": {
+   "min": 0.943,
+   "max": 1.002,
+   "targetH": [
+    234.0,
+    231.5,
+    231.1,
+    233.1,
+    262.1,
+    247.2,
+    210.0,
+    219.5
+   ],
+   "bboxH": [
+    234,
+    232,
+    231,
+    233,
+    262,
+    233,
+    210,
+    219
+   ]
+  },
+  "warrior:run2": {
+   "min": 0.998,
+   "max": 1.002,
+   "targetH": [
+    226.4,
+    213.1,
+    234.7,
+    258.6,
+    265.7,
+    239.8,
+    213.7,
+    223.2
+   ],
+   "bboxH": [
+    226,
+    213,
+    235,
+    259,
+    266,
+    240,
+    214,
+    223
+   ]
+  },
+  "warrior:hurt": {
+   "min": 0.999,
+   "max": 1.002,
+   "targetH": [
+    241.5,
+    224.2,
+    212.7,
+    207.6,
+    232.5,
+    243.5,
+    243.7,
+    226.9
+   ],
+   "bboxH": [
+    242,
+    224,
+    213,
+    208,
+    233,
+    244,
+    244,
+    227
+   ]
+  },
+  "warrior:hurt2": {
+   "min": 0.997,
+   "max": 1.0,
+   "targetH": [
+    249.1,
+    224.2,
+    198.1,
+    182.1,
+    225.1,
+    250.9,
+    243.7,
+    234.4
+   ],
+   "bboxH": [
+    249,
+    224,
+    198,
+    182,
+    225,
+    251,
+    243,
+    234
+   ]
+  },
+  "warrior:die1": {
+   "min": 0.996,
+   "max": 1.002,
+   "targetH": [
+    218.9,
+    231.5,
+    234.7,
+    240.4,
+    236.2,
+    239.8,
+    240.0,
+    230.7
+   ],
+   "bboxH": [
+    219,
+    232,
+    235,
+    240,
+    236,
+    240,
+    239,
+    231
+   ]
+  },
+  "warrior:die2": {
+   "min": 0.999,
+   "max": 1.002,
+   "targetH": [
+    241.5,
+    224.2,
+    212.7,
+    207.6,
+    232.5,
+    243.5,
+    243.7,
+    226.9
+   ],
+   "bboxH": [
+    242,
+    224,
+    213,
+    208,
+    233,
+    244,
+    244,
+    227
+   ]
+  },
+  "warrior:die3": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    249.1,
+    224.2,
+    198.1,
+    182.1,
+    225.1,
+    250.9,
+    243.7,
+    234.4
+   ],
+   "bboxH": [
+    249,
+    224,
+    198,
+    182,
+    225,
+    251,
+    244,
+    234
+   ]
+  },
+  "warrior:die4": {
+   "min": 0.843,
+   "max": 1.002,
+   "targetH": [
+    154.7,
+    158.0,
+    128.4,
+    134.8,
+    143.9,
+    129.1,
+    116.2,
+    119.0
+   ],
+   "bboxH": [
+    155,
+    158,
+    114,
+    129,
+    144,
+    129,
+    98,
+    114
+   ]
+  },
+  "mage:run": {
+   "min": 0.947,
+   "max": 1.002,
+   "targetH": [
+    234.0,
+    237.9,
+    227.4,
+    233.1,
+    283.0,
+    247.2,
+    206.5,
+    216.0
+   ],
+   "bboxH": [
+    234,
+    231,
+    227,
+    233,
+    283,
+    234,
+    207,
+    216
+   ]
+  },
+  "mage:run2": {
+   "min": 0.94,
+   "max": 1.002,
+   "targetH": [
+    226.4,
+    219.0,
+    231.0,
+    258.6,
+    287.0,
+    239.8,
+    210.2,
+    219.6
+   ],
+   "bboxH": [
+    226,
+    219,
+    230,
+    243,
+    287,
+    240,
+    207,
+    220
+   ]
+  },
+  "mage:hurt": {
+   "min": 0.926,
+   "max": 1.002,
+   "targetH": [
+    241.5,
+    230.3,
+    209.3,
+    207.6,
+    251.1,
+    243.5,
+    239.7,
+    223.3
+   ],
+   "bboxH": [
+    242,
+    230,
+    209,
+    208,
+    251,
+    244,
+    222,
+    222
+   ]
+  },
+  "mage:hurt2": {
+   "min": 0.972,
+   "max": 1.002,
+   "targetH": [
+    249.1,
+    230.3,
+    194.9,
+    182.1,
+    243.2,
+    250.9,
+    239.7,
+    230.6
+   ],
+   "bboxH": [
+    249,
+    230,
+    195,
+    182,
+    243,
+    251,
+    233,
+    231
+   ]
+  },
+  "mage:die1": {
+   "min": 0.971,
+   "max": 1.001,
+   "targetH": [
+    218.9,
+    237.9,
+    231.0,
+    240.4,
+    255.1,
+    239.8,
+    236.0,
+    227.0
+   ],
+   "bboxH": [
+    219,
+    231,
+    231,
+    240,
+    255,
+    240,
+    236,
+    227
+   ]
+  },
+  "mage:die2": {
+   "min": 0.998,
+   "max": 1.002,
+   "targetH": [
+    241.5,
+    230.3,
+    209.3,
+    207.6,
+    251.1,
+    243.5,
+    239.7,
+    223.3
+   ],
+   "bboxH": [
+    242,
+    230,
+    209,
+    208,
+    251,
+    244,
+    240,
+    223
+   ]
+  },
+  "mage:die3": {
+   "min": 0.925,
+   "max": 1.002,
+   "targetH": [
+    249.1,
+    230.3,
+    194.9,
+    182.1,
+    243.2,
+    250.9,
+    239.7,
+    230.6
+   ],
+   "bboxH": [
+    249,
+    230,
+    195,
+    182,
+    225,
+    251,
+    240,
+    231
+   ]
+  },
+  "mage:die4": {
+   "min": 0.91,
+   "max": 1.002,
+   "targetH": [
+    154.7,
+    162.4,
+    126.3,
+    134.8,
+    155.5,
+    129.1,
+    114.3,
+    117.1
+   ],
+   "bboxH": [
+    155,
+    150,
+    115,
+    127,
+    155,
+    129,
+    111,
+    117
+   ]
+  },
+  "priest:run": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    231.3,
+    232.5,
+    225.1,
+    259.6,
+    272.1,
+    252.7,
+    205.1,
+    219.7
+   ],
+   "bboxH": [
+    231,
+    232,
+    225,
+    260,
+    272,
+    253,
+    205,
+    220
+   ]
+  },
+  "priest:run2": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    231.3,
+    221.2,
+    232.5,
+    283.6,
+    283.7,
+    252.7,
+    201.4,
+    212.3
+   ],
+   "bboxH": [
+    231,
+    221,
+    232,
+    284,
+    284,
+    253,
+    201,
+    212
+   ]
+  },
+  "priest:hurt": {
+   "min": 0.998,
+   "max": 1.002,
+   "targetH": [
+    235.2,
+    228.7,
+    206.6,
+    215.7,
+    225.4,
+    229.7,
+    223.4,
+    216.0
+   ],
+   "bboxH": [
+    235,
+    229,
+    207,
+    216,
+    225,
+    230,
+    223,
+    216
+   ]
+  },
+  "priest:hurt2": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    269.9,
+    254.9,
+    210.3,
+    195.7,
+    190.4,
+    218.2,
+    219.7,
+    230.9
+   ],
+   "bboxH": [
+    270,
+    255,
+    210,
+    196,
+    190,
+    218,
+    220,
+    231
+   ]
+  },
+  "priest:die1": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    246.7,
+    247.5,
+    239.8,
+    255.6,
+    237.1,
+    245.0,
+    241.7,
+    245.8
+   ],
+   "bboxH": [
+    247,
+    247,
+    240,
+    256,
+    237,
+    245,
+    242,
+    246
+   ]
+  },
+  "priest:die2": {
+   "min": 0.997,
+   "max": 1.002,
+   "targetH": [
+    235.2,
+    228.7,
+    206.6,
+    215.7,
+    225.4,
+    229.7,
+    223.4,
+    216.0
+   ],
+   "bboxH": [
+    235,
+    228,
+    207,
+    216,
+    225,
+    230,
+    223,
+    216
+   ]
+  },
+  "priest:die3": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    269.9,
+    254.9,
+    210.3,
+    195.7,
+    190.4,
+    218.2,
+    219.7,
+    230.9
+   ],
+   "bboxH": [
+    270,
+    255,
+    210,
+    196,
+    190,
+    218,
+    220,
+    231
+   ]
+  },
+  "priest:die4": {
+   "min": 0.944,
+   "max": 1.002,
+   "targetH": [
+    146.5,
+    135.0,
+    121.8,
+    139.8,
+    155.5,
+    137.8,
+    128.2,
+    119.2
+   ],
+   "bboxH": [
+    146,
+    135,
+    122,
+    132,
+    155,
+    138,
+    128,
+    119
+   ]
+  },
+  "rogue:run": {
+   "min": 0.998,
+   "max": 1.002,
+   "targetH": [
+    231.3,
+    237.1,
+    230.5,
+    246.6,
+    261.9,
+    247.4,
+    213.0,
+    227.8
+   ],
+   "bboxH": [
+    231,
+    237,
+    231,
+    247,
+    262,
+    247,
+    213,
+    228
+   ]
+  },
+  "rogue:run2": {
+   "min": 0.998,
+   "max": 1.002,
+   "targetH": [
+    231.3,
+    225.6,
+    238.1,
+    269.3,
+    273.1,
+    247.4,
+    209.2,
+    220.1
+   ],
+   "bboxH": [
+    231,
+    226,
+    238,
+    269,
+    273,
+    247,
+    209,
+    220
+   ]
+  },
+  "rogue:hurt": {
+   "min": 0.996,
+   "max": 1.002,
+   "targetH": [
+    235.2,
+    233.2,
+    211.6,
+    204.9,
+    217.0,
+    224.9,
+    232.0,
+    223.9
+   ],
+   "bboxH": [
+    235,
+    233,
+    212,
+    205,
+    217,
+    225,
+    231,
+    224
+   ]
+  },
+  "rogue:hurt2": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    269.9,
+    260.0,
+    215.4,
+    185.9,
+    183.3,
+    213.7,
+    228.2,
+    239.4
+   ],
+   "bboxH": [
+    270,
+    260,
+    215,
+    186,
+    183,
+    214,
+    228,
+    239
+   ]
+  },
+  "rogue:die1": {
+   "min": 0.999,
+   "max": 1.001,
+   "targetH": [
+    246.7,
+    252.4,
+    245.6,
+    242.8,
+    228.2,
+    239.9,
+    251.0,
+    254.8
+   ],
+   "bboxH": [
+    247,
+    252,
+    246,
+    243,
+    228,
+    240,
+    251,
+    255
+   ]
+  },
+  "rogue:die2": {
+   "min": 0.999,
+   "max": 1.002,
+   "targetH": [
+    235.2,
+    233.2,
+    211.6,
+    204.9,
+    217.0,
+    224.9,
+    232.0,
+    223.9
+   ],
+   "bboxH": [
+    235,
+    233,
+    212,
+    205,
+    217,
+    225,
+    232,
+    224
+   ]
+  },
+  "rogue:die3": {
+   "min": 0.998,
+   "max": 1.001,
+   "targetH": [
+    269.9,
+    260.0,
+    215.4,
+    185.9,
+    183.3,
+    213.7,
+    228.2,
+    239.4
+   ],
+   "bboxH": [
+    270,
+    260,
+    215,
+    186,
+    183,
+    214,
+    228,
+    239
+   ]
+  },
+  "rogue:die4": {
+   "min": 0.895,
+   "max": 1.004,
+   "targetH": [
+    146.5,
+    137.7,
+    124.7,
+    132.8,
+    149.7,
+    135.0,
+    133.1,
+    123.5
+   ],
+   "bboxH": [
+    146,
+    138,
+    123,
+    133,
+    134,
+    135,
+    125,
+    124
+   ]
+  }
+ },
+ "ext_clip": {
+  "max": 55,
+  "cells": [
+   "warrior:run:d{'d': 0, 'targetH': 234.0, 'genH': 124, 'place_scale': 1.8871, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 234, 'bbox': [0, 131, 149, 365], 'anchorErr': 0.42, 'bottom': 362, 'edgeL': 33, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [13, 0]} clip=13cols/hRatio=1.0",
+   "warrior:run:d{'d': 1, 'targetH': 231.5, 'genH': 126, 'place_scale': 1.8374, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 232, 'bbox': [0, 130, 182, 362], 'anchorErr': -0.43, 'bottom': 362, 'edgeL': 16, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [38, 0]} clip=38cols/hRatio=1.002",
+   "warrior:run:d{'d': 3, 'targetH': 233.1, 'genH': 130, 'place_scale': 1.793, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 233, 'bbox': [0, 129, 185, 362], 'anchorErr': 0.1, 'bottom': 362, 'edgeL': 12, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [23, 0]} clip=23cols/hRatio=1.0",
+   "warrior:run:d{'d': 5, 'targetH': 247.2, 'genH': 134, 'place_scale': 1.7366, 'shrunk': True, 'hRatio': 0.943, 'bboxH': 233, 'bbox': [39, 131, 192, 364], 'anchorErr': -0.47, 'bottom': 362, 'edgeL': 0, 'edgeR': 33, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 55]} clip=55cols/hRatio=0.943",
+   "warrior:run:d{'d': 6, 'targetH': 210.0, 'genH': 113, 'place_scale': 1.8584, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 210, 'bbox': [18, 154, 192, 364], 'anchorErr': -0.27, 'bottom': 362, 'edgeL': 0, 'edgeR': 29, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 38]} clip=38cols/hRatio=1.0",
+   "warrior:run:d{'d': 7, 'targetH': 219.5, 'genH': 116, 'place_scale': 1.8922, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 219, 'bbox': [0, 143, 177, 362], 'anchorErr': 0.3, 'bottom': 362, 'edgeL': 82, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [42, 0]} clip=42cols/hRatio=0.998",
+   "warrior:run2:d{'d': 0, 'targetH': 226.4, 'genH': 120, 'place_scale': 1.8871, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 226, 'bbox': [24, 139, 192, 365], 'anchorErr': 0.18, 'bottom': 362, 'edgeL': 0, 'edgeR': 28, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 24]} clip=24cols/hRatio=0.998",
+   "warrior:run2:d{'d': 2, 'targetH': 234.7, 'genH': 128, 'place_scale': 1.8339, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 235, 'bbox': [0, 130, 148, 365], 'anchorErr': 0.2, 'bottom': 362, 'edgeL': 35, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [43, 0]} clip=43cols/hRatio=1.001",
+   "warrior:run2:d{'d': 3, 'targetH': 258.6, 'genH': 142, 'place_scale': 1.821, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 259, 'bbox': [0, 103, 147, 362], 'anchorErr': 0.37, 'bottom': 362, 'edgeL': 68, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [13, 0]} clip=13cols/hRatio=1.002",
+   "warrior:run2:d{'d': 4, 'targetH': 265.7, 'genH': 143, 'place_scale': 1.8584, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 266, 'bbox': [56, 96, 192, 362], 'anchorErr': 0.17, 'bottom': 362, 'edgeL': 0, 'edgeR': 16, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 24]} clip=24cols/hRatio=1.001",
+   "warrior:run2:d{'d': 5, 'targetH': 239.8, 'genH': 130, 'place_scale': 1.8448, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 240, 'bbox': [31, 123, 192, 363], 'anchorErr': 0.06, 'bottom': 362, 'edgeL': 0, 'edgeR': 26, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 46]} clip=46cols/hRatio=1.001",
+   "warrior:run2:d{'d': 6, 'targetH': 213.7, 'genH': 112, 'place_scale': 1.9085, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 214, 'bbox': [0, 148, 192, 362], 'anchorErr': 0.07, 'bottom': 362, 'edgeL': 22, 'edgeR': 33, 'edgeT': 0, 'edgeB': 0, 'clipCols': [7, 13]} clip=13cols/hRatio=1.001",
+   "warrior:run2:d{'d': 7, 'targetH': 223.2, 'genH': 118, 'place_scale': 1.8916, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 223, 'bbox': [0, 139, 169, 362], 'anchorErr': -0.34, 'bottom': 362, 'edgeL': 21, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [13, 0]} clip=13cols/hRatio=0.999",
+   "warrior:hurt:d{'d': 0, 'targetH': 241.5, 'genH': 128, 'place_scale': 1.8871, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 242, 'bbox': [0, 120, 180, 362], 'anchorErr': 0.18, 'bottom': 362, 'edgeL': 9, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [9, 0]} clip=9cols/hRatio=1.002",
+   "warrior:hurt:d{'d': 4, 'targetH': 232.5, 'genH': 138, 'place_scale': 1.685, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 233, 'bbox': [0, 129, 170, 362], 'anchorErr': -0.27, 'bottom': 362, 'edgeL': 11, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [5, 0]} clip=5cols/hRatio=1.002",
+   "warrior:hurt:d{'d': 6, 'targetH': 243.7, 'genH': 130, 'place_scale': 1.875, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 244, 'bbox': [24, 118, 192, 362], 'anchorErr': -0.49, 'bottom': 362, 'edgeL': 0, 'edgeR': 24, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 31]} clip=31cols/hRatio=1.001",
+   "warrior:hurt:d{'d': 7, 'targetH': 226.9, 'genH': 122, 'place_scale': 1.8601, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 227, 'bbox': [16, 138, 192, 365], 'anchorErr': 0.05, 'bottom': 362, 'edgeL': 0, 'edgeR': 46, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 6]} clip=6cols/hRatio=1.0",
+   "warrior:hurt2:d{'d': 0, 'targetH': 249.1, 'genH': 134, 'place_scale': 1.8589, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 249, 'bbox': [3, 116, 192, 365], 'anchorErr': -0.26, 'bottom': 362, 'edgeL': 0, 'edgeR': 42, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 8]} clip=8cols/hRatio=1.0",
+   "warrior:hurt2:d{'d': 4, 'targetH': 225.1, 'genH': 136, 'place_scale': 1.6555, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 225, 'bbox': [0, 140, 169, 365], 'anchorErr': -0.31, 'bottom': 362, 'edgeL': 34, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [6, 0]} clip=6cols/hRatio=0.999",
+   "warrior:hurt2:d{'d': 6, 'targetH': 243.7, 'genH': 131, 'place_scale': 1.8607, 'shrunk': False, 'hRatio': 0.997, 'bboxH': 243, 'bbox': [17, 120, 192, 363], 'anchorErr': -0.09, 'bottom': 362, 'edgeL': 0, 'edgeR': 13, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 4]} clip=4cols/hRatio=0.997",
+   "warrior:hurt2:d{'d': 7, 'targetH': 234.4, 'genH': 128, 'place_scale': 1.8311, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 234, 'bbox': [12, 128, 192, 362], 'anchorErr': 0.45, 'bottom': 362, 'edgeL': 0, 'edgeR': 50, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 10]} clip=10cols/hRatio=0.998",
+   "warrior:die1:d{'d': 0, 'targetH': 218.9, 'genH': 122, 'place_scale': 1.7943, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 219, 'bbox': [0, 146, 192, 365], 'anchorErr': -0.14, 'bottom': 362, 'edgeL': 11, 'edgeR': 8, 'edgeT': 0, 'edgeB': 0, 'clipCols': [7, 2]} clip=7cols/hRatio=1.0",
+   "warrior:die1:d{'d': 1, 'targetH': 231.5, 'genH': 124, 'place_scale': 1.867, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 232, 'bbox': [14, 130, 192, 362], 'anchorErr': -0.05, 'bottom': 362, 'edgeL': 0, 'edgeR': 19, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 1]} clip=1cols/hRatio=1.002",
+   "warrior:die1:d{'d': 2, 'targetH': 234.7, 'genH': 130, 'place_scale': 1.8057, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 235, 'bbox': [0, 128, 160, 363], 'anchorErr': 0.04, 'bottom': 362, 'edgeL': 16, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [28, 0]} clip=28cols/hRatio=1.001",
+   "warrior:die1:d{'d': 3, 'targetH': 240.4, 'genH': 131, 'place_scale': 1.8349, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 240, 'bbox': [0, 123, 182, 363], 'anchorErr': -0.02, 'bottom': 362, 'edgeL': 5, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [9, 0]} clip=9cols/hRatio=0.998",
+   "warrior:die1:d{'d': 4, 'targetH': 236.2, 'genH': 126, 'place_scale': 1.8748, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 236, 'bbox': [0, 126, 192, 362], 'anchorErr': 0.24, 'bottom': 362, 'edgeL': 16, 'edgeR': 9, 'edgeT': 0, 'edgeB': 0, 'clipCols': [2, 8]} clip=8cols/hRatio=0.999",
+   "warrior:die1:d{'d': 5, 'targetH': 239.8, 'genH': 130, 'place_scale': 1.8448, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 240, 'bbox': [2, 122, 192, 362], 'anchorErr': -0.02, 'bottom': 362, 'edgeL': 0, 'edgeR': 24, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 20]} clip=20cols/hRatio=1.001",
+   "warrior:die2:d{'d': 0, 'targetH': 241.5, 'genH': 130, 'place_scale': 1.858, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 242, 'bbox': [21, 123, 192, 365], 'anchorErr': -0.35, 'bottom': 362, 'edgeL': 0, 'edgeR': 66, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 4]} clip=4cols/hRatio=1.002",
+   "warrior:die2:d{'d': 1, 'targetH': 224.2, 'genH': 122, 'place_scale': 1.8374, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 224, 'bbox': [0, 138, 170, 362], 'anchorErr': 0.44, 'bottom': 362, 'edgeL': 35, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [21, 0]} clip=21cols/hRatio=0.999",
+   "warrior:die2:d{'d': 2, 'targetH': 212.7, 'genH': 118, 'place_scale': 1.8028, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 213, 'bbox': [0, 149, 182, 362], 'anchorErr': -0.14, 'bottom': 362, 'edgeL': 11, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [20, 0]} clip=20cols/hRatio=1.001",
+   "warrior:die2:d{'d': 3, 'targetH': 207.6, 'genH': 112, 'place_scale': 1.8535, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 208, 'bbox': [0, 154, 164, 362], 'anchorErr': 0.46, 'bottom': 362, 'edgeL': 57, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [10, 0]} clip=10cols/hRatio=1.002",
+   "warrior:die2:d{'d': 4, 'targetH': 232.5, 'genH': 124, 'place_scale': 1.8752, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 233, 'bbox': [0, 129, 170, 362], 'anchorErr': 0.03, 'bottom': 362, 'edgeL': 64, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [21, 0]} clip=21cols/hRatio=1.002",
+   "warrior:die2:d{'d': 5, 'targetH': 243.5, 'genH': 130, 'place_scale': 1.8732, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 244, 'bbox': [24, 118, 192, 362], 'anchorErr': 0.28, 'bottom': 362, 'edgeL': 0, 'edgeR': 13, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 42]} clip=42cols/hRatio=1.002",
+   "warrior:die2:d{'d': 6, 'targetH': 243.7, 'genH': 130, 'place_scale': 1.875, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 244, 'bbox': [28, 118, 192, 362], 'anchorErr': 0.21, 'bottom': 362, 'edgeL': 0, 'edgeR': 44, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 42]} clip=42cols/hRatio=1.001",
+   "warrior:die3:d{'d': 1, 'targetH': 224.2, 'genH': 122, 'place_scale': 1.8374, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 224, 'bbox': [0, 138, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 19, 'edgeR': 34, 'edgeT': 0, 'edgeB': 0, 'clipCols': [5, 5]} clip=5cols/hRatio=0.999",
+   "warrior:die3:d{'d': 5, 'targetH': 250.9, 'genH': 134, 'place_scale': 1.8723, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 251, 'bbox': [0, 111, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 61, 'edgeR': 16, 'edgeT': 0, 'edgeB': 0, 'clipCols': [7, 7]} clip=7cols/hRatio=1.0",
+   "warrior:die3:d{'d': 7, 'targetH': 234.4, 'genH': 126, 'place_scale': 1.8601, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 234, 'bbox': [0, 131, 192, 365], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 9, 'edgeR': 20, 'edgeT': 0, 'edgeB': 0, 'clipCols': [1, 0]} clip=1cols/hRatio=0.998",
+   "mage:run:d{'d': 1, 'targetH': 237.9, 'genH': 130, 'place_scale': 1.8299, 'shrunk': False, 'hRatio': 0.971, 'bboxH': 231, 'bbox': [0, 131, 189, 362], 'anchorErr': 0.09, 'bottom': 362, 'edgeL': 31, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [16, 0]} clip=16cols/hRatio=0.971",
+   "mage:run:d{'d': 2, 'targetH': 227.4, 'genH': 140, 'place_scale': 1.6241, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 227, 'bbox': [21, 137, 192, 364], 'anchorErr': -0.21, 'bottom': 362, 'edgeL': 0, 'edgeR': 20, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 1]} clip=1cols/hRatio=0.998",
+   "mage:run:d{'d': 5, 'targetH': 247.2, 'genH': 142, 'place_scale': 1.7409, 'shrunk': False, 'hRatio': 0.947, 'bboxH': 234, 'bbox': [32, 131, 192, 365], 'anchorErr': -0.08, 'bottom': 362, 'edgeL': 0, 'edgeR': 26, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 25]} clip=25cols/hRatio=0.947",
+   "mage:run:d{'d': 6, 'targetH': 206.5, 'genH': 124, 'place_scale': 1.6657, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 207, 'bbox': [24, 175, 192, 382], 'anchorErr': -0.26, 'bottom': 362, 'edgeL': 0, 'edgeR': 7, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 2]} clip=2cols/hRatio=1.002",
+   "mage:run:d{'d': 7, 'targetH': 216.0, 'genH': 114, 'place_scale': 1.8946, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 216, 'bbox': [0, 146, 170, 362], 'anchorErr': -0.48, 'bottom': 362, 'edgeL': 25, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [27, 0]} clip=27cols/hRatio=1.0",
+   "mage:run2:d{'d': 1, 'targetH': 219.0, 'genH': 113, 'place_scale': 1.9381, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 219, 'bbox': [0, 145, 192, 364], 'anchorErr': 0.31, 'bottom': 362, 'edgeL': 31, 'edgeR': 32, 'edgeT': 0, 'edgeB': 0, 'clipCols': [17, 4]} clip=17cols/hRatio=1.0",
+   "mage:run2:d{'d': 2, 'targetH': 231.0, 'genH': 128, 'place_scale': 1.8046, 'shrunk': False, 'hRatio': 0.996, 'bboxH': 230, 'bbox': [0, 133, 171, 363], 'anchorErr': 0.33, 'bottom': 362, 'edgeL': 43, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [35, 0]} clip=35cols/hRatio=0.996",
+   "mage:run2:d{'d': 3, 'targetH': 258.6, 'genH': 146, 'place_scale': 1.6672, 'shrunk': True, 'hRatio': 0.94, 'bboxH': 243, 'bbox': [0, 121, 166, 364], 'anchorErr': -0.33, 'bottom': 362, 'edgeL': 44, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [47, 0]} clip=47cols/hRatio=0.94",
+   "mage:run2:d{'d': 5, 'targetH': 239.8, 'genH': 128, 'place_scale': 1.8736, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 240, 'bbox': [28, 122, 192, 362], 'anchorErr': 0.15, 'bottom': 362, 'edgeL': 0, 'edgeR': 31, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 38]} clip=38cols/hRatio=1.001",
+   "mage:run2:d{'d': 6, 'targetH': 210.2, 'genH': 111, 'place_scale': 1.8656, 'shrunk': True, 'hRatio': 0.985, 'bboxH': 207, 'bbox': [7, 156, 192, 363], 'anchorErr': 0.04, 'bottom': 362, 'edgeL': 0, 'edgeR': 30, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 46]} clip=46cols/hRatio=0.985",
+   "mage:run2:d{'d': 7, 'targetH': 219.6, 'genH': 119, 'place_scale': 1.8457, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 220, 'bbox': [0, 143, 170, 363], 'anchorErr': 0.32, 'bottom': 362, 'edgeL': 38, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [22, 0]} clip=22cols/hRatio=1.002",
+   "mage:hurt:d{'d': 0, 'targetH': 241.5, 'genH': 130, 'place_scale': 1.858, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 242, 'bbox': [0, 123, 162, 365], 'anchorErr': 0.03, 'bottom': 362, 'edgeL': 8, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [16, 0]} clip=16cols/hRatio=1.002",
+   "mage:hurt:d{'d': 6, 'targetH': 239.7, 'genH': 128, 'place_scale': 1.7366, 'shrunk': True, 'hRatio': 0.926, 'bboxH': 222, 'bbox': [21, 143, 192, 365], 'anchorErr': -0.47, 'bottom': 362, 'edgeL': 0, 'edgeR': 19, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 51]} clip=51cols/hRatio=0.926",
+   "mage:hurt:d{'d': 7, 'targetH': 223.3, 'genH': 119, 'place_scale': 1.8765, 'shrunk': False, 'hRatio': 0.994, 'bboxH': 222, 'bbox': [0, 141, 192, 363], 'anchorErr': -0.33, 'bottom': 362, 'edgeL': 8, 'edgeR': 46, 'edgeT': 0, 'edgeB': 0, 'clipCols': [6, 5]} clip=6cols/hRatio=0.994",
+   "mage:hurt2:d{'d': 0, 'targetH': 249.1, 'genH': 130, 'place_scale': 1.9161, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 249, 'bbox': [0, 113, 174, 362], 'anchorErr': -0.39, 'bottom': 362, 'edgeL': 33, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [25, 0]} clip=25cols/hRatio=1.0",
+   "mage:hurt2:d{'d': 4, 'targetH': 243.2, 'genH': 136, 'place_scale': 1.7879, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 243, 'bbox': [0, 119, 191, 362], 'anchorErr': -0.39, 'bottom': 362, 'edgeL': 12, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [2, 0]} clip=2cols/hRatio=0.999",
+   "mage:hurt2:d{'d': 6, 'targetH': 239.7, 'genH': 128, 'place_scale': 1.8172, 'shrunk': True, 'hRatio': 0.972, 'bboxH': 233, 'bbox': [18, 129, 190, 362], 'anchorErr': 0.03, 'bottom': 362, 'edgeL': 0, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 48]} clip=48cols/hRatio=0.972",
+   "mage:hurt2:d{'d': 7, 'targetH': 230.6, 'genH': 126, 'place_scale': 1.8304, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 231, 'bbox': [1, 131, 192, 362], 'anchorErr': 0.24, 'bottom': 362, 'edgeL': 0, 'edgeR': 23, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 14]} clip=14cols/hRatio=1.002",
+   "mage:die1:d{'d': 0, 'targetH': 218.9, 'genH': 114, 'place_scale': 1.9202, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 219, 'bbox': [0, 143, 192, 362], 'anchorErr': -0.17, 'bottom': 362, 'edgeL': 43, 'edgeR': 21, 'edgeT': 0, 'edgeB': 0, 'clipCols': [15, 4]} clip=15cols/hRatio=1.0",
+   "mage:die1:d{'d': 1, 'targetH': 237.9, 'genH': 122, 'place_scale': 1.8919, 'shrunk': True, 'hRatio': 0.971, 'bboxH': 231, 'bbox': [0, 131, 160, 362], 'anchorErr': 0.03, 'bottom': 362, 'edgeL': 14, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [48, 0]} clip=48cols/hRatio=0.971",
+   "mage:die1:d{'d': 2, 'targetH': 231.0, 'genH': 130, 'place_scale': 1.7768, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 231, 'bbox': [0, 131, 157, 362], 'anchorErr': -0.32, 'bottom': 362, 'edgeL': 15, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [6, 0]} clip=6cols/hRatio=1.0",
+   "mage:die1:d{'d': 4, 'targetH': 255.1, 'genH': 126, 'place_scale': 2.0247, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 255, 'bbox': [0, 107, 192, 362], 'anchorErr': -0.49, 'bottom': 362, 'edgeL': 26, 'edgeR': 34, 'edgeT': 0, 'edgeB': 0, 'clipCols': [4, 27]} clip=27cols/hRatio=1.0",
+   "mage:die2:d{'d': 0, 'targetH': 241.5, 'genH': 128, 'place_scale': 1.8871, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 242, 'bbox': [0, 120, 163, 362], 'anchorErr': -0.43, 'bottom': 362, 'edgeL': 16, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [29, 0]} clip=29cols/hRatio=1.002",
+   "mage:die2:d{'d': 1, 'targetH': 230.3, 'genH': 122, 'place_scale': 1.888, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 230, 'bbox': [0, 135, 170, 365], 'anchorErr': 0.03, 'bottom': 362, 'edgeL': 17, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [30, 0]} clip=30cols/hRatio=0.999",
+   "mage:die2:d{'d': 4, 'targetH': 251.1, 'genH': 124, 'place_scale': 2.0253, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 251, 'bbox': [0, 111, 192, 362], 'anchorErr': 0.09, 'bottom': 362, 'edgeL': 50, 'edgeR': 34, 'edgeT': 0, 'edgeB': 0, 'clipCols': [24, 15]} clip=24cols/hRatio=0.999",
+   "mage:die2:d{'d': 5, 'targetH': 243.5, 'genH': 129, 'place_scale': 1.8877, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 244, 'bbox': [32, 119, 192, 363], 'anchorErr': 0.02, 'bottom': 362, 'edgeL': 0, 'edgeR': 17, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 29]} clip=29cols/hRatio=1.002",
+   "mage:die2:d{'d': 6, 'targetH': 239.7, 'genH': 128, 'place_scale': 1.873, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 240, 'bbox': [15, 125, 192, 365], 'anchorErr': 0.4, 'bottom': 362, 'edgeL': 0, 'edgeR': 20, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 18]} clip=18cols/hRatio=1.001",
+   "mage:die2:d{'d': 7, 'targetH': 223.3, 'genH': 120, 'place_scale': 1.8609, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 223, 'bbox': [0, 139, 192, 362], 'anchorErr': -0.09, 'bottom': 362, 'edgeL': 5, 'edgeR': 42, 'edgeT': 0, 'edgeB': 0, 'clipCols': [2, 3]} clip=3cols/hRatio=0.999",
+   "mage:die3:d{'d': 0, 'targetH': 249.1, 'genH': 130, 'place_scale': 1.9161, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 249, 'bbox': [0, 113, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 12, 'edgeR': 21, 'edgeT': 0, 'edgeB': 0, 'clipCols': [6, 5]} clip=6cols/hRatio=1.0",
+   "mage:die3:d{'d': 1, 'targetH': 230.3, 'genH': 122, 'place_scale': 1.888, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 230, 'bbox': [0, 134, 192, 364], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 13, 'edgeR': 48, 'edgeT': 0, 'edgeB': 0, 'clipCols': [8, 8]} clip=8cols/hRatio=0.999",
+   "mage:die3:d{'d': 4, 'targetH': 243.2, 'genH': 118, 'place_scale': 1.9107, 'shrunk': True, 'hRatio': 0.925, 'bboxH': 225, 'bbox': [0, 137, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 41, 'edgeR': 28, 'edgeT': 0, 'edgeB': 0, 'clipCols': [19, 18]} clip=19cols/hRatio=0.925",
+   "mage:die3:d{'d': 5, 'targetH': 250.9, 'genH': 134, 'place_scale': 1.8723, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 251, 'bbox': [0, 111, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 17, 'edgeR': 5, 'edgeT': 0, 'edgeB': 0, 'clipCols': [1, 2]} clip=2cols/hRatio=1.0",
+   "mage:die3:d{'d': 7, 'targetH': 230.6, 'genH': 125, 'place_scale': 1.845, 'shrunk': False, 'hRatio': 1.002, 'bboxH': 231, 'bbox': [0, 132, 192, 363], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 8, 'edgeR': 23, 'edgeT': 0, 'edgeB': 0, 'clipCols': [5, 6]} clip=6cols/hRatio=1.002",
+   "priest:run:d{'d': 5, 'targetH': 252.7, 'genH': 132, 'place_scale': 1.9141, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 253, 'bbox': [45, 109, 192, 362], 'anchorErr': -0.4, 'bottom': 362, 'edgeL': 0, 'edgeR': 72, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 18]} clip=18cols/hRatio=1.001",
+   "priest:run:d{'d': 6, 'targetH': 205.1, 'genH': 120, 'place_scale': 1.7089, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 205, 'bbox': [31, 167, 192, 372], 'anchorErr': 0.44, 'bottom': 362, 'edgeL': 0, 'edgeR': 28, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 10]} clip=10cols/hRatio=1.0",
+   "priest:run2:d{'d': 2, 'targetH': 232.5, 'genH': 128, 'place_scale': 1.816, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 232, 'bbox': [0, 130, 164, 362], 'anchorErr': -0.15, 'bottom': 362, 'edgeL': 34, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [25, 0]} clip=25cols/hRatio=0.998",
+   "priest:run2:d{'d': 3, 'targetH': 283.6, 'genH': 144, 'place_scale': 1.9693, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 284, 'bbox': [0, 78, 171, 362], 'anchorErr': -0.14, 'bottom': 362, 'edgeL': 41, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [14, 0]} clip=14cols/hRatio=1.001",
+   "priest:run2:d{'d': 5, 'targetH': 252.7, 'genH': 134, 'place_scale': 1.8855, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 253, 'bbox': [48, 109, 192, 362], 'anchorErr': -0.26, 'bottom': 362, 'edgeL': 0, 'edgeR': 86, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 37]} clip=37cols/hRatio=1.001",
+   "priest:run2:d{'d': 6, 'targetH': 201.4, 'genH': 111, 'place_scale': 1.8145, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 201, 'bbox': [2, 162, 192, 363], 'anchorErr': 0.03, 'bottom': 362, 'edgeL': 0, 'edgeR': 16, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 6]} clip=6cols/hRatio=0.998",
+   "priest:run2:d{'d': 7, 'targetH': 212.3, 'genH': 118, 'place_scale': 1.7988, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 212, 'bbox': [0, 150, 156, 362], 'anchorErr': -0.12, 'bottom': 362, 'edgeL': 5, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [13, 0]} clip=13cols/hRatio=0.999",
+   "priest:hurt:d{'d': 0, 'targetH': 235.2, 'genH': 128, 'place_scale': 1.8373, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 235, 'bbox': [0, 127, 162, 362], 'anchorErr': 0.37, 'bottom': 362, 'edgeL': 5, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [11, 0]} clip=11cols/hRatio=0.999",
+   "priest:hurt:d{'d': 5, 'targetH': 229.7, 'genH': 120, 'place_scale': 1.9141, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 230, 'bbox': [36, 132, 192, 362], 'anchorErr': -0.05, 'bottom': 362, 'edgeL': 0, 'edgeR': 36, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 12]} clip=12cols/hRatio=1.001",
+   "priest:hurt:d{'d': 6, 'targetH': 223.4, 'genH': 124, 'place_scale': 1.8015, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 223, 'bbox': [52, 142, 192, 365], 'anchorErr': 0.41, 'bottom': 362, 'edgeL': 0, 'edgeR': 19, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 1]} clip=1cols/hRatio=0.998",
+   "priest:hurt2:d{'d': 0, 'targetH': 269.9, 'genH': 142, 'place_scale': 1.9005, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 270, 'bbox': [0, 92, 177, 362], 'anchorErr': -0.13, 'bottom': 362, 'edgeL': 77, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [21, 0]} clip=21cols/hRatio=1.0",
+   "priest:hurt2:d{'d': 2, 'targetH': 210.3, 'genH': 114, 'place_scale': 1.8449, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 210, 'bbox': [45, 152, 192, 362], 'anchorErr': -0.13, 'bottom': 362, 'edgeL': 0, 'edgeR': 5, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 15]} clip=15cols/hRatio=0.999",
+   "priest:hurt2:d{'d': 7, 'targetH': 230.9, 'genH': 124, 'place_scale': 1.8619, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 231, 'bbox': [0, 134, 152, 365], 'anchorErr': -0.44, 'bottom': 362, 'edgeL': 5, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [30, 0]} clip=30cols/hRatio=1.001",
+   "priest:die2:d{'d': 3, 'targetH': 215.7, 'genH': 110, 'place_scale': 1.9607, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 216, 'bbox': [19, 146, 192, 362], 'anchorErr': -0.01, 'bottom': 362, 'edgeL': 0, 'edgeR': 5, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 3]} clip=3cols/hRatio=1.001",
+   "priest:die2:d{'d': 5, 'targetH': 229.7, 'genH': 120, 'place_scale': 1.9141, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 230, 'bbox': [18, 134, 192, 364], 'anchorErr': 0.38, 'bottom': 362, 'edgeL': 0, 'edgeR': 28, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 6]} clip=6cols/hRatio=1.001",
+   "priest:die2:d{'d': 6, 'targetH': 223.4, 'genH': 120, 'place_scale': 1.8615, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 223, 'bbox': [24, 139, 192, 362], 'anchorErr': -0.16, 'bottom': 362, 'edgeL': 0, 'edgeR': 23, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 22]} clip=22cols/hRatio=0.998",
+   "rogue:run:d{'d': 7, 'targetH': 227.8, 'genH': 116, 'place_scale': 1.9636, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 228, 'bbox': [0, 134, 114, 362], 'anchorErr': -0.42, 'bottom': 362, 'edgeL': 40, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [4, 0]} clip=4cols/hRatio=1.001",
+   "rogue:run2:d{'d': 2, 'targetH': 238.1, 'genH': 126, 'place_scale': 1.8895, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 238, 'bbox': [0, 127, 157, 365], 'anchorErr': 0.45, 'bottom': 362, 'edgeL': 10, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [24, 0]} clip=24cols/hRatio=1.0",
+   "rogue:run2:d{'d': 3, 'targetH': 269.3, 'genH': 142, 'place_scale': 1.8968, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 269, 'bbox': [0, 95, 150, 364], 'anchorErr': -0.14, 'bottom': 362, 'edgeL': 28, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [36, 0]} clip=36cols/hRatio=0.999",
+   "rogue:run2:d{'d': 5, 'targetH': 247.4, 'genH': 132, 'place_scale': 1.8744, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 247, 'bbox': [66, 115, 192, 362], 'anchorErr': 0.32, 'bottom': 362, 'edgeL': 0, 'edgeR': 67, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 20]} clip=20cols/hRatio=0.998",
+   "rogue:run2:d{'d': 6, 'targetH': 209.2, 'genH': 110, 'place_scale': 1.9014, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 209, 'bbox': [22, 156, 192, 365], 'anchorErr': -0.18, 'bottom': 362, 'edgeL': 0, 'edgeR': 18, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 16]} clip=16cols/hRatio=0.999",
+   "rogue:run2:d{'d': 7, 'targetH': 220.1, 'genH': 114, 'place_scale': 1.9303, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 220, 'bbox': [0, 142, 158, 362], 'anchorErr': 0.15, 'bottom': 362, 'edgeL': 9, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [12, 0]} clip=12cols/hRatio=1.0",
+   "rogue:hurt:d{'d': 4, 'targetH': 217.0, 'genH': 116, 'place_scale': 1.8708, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 217, 'bbox': [0, 145, 145, 362], 'anchorErr': 0.2, 'bottom': 362, 'edgeL': 9, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [16, 0]} clip=16cols/hRatio=1.0",
+   "rogue:hurt2:d{'d': 0, 'targetH': 269.9, 'genH': 140, 'place_scale': 1.9276, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 270, 'bbox': [0, 92, 181, 362], 'anchorErr': 0.04, 'bottom': 362, 'edgeL': 21, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [16, 0]} clip=16cols/hRatio=1.0",
+   "rogue:hurt2:d{'d': 1, 'targetH': 260.0, 'genH': 136, 'place_scale': 1.9118, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 260, 'bbox': [30, 102, 192, 362], 'anchorErr': -0.26, 'bottom': 362, 'edgeL': 0, 'edgeR': 9, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 22]} clip=22cols/hRatio=1.0",
+   "rogue:hurt2:d{'d': 3, 'targetH': 185.9, 'genH': 98, 'place_scale': 1.8968, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 186, 'bbox': [43, 176, 192, 362], 'anchorErr': 0.06, 'bottom': 362, 'edgeL': 0, 'edgeR': 3, 'edgeT': 0, 'edgeB': 0, 'clipCols': [0, 3]} clip=3cols/hRatio=1.001",
+   "rogue:hurt2:d{'d': 4, 'targetH': 183.3, 'genH': 96, 'place_scale': 1.9097, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 183, 'bbox': [0, 179, 180, 362], 'anchorErr': -0.44, 'bottom': 362, 'edgeL': 23, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [22, 0]} clip=22cols/hRatio=0.998",
+   "rogue:hurt2:d{'d': 5, 'targetH': 213.7, 'genH': 112, 'place_scale': 1.9079, 'shrunk': False, 'hRatio': 1.001, 'bboxH': 214, 'bbox': [0, 148, 166, 362], 'anchorErr': -0.21, 'bottom': 362, 'edgeL': 9, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [10, 0]} clip=10cols/hRatio=1.001",
+   "rogue:hurt2:d{'d': 7, 'targetH': 239.4, 'genH': 127, 'place_scale': 1.8847, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 239, 'bbox': [0, 124, 150, 363], 'anchorErr': 0.13, 'bottom': 362, 'edgeL': 5, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [1, 0]} clip=1cols/hRatio=0.999",
+   "rogue:die2:d{'d': 0, 'targetH': 235.2, 'genH': 124, 'place_scale': 1.8965, 'shrunk': False, 'hRatio': 0.999, 'bboxH': 235, 'bbox': [0, 127, 171, 362], 'anchorErr': -0.15, 'bottom': 362, 'edgeL': 6, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [7, 0]} clip=7cols/hRatio=0.999",
+   "rogue:die2:d{'d': 4, 'targetH': 217.0, 'genH': 116, 'place_scale': 1.8708, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 217, 'bbox': [0, 145, 164, 362], 'anchorErr': 0.34, 'bottom': 362, 'edgeL': 9, 'edgeR': 0, 'edgeT': 0, 'edgeB': 0, 'clipCols': [12, 0]} clip=12cols/hRatio=1.0",
+   "rogue:die3:d{'d': 0, 'targetH': 269.9, 'genH': 140, 'place_scale': 1.9276, 'shrunk': False, 'hRatio': 1.0, 'bboxH': 270, 'bbox': [0, 92, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 16, 'edgeR': 5, 'edgeT': 0, 'edgeB': 0, 'clipCols': [10, 10]} clip=10cols/hRatio=1.0",
+   "rogue:die3:d{'d': 4, 'targetH': 183.3, 'genH': 96, 'place_scale': 1.9097, 'shrunk': False, 'hRatio': 0.998, 'bboxH': 183, 'bbox': [0, 179, 192, 362], 'anchorErr': 0.0, 'bottom': 362, 'edgeL': 9, 'edgeR': 43, 'edgeT': 0, 'edgeB': 0, 'clipCols': [5, 5]} clip=5cols/hRatio=0.998"
+  ]
+ },
  "shadow_formula": {
   "native": "PutCmprsImgNOTClipingShadow565: x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1 (~50% darken, silhouette)",
   "pc_call": "PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, sp) -> shift (+yl/2-1, +yl/2-3)",
@@ -1469,14 +2351,14 @@
   "warrior_idle2": "1aba0d4df4e9ee5e687714bd8862bb46fb6734471cd2f5ffad46739221239d81",
   "warrior_idle3": "69bb3b6ea09cdd2062cf8c351e09b6e2aadaab64ede4ac3e2f5f359946aef197",
   "warrior_bar2": "4114c20b369e11984450ab33e97f145fd0ff222a097d2a33b15845b3683595a2",
-  "warrior_run": "ffd990b63b316efadc07bc3ca2a449d4cb0b3f967b51893bb911f4006310bb8f",
-  "warrior_run2": "c257a391de9f6ad2b4dce54c37f42a4bb5815512b4bf6bf17d2bcda498ed63e2",
-  "warrior_hurt": "f8b8eb2a1331a89883fd817069a92c17cb71df8a02bcb7e871472fc72b515d53",
-  "warrior_hurt2": "2382d95a753e761c923a2768c018356aab8870e2511520e991ff39853e648eb4",
-  "warrior_die1": "ca0bcc666fa1020afe651d6081f640ea2004add679805e6904c1b5de8b2bc493",
-  "warrior_die2": "04296242575f81f7cff1a30f3c2668f8f1450490ab1680cfc2d9cadb4f015677",
-  "warrior_die3": "db9e7083fae6d51286a6c3ab9bbcfbaf7f2fc609db3581cb64c8b62f2b4b09b7",
-  "warrior_die4": "5ec3f41570687902efe3cf016ea2f0388807a0eb34d0a1f4a231dfa8236e4b84",
+  "warrior_run": "a1f44b505307e0c67d65b2ad9675d503be689c158f91cf669058b8c2aaa0cd73",
+  "warrior_run2": "73dc0abcf65c184f76df522395d100d9dbda379325396461be86f91726bd5ed4",
+  "warrior_hurt": "c9929c8c9645c16ea3ebdade4119bab23373915bc6ca7d57d85c92840f7afd98",
+  "warrior_hurt2": "adce83e66bef535db0c3d4087eebf9ba62a2287af73be6e4b9a0ca1d47014f64",
+  "warrior_die1": "47091040454095d192f277bc37d812c2ac4b6cc34434a8e48c4310bdbab81548",
+  "warrior_die2": "4cac2edce788b6598012aba1cf8a3ca2e5da9bda336d4664300c8083546bc9a4",
+  "warrior_die3": "784e9779f2074941aad83a57445f62917a6c172083b494b146096403d757cdd3",
+  "warrior_die4": "cc71bcdb6850b79b8ecb7a64ae1254e18b8ef24a12aaff8fc68e87a7d5f68b8c",
   "mage_idle": "297a4cd5f3a19f7d684b1e81602435fee107ef3d0a9479020176eb526719efb2",
   "mage_walk": "82c2463a14d1ce24f6bdc653f58fbe638b7230c02efaf725fed91941ec6b33ec",
   "mage_battle": "1411ac199da3f8c61b6cdcaf4fc3fcd8618611d2e684ca5e6853b6e0ece06452",
@@ -1488,14 +2370,14 @@
   "mage_idle2": "66dbf1c03fd8c9e0f72da2432dd13c9b1c67345e9c21e270929f1be55498fe70",
   "mage_idle3": "155f2ae3bb638e3a7ad370db0c5bbd86db393538b98293ce4494d4f404595b6c",
   "mage_bar2": "0c72fd13d9d77247594ab778cc52c1814b3f11d145bfbde9c333c76e90438203",
-  "mage_run": "a7bf6cf8d2fc3b6573b57a9e3f99c773571b5eadd72fc0f6879e17f8fc8bfb68",
-  "mage_run2": "4d186a671af6727af00eb37c09c8d85197bd3ed1621feeb07a0ba76339e368d7",
-  "mage_hurt": "e7fd0761fbab7ef5d2eb20d142026223ae207b079be0f72f84d608e7a43f3d23",
-  "mage_hurt2": "0bef04af841b4a371f5d0eb6fdc154c7e1a929e6a3dacefb6bce2eb1c6ada789",
-  "mage_die1": "a9603f90b95f9e474f3e47aa9836326ac322874734af3a0a9ff68cf3f4dd24ab",
-  "mage_die2": "c246436a8fed4ed2f3f9931f1c4ab1abbd9f15cbb10f17ec935c301a6f8661de",
-  "mage_die3": "641176129421be55a4b1a96058018aba68645cd8bd0a607f3789ee4e746253f7",
-  "mage_die4": "e11a39693c6b08fb839a6b93b5da764d2328981c3f8581d3e2e3d2dd0cb34665",
+  "mage_run": "96e186e186e09bd22c76dce4cb60fff8f311ae367b69834125eeed6882acb907",
+  "mage_run2": "515967b6971581f5a757664145788b8e57e979c718ee8c010c0d129e05fda163",
+  "mage_hurt": "96890153c716712de8c01f679f0b309c007390f530456260bc2f1054a82e2068",
+  "mage_hurt2": "5e9f4fc803cfb3fe3eb2db3d63f0b57245ec420960fd0b9fbfcc01efa406e3eb",
+  "mage_die1": "1b6fe5aee9462972119cf928c9e9112fcde2d64b2ca8961566cc5b973ecba0e2",
+  "mage_die2": "8dd8b311cf08c34f7789dc636e6dc4e073b1a9ac877c55c0ecc06e014d18352b",
+  "mage_die3": "fce1ee0e2b10074bdc539bd083368eff9411082aecfc37474d563d9300b2adca",
+  "mage_die4": "e1b77892eb047fac3f9c5a57a2584ae74d52955dd862005373cf767e0ca8c862",
   "priest_idle": "24b62ed2a068245b017f3ae07cd5f1b7ee124982ef96f33063bc20dbb4ded86c",
   "priest_walk": "09cd2599f2be1f6f8f98f7583a94666823e0cb28b54d147319efc3f4a4984c3b",
   "priest_battle": "2fef7d31d704128410ffd90845582e2248c706277f329ad08b6c0670a246f2b1",
@@ -1507,14 +2389,14 @@
   "priest_idle2": "b2cedcb1929e243b37b733b5c8ca906b3059388c11a08f55a5528ea57ad366fe",
   "priest_idle3": "117f483e7594f843e7316c01397c9bb57318eac0cd38c209497412883f5e6d0b",
   "priest_bar2": "69d9803fdc6fc3185ecaaf7769e3638b4a03d7625ea3701f3dad1c3a802949c7",
-  "priest_run": "7329932d9d6108a0a57192fb58438fbffff4365871fc32264d22cee910d824f2",
-  "priest_run2": "5a4985ddbc229e617e2a28ce1e3e809c6851ffe60568c88594cf981a7ebd15a6",
-  "priest_hurt": "97288fddbdcf5a5c5980f2038c7389bfe2ea04b02e494a7cbc2bf71747085fb8",
-  "priest_hurt2": "6738ddacad34f1beb55b17eaccdd5e8696d0cc2649aa5801b0619d69c89593e1",
-  "priest_die1": "b52c6fbe3b8d8ff2766e1bd52452c51a664fd376403c8d8f5a29a90be244203c",
-  "priest_die2": "84039cddf75e48ce7539fec3dded816d342f143571c0cf75b7a2a0f7553fae39",
-  "priest_die3": "6937a284d770299cb6836c19981a16d7753db8733d9b14cffa0387fa56e4ace7",
-  "priest_die4": "e6d1f6f8050a7bc238cc53845d203b3f7e308d4a4199f348d88ddef9ce2f55ef",
+  "priest_run": "5a1e36d6d8a7546ef69ba109e989ee04c3df4c3e3bb2b5119f29afb035661c72",
+  "priest_run2": "43812e6ebb4fee011de285908d7fbc2025a35da7bffae11b87df5046d6509bf4",
+  "priest_hurt": "8399d5bab50c5338cd1cc052b62113ca0d9dba0a6fe0fc66ed9539fe09bbb301",
+  "priest_hurt2": "e9cd979c5a4eb886ca2675ea663ae3112f2fec0e7373c716d835c13dd043f35f",
+  "priest_die1": "b758f8b7c9ee4733f5c1629086c5007a028bf78292ad0afe4d19c5446aca98d8",
+  "priest_die2": "acc614c86954efb2547e6d9842494b09e81adf7a20edf6111d07f0a6339484e9",
+  "priest_die3": "e8df9a1bde26448da5080e93bb9df23e2989a6fc2548adc5c57a26b025a7c04c",
+  "priest_die4": "01473fa7b52f83195add18ee871111e6d44c2410a6d07883d5dc0df169316ee2",
   "rogue_idle": "f4ae0e11d9eda2dce42e74347b49bfc29a05f51730967cbfe466e6ecd3a8f7d3",
   "rogue_walk": "58cbb712255a9474fce14ad4361fed7bf56ebc0210a78b6938b8612413bbef6a",
   "rogue_battle": "dc58fd295581e422160dc5aacc7ccc5e8f82024ddb387089435f060480c5ed93",
@@ -1526,13 +2408,13 @@
   "rogue_idle2": "835a1b7b308bc27e2b02835be520b307c70fd275d146674ee78f071f474305ce",
   "rogue_idle3": "a955e66522f31b2f922ce74e7cf51cef4d82d8d0944ad16d3eea80914c601f26",
   "rogue_bar2": "da90eced70b647bb0781df7fb4021e6a2326f8b8e582145c36abed908b20462c",
-  "rogue_run": "4274ef9efd6dc49ddd90a7b8d16add2f04820d5e54c793a88e1ef9c846d886bb",
-  "rogue_run2": "2f01838f4e60a5851029ca526f1c4fd1b41d9f2906932fcb1ea9bde1789011e4",
-  "rogue_hurt": "a63dde397019c2e381b699c77f4d3fba8bb2aee52ef3274c0e562cea423f6eb9",
-  "rogue_hurt2": "0b5928c23ba244d3a60875099642a212f97194f2552ea6f020375fe78df407d7",
-  "rogue_die1": "90a5981a6b085d853c3da3f8e22c160c0bb12d1957444b91b1808504a9272454",
-  "rogue_die2": "42b520a0f09fec0eb2063992d3038aef7a74d46af4d5bd9366e9e4af64f8c9ee",
-  "rogue_die3": "0fe97d82d0360f785d75bc7c1b9f2f930b6cbf0a4dbc4f0eadec0f1f2227dc85",
-  "rogue_die4": "891e21d680213f110eec50781b04c4d61370fae87d88f63adc2947cf02ad33e9"
+  "rogue_run": "fd4d45ff0d20c74c5aad6dab7669f5550a17b09ed24a02956077d7063b2ca221",
+  "rogue_run2": "075dd6a13193638e8f8b77ad522aedd5bf03b142ff525104ec69c4555972f934",
+  "rogue_hurt": "4ba6a257865da44fd5f2fe32f5d3f8d5860bab01f64ef1a3ae19da693a831474",
+  "rogue_hurt2": "23b0e37ed0945784783398984e564e07056b330478c74e82763499296a13a66e",
+  "rogue_die1": "b6c4b9aac952310c691b44bf4fe48562c0ed0359bd152aa8f77610beffbec712",
+  "rogue_die2": "c9f41c82def6ab3c2d098c3a69a89f298af408010cda477cb118dbbfdc9e9e50",
+  "rogue_die3": "2f83aa345813a863d02dc28adda3d3a5b10d354935dd22cb70e3c0c1b0dddc3a",
+  "rogue_die4": "95fb5274a4aa392668023fe596a810c6a8e2ab89cbd1f335303af69f2c1d747a"
  }
 }
