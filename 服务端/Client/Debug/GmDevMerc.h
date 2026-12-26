@@ -41,8 +41,8 @@ void GmDevMercRender();
 
 // task-152 (MERC-ANIM-NATIVE): owner's current mercenary mode, decoded from the
 // latest DETAIL / MODE reply of the owner's own mercenary:
-//   0 = Follow (default / unknown), 1 = Hold (停留), 2 = Stop (停手), 3 = Attack (攻击)
+//   0 = Follow (跟随), 1 = Hold (停留), 2 = Stop (停手), 3 = FollowAttack (跟随+攻击, default)
 // Used ONLY for the mercenary base stance (see GmDevMercBaseStanceIsBattle in
 // GmDevMercVisual.h): Follow/Hold/Stop mirror the owner's peace/battle/PK state,
-// Attack keeps the battle stance in every owner state.
+// FollowAttack (wire 3 = old Attack) keeps the battle stance in every owner state.
 int GmDevMercOwnerMode();

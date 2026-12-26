@@ -34,6 +34,7 @@
 #include <map>
 #include "GmDevMerc.h"
 #include "GmDevMercVisual.h"
+#include "../../Library/Shared/MercenaryModePolicy.h"
 #include "GmDevClient.h"
 #include "GmDevConfig.h"
 #ifdef GM_DEV_BUILD
@@ -508,15 +509,19 @@ std::string LocalizeMercErr(const std::string &raw)
 std::string LocalizeMercOk(const std::string &raw)
 {
     if (raw.compare(0, 6, "hired ") == 0)
-        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。默认模式「跟随+攻击」：无怪跟随，有怪主动攻击（仅怪物）。";
     if (raw.compare(0, 9, "replaced ") == 0)
-        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度已完整归档保留，重雇旧职业会自动恢复。";
+    {
+        if (raw.find("restored ") != std::string::npos)
+            return "已自动替换当前佣兵：" + raw.substr(9) + "。已沿用该职业已保存的模式；旧佣兵进度与模式已归档保留。";
+        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度与模式已归档保留；新佣兵默认「跟随+攻击」。";
+    }
     if (raw.compare(0, 9, "restored ") == 0)
-        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留。";
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留，并沿用已保存模式。";
     if (raw.compare(0, 15, "already active ") == 0)
         return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
     if (raw.compare(0, 8, "revived ") == 0)
-        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备与所选模式全部保留。";
     if (raw.compare(0, 7, "healed ") == 0)
         return "治疗完成：" + raw.substr(7);
     if (raw.compare(0, 13, "healed player") == 0)
@@ -529,7 +534,7 @@ std::string LocalizeMercOk(const std::string &raw)
         if (m == "follow") return "已切换为「跟随」模式。";
         if (m == "hold") return "已切换为「停留」模式。";
         if (m == "stop") return "已切换为「停手」模式。";
-        if (m == "attack") return "已切换为「攻击」模式：主动攻击附近怪物，无目标时跟随。";
+        if (m == "attack") return "已切换为「跟随+攻击」模式：有怪时主动攻击附近怪物（仅怪物，不攻击玩家/友方/NPC），无目标时跟随。";
         return "模式已切换：" + m;
     }
     return raw;
@@ -583,7 +588,7 @@ const char *ModeCn(const std::string &m)
 {
     if (m == "hold") return "停留";
     if (m == "stop") return "停手";
-    if (m == "attack") return "攻击";
+    if (m == "attack") return "跟随+攻击"; // task-168: wire id 3 = default 跟随+攻击 (old "attack")
     return "跟随";
 }
 
@@ -614,13 +619,14 @@ void BuildButtons(std::vector<Button> &out)
         out.push_back(b);
         b = Button(); b.x = kRightX + 176; b.y = 428; b.w = 82; b.h = 32; b.act = A_STOP; b.label = "停手"; b.active = (g_d.mode == "stop");
         out.push_back(b);
-        // task-136: attack mode button (active monster seeking; never PvP).
-        b = Button(); b.x = kRightX + 264; b.y = 428; b.w = 82; b.h = 32; b.act = A_ATTACK; b.label = "攻击"; b.active = (g_d.mode == "attack");
+        // task-168: default "跟随+攻击" (wire id 3 = old attack; monsters only, never PvP).
+        // Wider label button; 解雇/刷新 shift right so the row still fits inside kRightW (552).
+        b = Button(); b.x = kRightX + 264; b.y = 428; b.w = 100; b.h = 32; b.act = A_ATTACK; b.label = "跟随+攻击"; b.active = (g_d.mode == "attack");
         out.push_back(b);
-        b = Button(); b.x = kRightX + 352; b.y = 428; b.w = 92; b.h = 32; b.act = A_DISMISS; b.active = false;
+        b = Button(); b.x = kRightX + 370; b.y = 428; b.w = 92; b.h = 32; b.act = A_DISMISS; b.active = false;
         b.label = (g_confirmDismiss && timeGetTime() < g_confirmUntil) ? "确认解雇?" : "解雇";
         out.push_back(b);
-        b = Button(); b.x = kRightX + 450; b.y = 428; b.w = 82; b.h = 32; b.act = A_REFRESH; b.label = "刷新"; b.active = false;
+        b = Button(); b.x = kRightX + 468; b.y = 428; b.w = 82; b.h = 32; b.act = A_REFRESH; b.label = "刷新"; b.active = false;
         out.push_back(b);
 
         if (g_d.state == "dead")
@@ -1037,7 +1043,8 @@ void BuildClassButtons(std::vector<Button> &out)
         out.push_back(b);
         b = Button(); b.x = mx; b.y = my + 36; b.w = 108; b.h = 32; b.act = A_STOP; b.label = "停手"; b.active = (g_d.mode == "stop");
         out.push_back(b);
-        b = Button(); b.x = mx + 114; b.y = my + 36; b.w = 108; b.h = 32; b.act = A_ATTACK; b.label = "攻击"; b.active = (g_d.mode == "attack");
+        // task-168: default mode label 跟随+攻击 (wire id 3 = old attack); 118px fits the 5-glyph label on one line.
+        b = Button(); b.x = mx + 114; b.y = my + 36; b.w = 118; b.h = 32; b.act = A_ATTACK; b.label = "跟随+攻击"; b.active = (g_d.mode == "attack");
         out.push_back(b);
     }
 }
@@ -1149,7 +1156,7 @@ void RenderClass()
         TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
         if (g_d.have && g_d.cls == cls && g_d.state == "active")
         {
-            TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手/攻击」间切换。", cGreen, g_fontSmall);
+            TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手/跟随+攻击」间切换（默认跟随+攻击）。", cGreen, g_fontSmall);
             const std::string other = SavedAllSummary();
             if (!other.empty())
                 TextFontL(hdc, view, x + 40, y + 490, "已保存其他职业：" + other + "（重雇自动恢复）", cMuted, g_fontSmall);
@@ -1174,7 +1181,7 @@ void RenderClass()
         if (g_d.have && g_d.state == "active")
         {
             // task-136: header for the class-window mode control grid (right of the merc block)
-            TextFontL(hdc, view, x + 540, y + 394, "佣兵模式（点击切换）", cGold, g_fontBold);
+            TextFontL(hdc, view, x + 540, y + 394, "佣兵模式（默认：跟随+攻击）", cGold, g_fontBold);
         }
     }
 
@@ -1407,10 +1414,10 @@ void RenderHud()
         hoverPort ? RGB(255, 232, 170) : RGB(178, 160, 132), g_fontSmall);
     if (hoverPort)
     {
-        const int tw = 252, th = 26, tx = kHudX, ty = kHudY + kHudH + 6;
+        const int tw = 320, th = 26, tx = kHudX, ty = kHudY + kHudH + 6; // task-168: wider tooltip for 跟随+攻击
         FillL(view, tx + 3, ty + 4, tw, th, RGB(4, 3, 2));
         BoxL(view, tx, ty, tw, th, RGB(36, 28, 22), RGB(214, 174, 98));
-        TextFontL(hdc, view, tx + 10, ty + 6, "查看佣兵详情 · 切换跟随 / 停留 / 停手 / 攻击", RGB(255, 232, 178), g_fontSmall);
+        TextFontL(hdc, view, tx + 10, ty + 6, "查看佣兵详情 · 切换：跟随 / 停留 / 停手 / 跟随+攻击", RGB(255, 232, 178), g_fontSmall);
     }
 }
 
@@ -2077,13 +2084,16 @@ void GmDevMercRender()
     Render();
 }
 
-// task-152 (MERC-ANIM-NATIVE): owner's mercenary mode for the base stance.
+// task-152 / task-168: owner's mercenary mode for the base stance.
 // Decoded from the latest DETAIL/MODE reply (g_d.mode, refreshed by DETAIL or the
-// MODE reply).  Unknown / no merc => Follow (0), which mirrors the owner state.
+// MODE reply).  Wire ids: 0 follow, 1 hold, 2 stop, 3 attack = "跟随+攻击" (default).
+// Unknown / no data yet => the new default (3): no merc is drawn without data and
+// once DETAIL arrives the stored mode (0..3, including old explicit follow) wins.
 int GmDevMercOwnerMode()
 {
-    if (g_d.mode == "hold") return 1;
-    if (g_d.mode == "stop") return 2;
-    if (g_d.mode == "attack") return 3;
-    return 0; // follow (default)
+    if (g_d.mode == "hold") return MercenaryModePolicy::Hold;
+    if (g_d.mode == "stop") return MercenaryModePolicy::Stop;
+    if (g_d.mode == "attack") return MercenaryModePolicy::FollowAttack;
+    if (g_d.mode == "follow") return MercenaryModePolicy::Follow;
+    return MercenaryModePolicy::Default;
 }

@@ -6,6 +6,10 @@
 -- task-129 model: one row per (owner_name, merc_class), so every character can keep
 -- one saved record per class.  state: 0=archived (dismissed or auto-replaced),
 -- 1=active (current mercenary), 2=dead (current mercenary awaiting hospital revive).
+-- task-168 mode: 0=follow, 1=hold, 2=stop, 3=attack (UI name "跟随+攻击", default).
+--   The DEFAULT 3 is for brand-new tables / manual INSERTs that omit mode only; the
+--   server always writes mode explicitly.  Existing rows are never rewritten by
+--   this script: valid stored 0/1/2/3 (including the old 0 = follow) stay as-is.
 -- At most ONE row per owner may be state 1 or 2: the generated column active_owner
 -- is owner_name for active/dead rows and NULL for archives, and its UNIQUE key makes
 -- a double-active state impossible in the database itself.  The server additionally
@@ -34,7 +38,7 @@ CREATE TABLE IF NOT EXISTS mercenary (
   level            INT              NOT NULL DEFAULT 1,
   exp              BIGINT           NOT NULL DEFAULT 0,
   state            TINYINT          NOT NULL DEFAULT 0,
-  mode             TINYINT          NOT NULL DEFAULT 0,
+  mode             TINYINT          NOT NULL DEFAULT 3, -- task-168: fresh default = 跟随+攻击; existing rows untouched
   hp               INT              NOT NULL DEFAULT 0,
   eq1              INT              NOT NULL DEFAULT 0,
   eq2              INT              NOT NULL DEFAULT 0,

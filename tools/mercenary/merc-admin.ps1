@@ -9,7 +9,7 @@ EXAMPLES
   .\merc-admin.ps1 -Action STATUS
   .\merc-admin.ps1 -Action HIRE -Owner Rei -Class warrior -Force
   .\merc-admin.ps1 -Action EXP -Owner Rei -Amount 500
-  .\merc-admin.ps1 -Action MODE -Owner Rei -Mode attack     # task-136: active attack mode
+  .\merc-admin.ps1 -Action MODE -Owner Rei -Mode attack     # task-168: 跟随+攻击 (default; alias followattack)
   .\merc-admin.ps1 -Action MODE -Owner Rei -Mode follow
   .\merc-admin.ps1 -Action KILL -Owner Rei
   .\merc-admin.ps1 -Action REVIVE -Owner Rei -Force
@@ -21,8 +21,8 @@ param(
     [string]$Action = 'STATUS',
     [string]$Owner = 'Rei',
     [string]$Class = 'warrior',
-    [ValidateSet('follow','hold','stop','attack')]
-    [string]$Mode = 'follow',
+    [ValidateSet('follow','hold','stop','attack','followattack')]
+    [string]$Mode = 'attack',  # task-168: default mode = 跟随+攻击 (wire token attack)
     [int]$Amount = 500,
     [switch]$Force,
     # task-113: PowerShell reserves the automatic $Args variable, so the old

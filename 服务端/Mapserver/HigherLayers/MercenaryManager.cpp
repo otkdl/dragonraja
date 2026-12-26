@@ -9,6 +9,7 @@
 #include "BattleManager.h"
 #include "Chatting.h"
 #include "Map.h"
+#include "../../Library/Shared/MercenaryModePolicy.h"
 
 #include <string>
 #include <vector>
@@ -44,10 +45,15 @@ const int MERC_CLASS_ROGUE = 4;
 const int MERC_STATE_NONE = 0;
 const int MERC_STATE_ACTIVE = 1;
 const int MERC_STATE_DEAD = 2;
-const int MERC_MODE_FOLLOW = 0;
-const int MERC_MODE_HOLD = 1;
-const int MERC_MODE_STOP = 2;
-const int MERC_MODE_ATTACK = 3; // task-136: active monster-seeking mode
+// task-168: mode ids are the frozen wire/DB ids shared with the client and tools.
+const int MERC_MODE_FOLLOW = MercenaryModePolicy::Follow;
+const int MERC_MODE_HOLD = MercenaryModePolicy::Hold;
+const int MERC_MODE_STOP = MercenaryModePolicy::Stop;
+const int MERC_MODE_ATTACK = MercenaryModePolicy::FollowAttack; // wire id 3; UI name "跟随+攻击"
+// task-168 default: a brand-new mercenary (or an invalid/out-of-range stored
+// value) is "跟随+攻击" = follow when no target, attack first when a monster target exists.
+// Valid stored 0/1/2/3 are explicit choices and are never rewritten.
+const int MERC_MODE_DEFAULT = MercenaryModePolicy::Default;
 const int MERC_MAX_LEVEL_HARD = 100;
 // task-136: reference player gaits.  Sprite 000/001 AniTable: walk = 711 ms/tile,
 // run = 426 ms/tile at player base move power 50 (GetMovePower for players = 50 + shoes).
@@ -86,7 +92,7 @@ struct MercRow
     int level = 1;
     long long exp = 0;
     int state = MERC_STATE_NONE;
-    int mode = MERC_MODE_FOLLOW;
+    int mode = MERC_MODE_DEFAULT; // task-168: new row default = "跟随+攻击"
     int hp = 0;
     int eq[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 };
@@ -414,6 +420,7 @@ bool DbLoadRows(const std::string &owner, std::vector<MercRow> &rows)
         if (SQL_SUCCEEDED(SQLGetData(s.h, 5, SQL_C_SBIGINT, &lv, sizeof(lv), &ind)) && ind != SQL_NULL_DATA) row.exp = lv;
         GET_I(6, row.state);
         GET_I(7, row.mode);
+        row.mode = MercenaryModePolicy::Normalize(row.mode); // task-168: valid stored 0..3 kept; bad/NULL -> default
         GET_I(8, row.hp);
         for (int i = 0; i < 8; ++i) GET_I(9 + i, row.eq[i]);
 #undef GET_I
@@ -444,7 +451,7 @@ void LoadOwnerRows(OwnerState &st)
             // Defensive: a legacy/broken DB with two non-archived rows must never
             // give the owner two active mercenaries in memory.
             r.state = MERC_STATE_NONE;
-            r.mode = MERC_MODE_FOLLOW;
+            // task-168: archived rows keep their stored mode (restored verbatim).
             st.saved[key] = r;
         }
     }
@@ -576,7 +583,7 @@ void EnsureInitialized()
             "level INT NOT NULL DEFAULT 1,"
             "exp BIGINT NOT NULL DEFAULT 0,"
             "state TINYINT NOT NULL DEFAULT 0,"
-            "mode TINYINT NOT NULL DEFAULT 0,"
+            "mode TINYINT NOT NULL DEFAULT 3," // task-168: fresh table default = 跟随+攻击 (old rows untouched)
             "hp INT NOT NULL DEFAULT 0,"
             "eq1 INT NOT NULL DEFAULT 0,eq2 INT NOT NULL DEFAULT 0,eq3 INT NOT NULL DEFAULT 0,eq4 INT NOT NULL DEFAULT 0,"
             "eq5 INT NOT NULL DEFAULT 0,eq6 INT NOT NULL DEFAULT 0,eq7 INT NOT NULL DEFAULT 0,eq8 INT NOT NULL DEFAULT 0,"
@@ -778,8 +785,9 @@ const char *ModeName(int m)
     {
     case MERC_MODE_HOLD: return "hold";
     case MERC_MODE_STOP: return "stop";
-    case MERC_MODE_ATTACK: return "attack";
-    default: return "follow";
+    case MERC_MODE_FOLLOW: return "follow";
+    case MERC_MODE_ATTACK: return "attack"; // task-168: wire token kept; UI name "跟随+攻击"
+    default: return "attack"; // normalized default = 跟随+攻击
     }
 }
 // task-136: shared parser for chat "/merc attack", admin "MODE <owner> attack"
@@ -791,7 +799,8 @@ int ParseModeToken(const std::string &raw)
     if (ms == "follow") return MERC_MODE_FOLLOW;
     if (ms == "hold") return MERC_MODE_HOLD;
     if (ms == "stop") return MERC_MODE_STOP;
-    if (ms == "attack") return MERC_MODE_ATTACK;
+    // task-168: "attack" stays the frozen wire token; accept the user-facing name too.
+    if (ms == "attack" || ms == "followattack" || ms == "follow+attack" || ms == "follow_attack") return MERC_MODE_ATTACK;
     return -1;
 }
 
@@ -1176,7 +1185,7 @@ void ApplyModeChange(OwnerState &st, int m, const char *why)
     }
     else
     {
-        // follow / attack: replan immediately on the next tick
+        // follow / follow+attack: replan immediately on the next tick
         st.followOwnerX = -1; st.followOwnerY = -1;
     }
 }
@@ -1403,7 +1412,8 @@ int FindCombatTarget(OwnerState &st, CHARLIST *owner, CHARLIST *merc)
 {
     const int aggroPx = g_cfg.aggroRangeTiles * TILE_SIZE;
     const long long aggro2 = (long long)aggroPx * aggroPx;
-    const bool activeSeek = (st.row.mode == MERC_MODE_ATTACK); // task-136: 主动攻击
+    // task-168: only the default "跟随+攻击" (wire id 3) actively seeks neutral monsters.
+    const bool activeSeek = MercenaryModePolicy::AllowsActiveSeek(st.row.mode);
     // 1) explicit owner target (player attacking a monster)
     int best = -1;
     long long bestD = aggro2 + 1;
@@ -1542,7 +1552,8 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
         // Archive the current record (all growth/equip/hp fields stay as-is).
         MercRow archived = oldRow;
         archived.state = MERC_STATE_NONE;
-        archived.mode = MERC_MODE_FOLLOW;
+        // task-168: archive keeps the mode the player had selected (no reset to follow);
+        // a later rehire restores it verbatim.
         saved[archived.mercClass] = archived;
         oldDesc = oldRow.name + " Lv." + std::to_string(oldRow.level);
     }
@@ -1564,13 +1575,16 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
         target.name = MercName(cls);
         target.level = 1;
         target.exp = 0;
+        target.mode = MERC_MODE_DEFAULT; // task-168: new hire defaults to "跟随+攻击"
     }
     target.exists = true;
     target.mercClass = cls;
     if (target.name.empty()) target.name = MercName(cls);
     target.ownerCharId = st.ownerCharId;
     target.state = MERC_STATE_ACTIVE;
-    target.mode = MERC_MODE_FOLLOW;
+    // task-168: restored records keep their stored mode (old 0 stays follow; not stolen);
+    // new records already default to MERC_MODE_DEFAULT.  Only invalid values normalize.
+    target.mode = MercenaryModePolicy::Normalize(target.mode);
     {
         // Saved HP is restored and clamped to the class/level cap; a new record or
         // an archive saved at 0 HP (dead then dismissed) starts at full HP (same as
@@ -1639,7 +1653,7 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
     }
     if (!spawned) msg += " (spawn pending)";
     std::string detail = "new_class=" + ClassName(cls) + " new=" + newDesc + " lv=" + std::to_string(target.level) +
-                         " exp=" + std::to_string(target.exp) + " eq=" + EqCsv(target) + " restored=" + (restored ? "1" : "0") +
+                         " exp=" + std::to_string(target.exp) + " mode=" + ModeName(target.mode) + " eq=" + EqCsv(target) + " restored=" + (restored ? "1" : "0") +
                          " owner_char_id=" + std::to_string(target.ownerCharId) + " spawned=" + (spawned ? "1" : "0");
     if (haveCurrent)
         detail = "old=" + oldRow.name + " old_class=" + ClassName(oldRow.mercClass) + " old_lv=" + std::to_string(oldRow.level) +
@@ -1658,7 +1672,7 @@ bool ComputeDismiss(OwnerState &st, std::string &msg)
     // restores it.  DB write first so a failure leaves the live mercenary intact.
     MercRow archived = st.row;
     archived.state = MERC_STATE_NONE;
-    archived.mode = MERC_MODE_FOLLOW;
+    // task-168: keep the selected mode with the archive (rehire restores it).
     if (!DbSaveRow(st.ownerName, archived))
     {
         msg = "DB save failed (dismiss rolled back; mercenary unchanged)";
@@ -1742,7 +1756,8 @@ bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg, int targetNp
         DeleteNpc(st.npcId);
     st.npcId = -1;
     st.row.state = MERC_STATE_ACTIVE;
-    st.row.mode = MERC_MODE_FOLLOW;
+    // task-168: revive keeps the mode selected before death (no silent reset to follow).
+    st.row.mode = MercenaryModePolicy::Normalize(st.row.mode);
     st.row.hp = MaxHpFor(st.row);
     st.energy = 100;
     st.lastEnergyTick = 0;
@@ -2202,7 +2217,9 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
     st->row.state = MERC_STATE_DEAD;
     st->row.hp = 0;
     st->dirty = true;
-    st->row.mode = MERC_MODE_FOLLOW;
+    // task-168: death must not overwrite the player's selected mode; revive resumes it.
+    // (A dead mercenary is fully stopped by the dead-state branch like before.)
+    st->row.mode = MercenaryModePolicy::Normalize(st->row.mode);
     DbSaveRow(st->ownerName, st->row);
     // task-143 (D-01): a dead mercenary must not disappear.  Stop the generic NPC
     // corpse countdown (NPC_CheckRemove) from ever hiding/removing this entity and
@@ -2275,8 +2292,11 @@ bool MercenaryHandleChat(int cn, const char *text)
     std::string msg;
     if (cmd.empty() || cmd == "help")
     {
-        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop | attack");
-        SendNotice(cn, "模式：跟随(默认)/停留/停手/攻击(主动打附近怪物，仅怪物，不攻击玩家/友方/NPC)；攻击模式无目标时跟随，主人停手/死亡即停手。");
+        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop | attack|followattack");
+        SendNotice(cn, "模式（默认：跟随+攻击）：停手 > 停留 > 跟随 > 跟随+攻击（显式覆盖优先级，左高）。");
+        SendNotice(cn, "跟随+攻击：无目标跟随；有怪时攻击优先于跟随（仅怪物，不攻击玩家/友方/NPC）；目标消失回跟随。");
+        SendNotice(cn, "跟随=只跟随并协助已交战目标、不主动找怪；停留=原地防御不跟随；停手=不主动打不移动。停手/死亡/GM隐即停手。");
+        SendNotice(cn, "默认/存档：新雇默认「跟随+攻击」；已保存模式（含旧存档）不偷改，重雇/复活沿用；/merc attack 与 followattack 等价。");
         SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
         SendNotice(cn, "医院治疗/复活需站在医院治疗师（#79）8 格内；酒吧雇佣需站在「独酌」佣兵 8 格内。");
         SendNotice(cn, "UI: /merc ui (GM only); exp=25% owner base (no 100x)");
@@ -2333,7 +2353,7 @@ bool MercenaryHandleChat(int cn, const char *text)
         if (ComputeHealPlayer(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "healplayer failed: " + msg);
         return true;
     }
-    if (cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
+    if (cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack" || cmd == "followattack" || cmd == "follow+attack" || cmd == "follow_attack")
     {
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) { SendNotice(cn, "no active mercenary"); return true; }
         int m = ParseModeToken(cmd);
@@ -2358,7 +2378,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack|followattack (attack=跟随+攻击 default) | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -2489,7 +2509,7 @@ std::string MercenaryAdminCommand(const char *args)
         std::string src; iss >> src; src = Lower(src); // task-118: optional caller tag ("ui" from the panel)
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) return "ERR no active mercenary";
         int m = ParseModeToken(ms);
-        if (m < 0) return "ERR mode must be follow|hold|stop|attack";
+        if (m < 0) return "ERR mode must be follow|hold|stop|attack|followattack (attack=跟随+攻击)";
         ApplyModeChange(*st, m, (src == "ui") ? "ui" : "admin");
         DbSaveRow(st->ownerName, st->row);
         Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m) + " by=" + (src == "ui" ? "ui" : "admin"));
@@ -3039,8 +3059,9 @@ void MercenaryTick(void)
             }
         }
 
-        // 停手: no target, no movement, no heals/skills; cancel any in-flight path now.
-        if (st.row.mode == MERC_MODE_STOP)
+        // 停手 (highest explicit override): no target, no movement, no heals/skills;
+        // cancel any in-flight path now.
+        if (MercenaryModePolicy::StopsAll(st.row.mode))
         {
             merc->targetid = -1;
             st.lastTarget = -1;
@@ -3048,10 +3069,13 @@ void MercenaryTick(void)
             continue;
         }
 
-        // Follow (mode 0) assists the owner's target / monsters attacking owner or
-        // merc.  Hold (1) stays put and only assists engaged monsters.  Attack (3)
-        // additionally seeks any whitelisted monster in AggroRangeTiles.  STOP
-        // was handled above; neutral monsters are never pulled in follow/hold.
+        // task-168 priority: 停手 > 停留 > 跟随 > 跟随+攻击 (default).
+        // Follow (0) assists the owner's target / engaged monsters only; Hold (1)
+        // stays put unless it has an engaged target; FollowAttack (3, default) also
+        // seeks any whitelisted monster in AggroRangeTiles.  A target, once found,
+        // is attacked before following (for every mode reaching here); with no
+        // target Step 2 below either follows (Follow/FollowAttack) or holds.  STOP
+        // was handled above; neutral monsters are never pulled by follow/hold.
         int targetId = FindCombatTarget(st, owner, merc);
         // task-155: a Lv.20 warrior's Taunt is usable proactively even when the
         // mercenary has no current target yet (e.g. standing next to idle / newly
@@ -3088,8 +3112,8 @@ void MercenaryTick(void)
         {
             st.lastTarget = -1;
             merc->targetid = -1;
-            // Follow in FOLLOW (0) and ATTACK (3, when no monster target); HOLD stays put.
-            if (st.row.mode == MERC_MODE_FOLLOW || st.row.mode == MERC_MODE_ATTACK)
+            // 无目标回跟随: Follow (0) and the default FollowAttack (3) follow; HOLD stays put.
+            if (MercenaryModePolicy::FollowsWhenNoTarget(st.row.mode))
                 FollowTick(st, owner, merc, now);
         }
         // Priest heal is independent of having an attack target (low-HP trigger).
@@ -3139,15 +3163,19 @@ namespace {
 std::string PlayerOkText(const std::string &raw)
 {
     if (raw.compare(0, 6, "hired ") == 0)
-        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。默认模式「跟随+攻击」：无怪跟随，有怪主动攻击（仅怪物）。";
     if (raw.compare(0, 9, "replaced ") == 0)
-        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度已完整归档保留，重雇旧职业会自动恢复。";
+    {
+        if (raw.find("restored ") != std::string::npos)
+            return "已自动替换当前佣兵：" + raw.substr(9) + "。已沿用该职业已保存的模式；旧佣兵进度与模式已归档保留。";
+        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度与模式已归档保留；新佣兵默认「跟随+攻击」。";
+    }
     if (raw.compare(0, 9, "restored ") == 0)
-        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留。";
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留，并沿用已保存模式。";
     if (raw.compare(0, 15, "already active ") == 0)
         return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
     if (raw.compare(0, 8, "revived ") == 0)
-        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备与所选模式全部保留。";
     if (raw.compare(0, 13, "healed player") == 0)
         return "已治疗玩家：" + raw.substr(13);
     if (raw.compare(0, 7, "healed ") == 0)
@@ -3160,7 +3188,7 @@ std::string PlayerOkText(const std::string &raw)
         if (m == "follow") return "已切换为「跟随」模式。";
         if (m == "hold") return "已切换为「停留」模式。";
         if (m == "stop") return "已切换为「停手」模式。";
-        if (m == "attack") return "已切换为「攻击」模式：主动攻击附近怪物，无目标时跟随。";
+        if (m == "attack") return "已切换为「跟随+攻击」模式：有怪时主动攻击附近怪物（仅怪物，不攻击玩家/友方/NPC），无目标时跟随。";
         return "模式已切换：" + m;
     }
     return raw;
@@ -3342,7 +3370,7 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
         }
         return true;
     }
-    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
+    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack" || cmd == "followattack" || cmd == "follow+attack" || cmd == "follow_attack")
     {
         std::string ms;
         if (cmd == "mode") { std::istringstream rs(rest); rs >> ms; }
@@ -3355,7 +3383,7 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
             return true;
         }
         const int m = ParseModeToken(ms);
-        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop/attack（跟随/停留/停手/攻击）。"; return true; }
+        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop/attack（跟随/停留/停手/跟随+攻击；attack 兼容旧命令，也可用 followattack）。"; return true; }
         ApplyModeChange(*st, m, "player");
         const bool saved = DbSaveRow(st->ownerName, st->row);
         Audit("PLAYER_MODE", st->ownerName, auditBase + std::string(" mode=") + ModeName(m) + " saved=" + (saved ? "1" : "0"));
