@@ -1,4 +1,4 @@
-// MercenaryManager.cpp -- task-79 first vertical slice.
+﻿// MercenaryManager.cpp -- task-79 first vertical slice.
 // Server-only, isolated-DB oriented.  See MercenaryManager.h header comment.
 #include "..\stdafx.h"
 #include "MercenaryManager.h"
@@ -26,6 +26,7 @@ extern int Querry_SQL(LPSTR szQuerry, HDBC hdbc);
 extern HDBC hDBC;
 extern void SendModifyPositionNPC(t_connection c[], int npc);
 extern void killCharacter(CHARLIST *a, CHARLIST *d);
+extern void SendCharacterCondition(CHARLIST *lpChar, int change_HP);
 
 namespace {
 
@@ -84,6 +85,12 @@ struct OwnerState
     int lastTarget = -1;
     bool dirty = false;
     bool loaded = false;
+    // task-113 (M1): per-mercenary skill cooldowns and a small "energy" pool.
+    // Energy regenerates 5/s up to 100; it is an in-memory M1 resource (not in DB).
+    DWORD nextSkillTick[5] = {0, 0, 0, 0, 0};
+    int energy = 100;
+    DWORD lastEnergyTick = 0;
+    DWORD skillNoticeTick = 0;
 };
 
 MercConfig g_cfg;
@@ -277,17 +284,21 @@ bool DbLoadRow(const std::string &owner, MercRow &row)
 bool DbSaveRow(const std::string &owner, const MercRow &row)
 {
     std::string sql;
-    char head[384];
-    snprintf(head, sizeof(head), "INSERT INTO %s (owner_name, owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8, updated_at) VALUES ('%s', %d, %d, '%s', %d, %lld, %d, %d, %d, ",
+    char head[512];
+    // task-113: created_at set on first insert, dismissed_at reflects state (state=0 means
+    // archived/dismissed; active/dead clears it), owner_char_id is written on first hire.
+    const char *dismissed = (row.state == MERC_STATE_NONE) ? "NOW()" : "NULL";
+    snprintf(head, sizeof(head), "INSERT INTO %s (owner_name, owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8, created_at, updated_at, dismissed_at) VALUES ('%s', %d, %d, '%s', %d, %lld, %d, %d, %d, ",
              MercTableName().c_str(), SqlEscape(owner).c_str(), row.ownerCharId, row.mercClass, SqlEscape(row.name).c_str(), row.level, row.exp, row.state, row.mode, row.hp);
     sql = head;
     for (int i = 0; i < 8; ++i)
     {
         char b[24]; sprintf(b, "%d%s", row.eq[i], (i == 7) ? "" : ","); sql += b;
     }
-    char tail[512];
+    char tail[768];
     snprintf(tail, sizeof(tail),
-             ", NOW()) ON DUPLICATE KEY UPDATE owner_char_id=VALUES(owner_char_id), merc_class=VALUES(merc_class), name=VALUES(name), level=VALUES(level), exp=VALUES(exp), state=VALUES(state), mode=VALUES(mode), hp=VALUES(hp), eq1=VALUES(eq1),eq2=VALUES(eq2),eq3=VALUES(eq3),eq4=VALUES(eq4),eq5=VALUES(eq5),eq6=VALUES(eq6),eq7=VALUES(eq7),eq8=VALUES(eq8), updated_at=NOW()");
+             ", NOW(), NOW(), %s) ON DUPLICATE KEY UPDATE owner_char_id=VALUES(owner_char_id), merc_class=VALUES(merc_class), name=VALUES(name), level=VALUES(level), exp=VALUES(exp), state=VALUES(state), mode=VALUES(mode), hp=VALUES(hp), eq1=VALUES(eq1),eq2=VALUES(eq2),eq3=VALUES(eq3),eq4=VALUES(eq4),eq5=VALUES(eq5),eq6=VALUES(eq6),eq7=VALUES(eq7),eq8=VALUES(eq8), created_at=IFNULL(created_at,NOW()), dismissed_at=VALUES(dismissed_at), updated_at=NOW()",
+             dismissed);
     sql += tail;
     return DbExec(sql, true);
 }
@@ -620,7 +631,14 @@ bool SpawnEntity(OwnerState &st)
     n->Race = HUMAN;
     n->SetLevel(st.row.level);
     n->HpMax = MaxHpFor(st.row);
-    n->Hp = n->HpMax;
+    // task-113: restore the saved HP (clamped).  Previously every spawn/login reset to
+    // full HP, which made the persisted DB hp meaningless; it is now authoritative.
+    {
+        int startHp = st.row.hp;
+        if (startHp <= 0 || startHp > n->HpMax) startHp = n->HpMax;
+        n->Hp = startHp;
+        st.row.hp = startHp;
+    }
     n->ManaMax = 100;
     n->Mana = 100;
     n->Money = 0;
@@ -756,7 +774,20 @@ void MoveToward(CHARLIST *n, int tx, int ty)
 
 int MercAttackRangePx(const CHARLIST *merc)
 {
-    // Slice 1: all classes use short-range auto attack. Rogue ranged is M1.
+    // M1: class attack ranges.  Warrior is melee; mage/rogue keep their distance;
+    // priest stands mid-range.  The battle pipeline does not enforce a distance, so
+    // extending this is sufficient for ranged auto attacks and skills.
+    const OwnerState *st = FindStateByNpc(merc->GetServerID());
+    if (st)
+    {
+        switch (st->row.mercClass)
+        {
+        case MERC_CLASS_MAGE: return TILE_SIZE * 7;
+        case MERC_CLASS_ROGUE: return TILE_SIZE * 8;
+        case MERC_CLASS_PRIEST: return TILE_SIZE * 4;
+        default: break;
+        }
+    }
     return TILE_SIZE * 2 + 12;
 }
 
@@ -796,9 +827,13 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
     }
     st.row.mercClass = cls;
     st.row.name = MercName(cls);
+    st.row.ownerCharId = st.ownerCharId; // task-113: first hire used to leave 0 until relog
     st.row.state = MERC_STATE_ACTIVE;
     st.row.mode = MERC_MODE_FOLLOW;
     st.row.hp = MaxHpFor(st.row);
+    st.energy = 100;
+    st.lastEnergyTick = 0;
+    for (int i = 0; i < 5; ++i) st.nextSkillTick[i] = 0;
     st.dirty = true;
     if (!DbSaveRow(st.ownerName, st.row))
     {
@@ -848,6 +883,9 @@ bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg)
     st.row.state = MERC_STATE_ACTIVE;
     st.row.mode = MERC_MODE_FOLLOW;
     st.row.hp = MaxHpFor(st.row);
+    st.energy = 100;
+    st.lastEnergyTick = 0;
+    for (int i = 0; i < 5; ++i) st.nextSkillTick[i] = 0;
     st.dirty = true;
     DbSaveRow(st.ownerName, st.row);
     bool spawned = SpawnEntity(st);
@@ -967,7 +1005,9 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
     st->dirty = true;
     st->row.mode = MERC_MODE_FOLLOW;
     DbSaveRow(st->ownerName, st->row);
-    std::string killerName = killerPtr ? ((CHARLIST *)killerPtr)->Name : "unknown";
+    // task-113: admin KILL / KILL test path passes no killer -> mark it as a test kill
+    // instead of the misleading "unknown"; real monster/player kills carry the killer.
+    std::string killerName = killerPtr ? ((CHARLIST *)killerPtr)->Name : "admin-test";
     Log("death owner=%s npc=%d killer=%s level=%d exp=%lld", st->ownerName.c_str(), npcId, killerName.c_str(), st->row.level, st->row.exp);
     Audit("DEATH", st->ownerName, "npc=" + std::to_string(npcId) + " killer=" + killerName + " lv=" + std::to_string(st->row.level) +
           " exp=" + std::to_string(st->row.exp) + " keep_level_exp_skills_equip=1");
@@ -998,7 +1038,8 @@ bool MercenaryHandleChat(int cn, const char *text)
     if (cmd.empty() || cmd == "help")
     {
         SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | follow | hold | stop");
-        SendNotice(cn, "first slice: physical auto-combat; exp=25% owner base (no 100x); equipment view-only; class skills/steal are M1/M2");
+        SendNotice(cn, "UI: /merc ui (bar = hire, panel = status/skills/equipment, hospital = revive); exp=25% owner base (no 100x)");
+        SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; equipment view-only; steal is M2");
         return true;
     }
     if (cmd == "hire")
@@ -1047,7 +1088,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -1064,6 +1105,28 @@ std::string MercenaryAdminCommand(const char *args)
         os << "OK";
         for (std::map<std::string, OwnerState>::iterator it = g_owners.begin(); it != g_owners.end(); ++it)
             os << " | " << it->first << ": " << RowSummary(it->second.row);
+        return os.str();
+    }
+    if (cmd == "detail")
+    {
+        // task-113: compact key=value row for the client mercenary panel (GmDevMerc).
+        // Structure: OK class=.. name=.. lv=.. exp=.. need=.. state=.. mode=.. hp=.. maxhp=.. energy=.. owner_char_id=.. eq=a,b,c,d,e,f,g,h
+        std::string who; iss >> who;
+        if (who.empty()) return "ERR missing owner name";
+        int cn = FindOwnerCnByName(who);
+        if (cn < 0) return "ERR owner not online";
+        EnsureOwnerState(cn);
+        OwnerState *st = FindStateByOwner(who);
+        if (!st) return "ERR state not found";
+        if (!st->row.exists || st->row.state == MERC_STATE_NONE) return "OK none";
+        std::ostringstream os;
+        os << "OK class=" << st->row.mercClass << " name=" << st->row.name
+           << " lv=" << st->row.level << " exp=" << st->row.exp
+           << " need=" << ((st->row.level >= g_cfg.maxLevel) ? 0 : NeedExpFor(st->row.level))
+           << " state=" << StateName(st->row.state) << " mode=" << ModeName(st->row.mode)
+           << " hp=" << st->row.hp << " maxhp=" << MaxHpFor(st->row)
+           << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId << " eq=";
+        for (int i = 0; i < 8; ++i) { if (i) os << ","; os << st->row.eq[i]; }
         return os.str();
     }
     if (cmd == "reload")
@@ -1168,6 +1231,114 @@ std::string MercenaryAdminCommand(const char *args)
     return "ERR unknown MERC command";
 }
 
+// ---------------------------------------------------------------------------
+// task-113 (M1): Lv.20 class skills with real effects, cooldown and energy cost.
+// Offensive skills reuse SendNpcAttack (full battle pipeline: damage packets,
+// kill credit to owner, independent mercenary exp).  Heal uses
+// SendCharacterCondition(+hp), which the legacy client already renders as an HP
+// gain (floating number + HP bar).  Lv.40-100 remain unlock/UI only (M2).
+// ---------------------------------------------------------------------------
+void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targetIdx, DWORD now)
+{
+    if (!owner || !merc || st.row.level < 20) return;
+    if (targetIdx < 0 || targetIdx >= MAX_NPC_LIST) return;
+    CHARLIST *target = &NPCList[targetIdx];
+    if (!IsMonsterForMerc(target)) return;
+    const int cls = st.row.mercClass;
+    if (cls == MERC_CLASS_PRIEST) return; // handled by TryCastHeal
+    if (now < st.nextSkillTick[0]) return;
+
+    const long long dx = (long long)target->X - merc->X;
+    const long long dy = (long long)target->Y - merc->Y;
+    const long long d2 = dx * dx + dy * dy;
+
+    if (cls == MERC_CLASS_WARRIOR)
+    {
+        // Taunt: nearby monsters already fighting the owner/merc are forced to target
+        // the mercenary (real monster AI then uses the normal TargetMove/attack path).
+        if (d2 > (long long)(TILE_SIZE * 6) * (TILE_SIZE * 6)) return;
+        if (st.energy < 25) return;
+        const int mercServerId = merc->GetServerID() + 10000;
+        const long long tr = (long long)(TILE_SIZE * 6) * (TILE_SIZE * 6);
+        int count = 0;
+        for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+        {
+            CHARLIST *m = &NPCList[i];
+            if (!IsMonsterForMerc(m)) continue;
+            const bool engaged = (m->targetid == (int)owner->GetServerID()) || (m->targetid == mercServerId) ||
+                                 (m->targetid == (int)merc->GetServerID()) || (st.lastTarget == i + 10000) ||
+                                 (owner->targetid == i + 10000);
+            if (!engaged) continue;
+            const long long mx = (long long)m->X - merc->X;
+            const long long my = (long long)m->Y - merc->Y;
+            if (mx * mx + my * my > tr) continue;
+            m->targetid = mercServerId;
+            ++count;
+        }
+        if (count <= 0) return;
+        st.energy -= 25;
+        st.nextSkillTick[0] = now + 12000;
+        st.nextAttackTick = now + 800;
+        Audit("SKILL", st.ownerName, "skill=Taunt cost=25 cd=12s targets=" + std::to_string(count));
+        Log("skill cast owner=%s skill=Taunt targets=%d energy=%d", st.ownerName.c_str(), count, st.energy);
+        SendNotice(st.ownerCn, "[战士·挑衅] 嘲讽 " + std::to_string(count) + " 个怪物 (精力-25, CD 12s)");
+        return;
+    }
+
+    // Mage MagicMissile / Rogue RangedShot: an extra real attack at range.
+    const int cost = (cls == MERC_CLASS_MAGE) ? 20 : 15;
+    const int cdMs = (cls == MERC_CLASS_MAGE) ? 3000 : 2500;
+    const char *skillName = (cls == MERC_CLASS_MAGE) ? "MagicMissile" : "RangedShot";
+    if (st.energy < cost) return;
+    if (d2 > (long long)(TILE_SIZE * 9) * (TILE_SIZE * 9)) return;
+    g_pBattleManager->SendNpcAttack(merc->GetServerID());
+    st.energy -= cost;
+    st.nextSkillTick[0] = now + cdMs;
+    st.nextAttackTick = now + 800;
+    Audit("SKILL", st.ownerName, std::string("skill=") + skillName + " cost=" + std::to_string(cost) +
+          " cd=" + (cdMs == 3000 ? "3s" : "2.5s") + " target=" + target->Name);
+    Log("skill cast owner=%s skill=%s target=%s energy=%d", st.ownerName.c_str(), skillName, target->Name, st.energy);
+    if (st.skillNoticeTick == 0 || now - st.skillNoticeTick >= 20000)
+    {
+        st.skillNoticeTick = now;
+        SendNotice(st.ownerCn, cls == MERC_CLASS_MAGE
+            ? std::string("[法师·魔法飞弹] 命中 ") + target->Name + " (精力-20, CD 3s)"
+            : std::string("[盗贼·远程射击] 命中 ") + target->Name + " (精力-15, CD 2.5s)");
+    }
+}
+
+void TryCastHeal(OwnerState &st, CHARLIST *owner, CHARLIST *merc, DWORD now)
+{
+    if (!owner || !merc || st.row.mercClass != MERC_CLASS_PRIEST || st.row.level < 20) return;
+    if (now < st.nextSkillTick[0] || st.energy < 25) return;
+    CHARLIST *best = NULL;
+    int bestPct = 70; // only heal when the lowest of owner/merc is below 70% HP
+    for (int i = 0; i < 2; ++i)
+    {
+        CHARLIST *t = (i == 0) ? owner : merc;
+        if (!t || t->bAlive != ALIVE_ || t->Hp <= 0 || t->HpMax <= 0) continue;
+        const int pct = t->Hp * 100 / t->HpMax;
+        if (pct < bestPct) { bestPct = pct; best = t; }
+    }
+    if (!best) return;
+    const int heal = 25 + st.row.level * 3;
+    const int before = best->Hp;
+    int after = before + heal;
+    if (after > best->HpMax) after = best->HpMax;
+    const int actual = after - before;
+    if (actual <= 0) return;
+    best->Hp = after;
+    SendCharacterCondition(best, actual);
+    if (best == merc) { st.row.hp = after; st.dirty = true; }
+    st.energy -= 25;
+    st.nextSkillTick[0] = now + 6000;
+    st.nextAttackTick = now + 800;
+    Audit("SKILL", st.ownerName, "skill=Heal cost=25 cd=6s target=" + std::string(best == owner ? "owner" : "merc") +
+          " heal=" + std::to_string(actual) + " hp=" + std::to_string(after) + "/" + std::to_string(best->HpMax));
+    Log("skill cast owner=%s skill=Heal target=%s heal=%d hp=%d/%d", st.ownerName.c_str(), best == owner ? "owner" : "merc", actual, after, best->HpMax);
+    SendNotice(st.ownerCn, "[祭司·治疗术] 恢复 " + std::to_string(actual) + " HP (精力-25, CD 6s)");
+}
+
 void MercenaryTick(void)
 {
     EnsureInitialized();
@@ -1213,6 +1384,12 @@ void MercenaryTick(void)
             continue;
         }
         st.ownerCharId = (int)owner->total_id;
+        // task-113: heal the legacy rows that were saved with owner_char_id=0.
+        if (st.row.exists && st.row.ownerCharId != st.ownerCharId)
+        {
+            st.row.ownerCharId = st.ownerCharId;
+            st.dirty = true;
+        }
 
         // Dead state persistence/cleanup (also catches deaths not routed through hook).
         if (st.row.exists && st.row.state == MERC_STATE_DEAD)
@@ -1248,6 +1425,29 @@ void MercenaryTick(void)
         merc->generationtype = GT_MERCENARY;
         merc->Race = HUMAN;
 
+        // task-113: keep DB hp in step with the live entity (persisted on the throttled
+        // dirty save below / offline / death / revive).  Also tick the M1 energy pool.
+        if (st.row.hp != merc->Hp)
+        {
+            st.row.hp = merc->Hp;
+            st.dirty = true;
+        }
+        if (st.lastEnergyTick == 0) st.lastEnergyTick = now;
+        if (now > st.lastEnergyTick)
+        {
+            const DWORD dt = now - st.lastEnergyTick;
+            if (dt >= 1000)
+            {
+                if (st.energy < 100)
+                {
+                    st.energy += (int)(dt / 1000) * 5;
+                    if (st.energy > 100) st.energy = 100;
+                }
+                st.lastEnergyTick += (dt / 1000) * 1000;
+                if (st.lastEnergyTick > now) st.lastEnergyTick = now;
+            }
+        }
+
         if (st.row.mode == MERC_MODE_STOP)
         {
             merc->targetid = -1;
@@ -1261,6 +1461,7 @@ void MercenaryTick(void)
             st.lastTarget = targetId;
             int idx = targetId - 10000;
             merc->targetid = targetId;
+            TryCastClassSkill(st, owner, merc, idx, now);
             long long dx = NPCList[idx].X - merc->X, dy = NPCList[idx].Y - merc->Y;
             int range = MercAttackRangePx(merc);
             if (dx * dx + dy * dy <= (long long)range * range)
@@ -1288,8 +1489,10 @@ void MercenaryTick(void)
                     MoveToward(merc, owner->MoveSx, owner->MoveSy);
             }
         }
+        // Priest heal is independent of having an attack target (low-HP trigger).
+        TryCastHeal(st, owner, merc, now);
 
-        if (st.dirty && now - st.lastPersistTick >= 5000)
+        if (st.dirty && now - st.lastPersistTick >= 3000)
             PersistOwner(st);
     }
     for (size_t i = 0; i < offline.size(); ++i)
