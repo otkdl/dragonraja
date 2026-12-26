@@ -102,6 +102,11 @@
 #include "dragon.h"
 #include "RGB565Target.h"
 
+// SmallMenu.cpp: the game's three-state peace/battle/PK selector (0 peace, 1 battle,
+// 2 PK).  Hero->peacests is normalised to 0/1 by SettingBasicAction(), so PK is only
+// visible through GetBattlePeace() (main_interface.data[IF_BATTLE_PEACE]).
+extern int GetBattlePeace();
+
 namespace {
 
 const double kIdleCellH = 250.0; // composed idle bbox height (cell px)
@@ -563,16 +568,28 @@ bool IsAttackAction(int action)
     }
 }
 
-// task-145: owner peace/battle mode.  The local player (Hero) is the mercenary's owner
-// (one merc per owner, server enforced).  The game's own peace/battle state is
-// Hero->peacests: char.cpp SettingBasicAction() sets it from the peace/battle button and
-// SettingBasicActionSub() maps it to the player's basic actions:
-//   peacests == 0 (peace):  basicAction = ACTION_NONE,       basicWalk = ACTION_BASIC_WALK
-//   peacests == 1 (battle): basicAction = ACTION_BATTLE_NONE, basicWalk = ACTION_BATTLE_WALK_*
-// The merc's base stance mirrors that same source of truth (never its own attacked state).
+// task-145 / task-152: owner stance mode for the mercenary base stance.
+// The local player (Hero) is the mercenary's owner (one merc per owner, server enforced).
+// The game's own peace/battle/PK state is main_interface.data[IF_BATTLE_PEACE]
+// (GetBattlePeace(): 0 peace, 1 battle, 2 PK); char.cpp SettingBasicAction() sets it
+// from the peace/battle button and normalises Hero->peacests to 0/1, then
+// SettingBasicActionSub() maps it to basicAction / basicWalk:
+//   peace  (0)   basicAction = ACTION_NONE,        basicWalk = ACTION_BASIC_WALK
+//   battle (1)   basicAction = ACTION_BATTLE_NONE, basicWalk = ACTION_BATTLE_WALK_*
+//   PK     (2)   same as battle (peacests == 1)
+// Owner stance rule (user, 2026-12-26):
+//   * Follow(0) / Hold(1) / Stop(2): base stance MIRRORS the owner's peace/battle/PK.
+//   * Attack(3): base stance is ALWAYS battle (battle / battle_walk), even while the
+//     owner is in peace mode; it only matches the battle/PK stance, never peace idle.
+//   * attack / hurt / die one-shots always override the base stance; when they end the
+//     merc returns to the mode-derived base stance above.
+// The merc's base stance uses the owner's state (never its own attacked state).
 bool OwnerInBattle()
 {
-    return (Hero != 0 && Hero->peacests != 0);
+    const int mode = GmDevMercOwnerMode();
+    const int peacests = (Hero != 0) ? (int)Hero->peacests : 0;
+    const int battlePeace = GetBattlePeace();
+    return GmDevMercBaseStanceIsBattle(mode, battlePeace, peacests) != 0;
 }
 
 // ---- task-152: native player AniTable driven playback ------------------------------

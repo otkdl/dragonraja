@@ -38,3 +38,18 @@ void GmDevMercVisual_Reload();
 
 // Short ASCII file stem ("warrior".."rogue"), or "" for an invalid class.
 const char *GmDevMercVisual_ClassStem(int cls);
+
+// task-152 (owner stance rule, pure & offline-testable):
+//   ownerMode        = GmDevMercOwnerMode(): 0 Follow, 1 Hold, 2 Stop, 3 Attack
+//   ownerBattlePeace = GetBattlePeace(): 0 peace, 1 battle, 2 PK
+//   ownerPeacests    = Hero->peacests (normalised to 0/1; 1 for both battle and PK)
+// Follow / Hold / Stop mirror the owner's peace/battle/PK base stance; Attack keeps
+// the battle stance in EVERY owner state (only one-shot attack/hurt/die override it,
+// after which it returns to this base stance - never to peace idle).
+// Returns 1 for battle stance (battle / battle_walk), 0 for peace stance (idle / walk).
+inline int GmDevMercBaseStanceIsBattle(int ownerMode, int ownerBattlePeace, int ownerPeacests)
+{
+    if (ownerMode == 3) return 1;          // Attack mode: default battle stance
+    if (ownerBattlePeace != 0) return 1;    // owner battle (1) or PK (2)
+    return ownerPeacests != 0 ? 1 : 0;      // owner peace (0)
+}
