@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 task-79 mercenary first slice -- isolated quick8 env setup / rollback helper.
 
@@ -26,10 +26,12 @@ param(
     [ValidateSet('status','setup','rollback')]
     [string]$Action = 'status',
     [string]$EnvRoot = 'D:\BuildTools\quick8-test-env',
-    # ODBC-enabled build for quick8 (clean 58D9 lacks the local DSN patch).
-    [string]$MercExe = 'D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe',
-    [string]$MercDb = 'merc_tmp_20261225',
-    [string]$ExpectedHash = '3E7303148D1BC5CABE92F26381452512E704E642A5CDA9311EAE07F1A3E98715',
+    # task-113 M1: ODBC-enabled MapServer candidate built from feature/merc-m1
+    # (map-editor-v3 2695263 + batch-mercenary; map-odbc-dsn.patch applied ONLY to
+    # the build copy and reverted afterwards).  clean build -> use -AllowOtherHash.
+    [string]$MercExe = 'D:\BuildTools\merc-m1-server-build\out\MapServer.exe',
+    [string]$MercDb = 'merc_tmp_20261226',
+    [string]$ExpectedHash = '8074E76FC73E623F4EED04F6116968D88EC30F0E8172D504B2BC92D23BE4FB11',
     [string]$EvidenceDir = 'D:\BuildTools\merc-evidence',
     [string]$SqlDir = '',
     [switch]$KeepDb,

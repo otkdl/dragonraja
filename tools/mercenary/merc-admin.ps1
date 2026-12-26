@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 task-79 mercenary first slice -- AdminControl GM MERC driver (no desktop input).
 Sends: GM<TAB><64hex token><TAB>MERC<TAB><base64(args)>  to 127.0.0.1:15400
@@ -15,14 +15,18 @@ EXAMPLES
   .\merc-admin.ps1 -Action RAW -Args "STATUS Rei"
 #>
 param(
-    [ValidateSet('STATUS','HIRE','DISMISS','REVIVE','MODE','AGGRO','KILL','EXP','SAVE','HELP','RAW')]
+    [ValidateSet('STATUS','DETAIL','HIRE','DISMISS','REVIVE','MODE','AGGRO','KILL','EXP','SAVE','HELP','RAW')]
     [string]$Action = 'STATUS',
     [string]$Owner = 'Rei',
     [string]$Class = 'warrior',
     [string]$Mode = 'follow',
     [int]$Amount = 500,
     [switch]$Force,
-    [string]$Args = '',
+    # task-113: PowerShell reserves the automatic $Args variable, so the old
+    # '-Args "STATUS"' RAW path always saw an empty value.  Bind via alias to a
+    # normal-named variable; existing '-Args' callers keep working.
+    [Alias('Args')]
+    [string]$RawArgs = '',
     [string]$AdminHost = '127.0.0.1',
     [int]$AdminPort = 15400,
     [string]$TokenFile = 'D:\DragonRajaGM\gm-client\gm-token.txt',
@@ -45,7 +49,8 @@ $argText = switch ($Action) {
     'EXP'     { "EXP $Owner $Amount" }
     'SAVE'    { "SAVE $Owner" }
     'HELP'    { 'HELP' }
-    'RAW'     { $Args }
+    'DETAIL'  { "DETAIL $Owner" }
+    'RAW'     { $RawArgs }
 }
 if (-not $argText) { throw 'empty MERC args' }
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($argText))

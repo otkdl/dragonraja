@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 task-79 mercenary first slice -- reproducible evidence capture.
 Read-only against the isolated env/DB; writes only under -EvidenceDir.

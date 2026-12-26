@@ -1,4 +1,4 @@
-﻿# task-79 佣兵第一切片 · 隔离实机 Runbook（可直接执行）
+# task-79 佣兵第一切片 · 隔离实机 Runbook（可直接执行）
 
 状态：**代码/构建/SQL 已完成；实机运行尚未验证**。task-79 保持 in_progress，等 QA 在隔离窗口执行本 runbook。  > **2026-12-25 03:10 更新（QA task-81 已通过 + 脚本/构建修正）**
 > - quick8 必须用 **ODBC 版** `3E730314…`（`D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`）；clean `58D9FD42…` 缺本机 DSN patch，在 quick8 会 `SQLDriverConnect FAILED ... IM002`，仅留档，不可直启 quick8。
@@ -6,7 +6,23 @@
 > - runbook 中 Warrior Lv1 HP 已由 160 更正为 **190**（120+30+40）；Mage Lv1=140，Lv20=710。
 > - QA task-81 验收已通过（核心纵切），结果/非阻断观察见 `first-slice-report.md` §8；环境已还原 C4D1。**脚本修正是 post-QA 工具改进，未改已验收的 ODBC 3E73 候选代码/构建。**
 
-适用：`D:\BuildTools\quick8-test-env` 隔离栈（3300/4200/7200/7201/5400 + MySQL 13306）与 **ODBC 版** `D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`（`map-odbc-dsn.patch` 临时构建；clean build 58D9 不能直启 quick8）。  
+## M1（task-113）更新 — 2026-12-26
+
+> 详细设计/完成/未完成/证据见 `docs\mercenary\M1-report.md`（副本 `D:\DragonRajaGM\docs\MERC-M1报告.md`）。
+
+- **代码/候选**：`feature/merc-m1`（worktree `D:\Dragonraja-worktrees\merc-m1`，基于最新部署线 `feature/map-editor-v3` **`2695263`**，合入 `feature/batch-mercenary`，无冲突）。
+  - 服务端候选（quick8 需 ODBC）：`D:\BuildTools\merc-m1-server-build\out\MapServer.exe` = **1,861,120 B / SHA256 `8074E76FC73E623F4EED04F6116968D88EC30F0E8172D504B2BC92D23BE4FB11`**（`map-odbc-dsn.patch` 仅构建时临时应用、已还原，未提交）。
+  - 客户端候选（GM_DEV_BUILD）：`D:\BuildTools\merc-m1-client-build\out\dragonraja-gm.exe` = **4,614,144 B / SHA256 `369D2FF29DA6328D894EA2E418367DBB9A34EF50FD7915B822359C39580CB66A`**。
+  - `setup-merc-isolated.ps1` 默认 `-MercExe` / `-ExpectedHash` 已切到上述 M1 服务端候选；`-MercDb` 默认改为 `merc_tmp_20261226`（避免撞旧库）。
+- **脚本修复（M1）**：`tools\mercenary\*.ps1` 增加 **UTF-8 BOM**——Windows PowerShell 5.1 无 BOM 时中文路径字面量乱码，`setup` 报 `schema missing: ...\鏈嶅姟绔痋Mapserver\sql\mercenary-schema.sql`；现已可直接 `-Action setup`（或显式 `-SqlDir`）。`merc-admin.ps1` 新增 `-Action DETAIL`，并修 `-Action RAW -Args "..."`（旧 `$Args` 被 PowerShell 自动变量遮蔽、恒空）。
+- **M1 客户端入口**：聊天输入 `/merc ui`（或 `/merc panel`；客户端本地拦截，不发送服务器、不占 1–8 快捷格；`Esc` 或「关闭」退出）。QA 自动化可设环境变量 `DR_MERC_UI=1`：进世界后自动打开面板一次（仅 GM_DEV_BUILD 测试钩子）。
+  - 面板：左=**佣兵酒吧**（四职业中文卡/定位/5 技能概览/选择+雇佣）；右上=**佣兵面板**（中文职业名、Lv/经验条/HP/精力、5 技能解锁状态、8 装备槽查看、跟随/停留/停手/解雇/刷新）；右下=**医院·复活**（阵亡时显示复活按钮与保留说明）。
+  - 数据/动作走原 GM loopback 通道：`MERC DETAIL <owner>` 取状态；`HIRE/DISMISS/REVIVE/MODE` 操作；服务端 NPC 距离/唯一佣兵/DB 校验保持权威。中文角色名（GBK 原始字节 base64）可用。
+- **M1 技能（Lv.20 实装；Lv.40–100 仅解锁/展示）**：战士·挑衅（范围转火，CD 12s/精力 25）；法师·魔法飞弹（8 格追加法术命中，CD 3s/精力 20）；祭司·治疗术（主人/佣兵最低血者 <70% 触发，+25+3×Lv，CD 6s/精力 25）；盗贼·远程射击（8 格追加命中，CD 2.5s/精力 15）。精力 0–100、每秒 +5（内存态，重登回满）；施放写 `MERC_SKILL` 审计；战士/祭司/首次法盗有 `[Merc]` 提示。法师/盗贼普攻射程 7/8 格、祭司 4 格、战士近战。
+- **M1 数据修复**：首 hire 写 `owner_char_id`；INSERT 写 `created_at`；`state=0` 时写 `dismissed_at`（重雇清 NULL）；tick 同步 DB `hp`（≤3s 落库）；登录/重生按保存 HP 恢复（clamp 1..HpMax）不再一律满血；`KILL` 管理测试路径审计 `killer=admin-test`。
+- **M1 未实装/待 QA**：装备穿脱/更换（8 槽仅查看）；Lv.40–100 技能效果；盗贼偷取（M2）；真实 `/merc` 聊天命令、observer、自然主动 AI 怪、`ReviveCost>0`、真实击杀归属/任务计数、`MaxPerMap` 硬上限等仍需 QA task-115 实机确认。
+
+适用：`D:\BuildTools\quick8-test-env` 隔离栈（3300/4200/7200/7201/5400 + MySQL 13306）与 **ODBC 版** `D:\DragonRajaBuild\batch-merc-odbc\bin\MapServer.exe`（`map-odbc-dsn.patch` 临时构建；clean build 58D9 不能直启 quick8）。
 **不适用/严禁**：共享服 `D:\DragonRajaServer`、共享 MySQL 3306/1521、真实库、`D:\DragonRajaGM\gm-client`（用户客户端）。本 runbook 的所有脚本都会拒绝非 quick8 路径/非隔离端口。
 
 产物（`D:\BuildTools\merc-evidence\`）：
@@ -276,6 +292,5 @@ Mercenary: enabled=1 auto_migrate=0 db=merc_tmp_20261225 exp_percent=25 max_leve
 - 回滚： PASS/FAIL（old exe hash、temp DB dropped、ini removed）
 - 未完成/缺陷/需修：
 ```
-
 
 
