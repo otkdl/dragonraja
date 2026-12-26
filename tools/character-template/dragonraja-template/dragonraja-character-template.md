@@ -266,3 +266,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$w\tools\gm-client\build-gm
 - 基线 `139e84a`，分支 `feature/merc-art-mirror`（worktree `D:\Dragonraja-worktrees\merc-art-mirror`）；仅客户端 C++ + 12 raw（idle1/2/3 ×4 职业）+ 本模板 + 报告；不改服务端/DB/其它工作树。
 - 候选：普通 `AE2F7CA294541A440B9759CB7862099E89518696DCC7DD7381B495DAA743CD21`（4,485,120B）；GM `CBB524A061C5953C8D139D7508ACF05EA2D8871D6D5E7EF76895A343B1280084`（4,713,984B）；release 包 `D:\BuildTools\merc-art-mirror\release\`（含 exe、build-info、data/12 raw、hashes/SHA256SUMS.txt）→ **未部署共享，交 QA/lead**。
 - 实机已验（GM 候选 + 隔离副本 + 新 12 raw，共享服只读）：影子贴脚/固定右下/随当前帧、idle 轻微不晃、owner 和平↔战斗↔PK↔和平四态切换、移动中影子跟随；未验：run/hurt/die 新影子实机逐帧、bar/bar2 新影子（bar2 帧影子随帧）、4 职业逐一实机、原本的 2001 bust/bar/坐站/die 回归（素材未改，沿用 task-144/V6 证据）。
+
+## 11. task-150（MERC-SHADOW-GROUND）覆盖更新 —— 影子最终规则：脚底为根、**右上**地面投影（优先于 §5/§10.1）
+
+> 用户最终口径（2026-12-26 晚）：“你的影子都是错的”“就算你看了原始的模型你还没理解影子和物体的关系”；随后用红线标注原生守卫：**影子从靴底向【右上】斜向拉出（屏幕 y 减小），不是右下**。V6（+38,+33 平移）、V7（+24,+10 平移）、Santa 椭圆 clone、以及右下版地面投影均作废。**不要再把直立人形剪影整体平移到旁边**。
+
+- **模型**：影子 = 当前帧轮廓投影在**地面**上——从靴底/脚底接触点发出，沿**固定光向（右上，dx>0, dy<0）**铺在地面；近端接靴底，远端由高度决定；影子被压扁在地面（不是与人物同高的第二个黑影），方向不随 8 向旋转、不随呼吸/动作放大。
+- **原生量测**（`01-world.png` 实机守卫 NPC，4× 网格量测 + 用户红线）：靴底≈(155,182)、影远端≈(193,144) → 向量≈**(+37,−37)**（≈**−45°**、长≈52px）；可见影 bbox≈**36×33px**（x160..195, y143..175），从右靴侧向右上到腰/胯高；不是整身高克隆、也不是右下小块。原生代码 `PutCompressedImageShadow` 的整轮廓平移（`x+=yl/2; y+=yl/2`）在截图里读成“向上”是因为原图 y 向下、而影带位于人物右上方（此前把方向读反，以截图为最高依据）。
+- **实现**（`GmDevMercVisual.cpp BlendGroundShadow()`；`BlendCellShadow` 已删除）：对当前绘制帧（当前 direction；idle1/2/3、bar/bar2、run/run2、hurt/hurt2、die1..4）轮廓每个 alpha>0 像素：
+  - 高度 `h = (kAnchorY - rawY) * kWorldScale` 世界 px（靴底 h≈0，头 h≈76）；
+  - 落点 `X = anchorX + (rawX - kAnchorX)*scale*0.75 + h*0.45`；`Y = anchorY + 1 - h*0.42`（**屏幕 y 减小=右上**）；
+  - 先累到 mask（避免重复变暗），再 `dst = (dst & 0xF7DE) >> 1`（原生 50% 暗化、硬边）；early shadow pass (`shadow==0`) 被地图前景遮挡；被身体覆盖部分自然隐藏（与原生守卫一致）。
+- **数字**：近端 h=0 → 偏移 (0,0)（接靴底）；远端头影 h=76 → **(+34.2,−31.9)px ≈ −43°**（对齐原生 −45°）；d0 Rogue 影 bbox 相对靴底 x −8..+34、y −31..0 = **43×32px**（576 mask px）；4 职业 idle d0 影宽 42–52px、高 32px（见 metrics）；die4 躺地影在身下/右上（y −?..0，短）；影形/大小只来自当前姿态在固定投影射线上的长度，不会变成整身高黑影。
+- **预览/证据**：`D:\DragonRajaGM\docs\MERC-SHADOW-PREVIEW-d0.png`（3 栏 4×：原生守卫实机+红线 / V7 before 实机 / 新候选 d0 合成预览）；`MERC-SHADOW-PREVIEW-native-direction-red.png`（按用户红线复绘，同裁剪）；`evidence/ground_shadow_4class_idle_d0_before_after_3x.png`、`ground_shadow_rogue_states_3x.png`、`ground_shadow_metrics.json`。
+- **已验/未验**：离线 4 职业 idle + Rogue 多态投影 bbox/像素与合成图。**实机对照未跑**（用户验收窗口占用/shared 归用户）；**构建/提交暂停待用户认可**（此前 down-right 版 build 已作废）。如实标注“合成预览、非实机”。
+- **残余**：投影参数取 0.45/0.42/0.75（对齐原生守卫 −45°/52px/36×33px）为初始值；我方影取整幅重绘轮廓（含披风/武器），比原生守卫略宽（43 vs 36px）；若用户要更短/更窄可调 `kShadowLeanX/kShadowLeanY/kShadowSquashX`。
