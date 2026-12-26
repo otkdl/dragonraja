@@ -1,0 +1,31 @@
+﻿{
+    "builtAtUtc":  "2026-12-26T11:06:51Z",
+    "mode":  "gm",
+    "devMode":  true,
+    "defines":  [
+                    "/DWIN32",
+                    "/DNDEBUG",
+                    "/D_WINDOWS",
+                    "/D_MBCS",
+                    "/D_CRT_SECURE_NO_WARNINGS",
+                    "/DGM_DEV_BUILD"
+                ],
+    "resources":  true,
+    "rcExit":  0,
+    "clientDir":  "D:\\Dragonraja-worktrees\\merc-art-template\\服务端\\Client\\Debug",
+    "sourceSnapshot":  "D:\\BuildTools\\merc-art-template-build-gm\\source\\Client\\Debug",
+    "repoRoot":  "D:\\Dragonraja-worktrees\\merc-art-template",
+    "gitHead":  "78f6a389117acffc31f752a39a92d90ae18238a3",
+    "gitDirty":  false,
+    "gitStatus":  [
+
+                  ],
+    "outRoot":  "D:\\BuildTools\\merc-art-template-build-gm",
+    "exe":  "D:\\BuildTools\\merc-art-template-build-gm\\out\\dragonraja-gm.exe",
+    "outputName":  "dragonraja-gm.exe",
+    "bytes":  4716032,
+    "sha256":  "D18E0F11B65A0326CC30C01EFC843F61D46AE2DED9D04C84F7DB6B7DAD0803F7",
+    "toolchain":  "D:\\BuildTools\\msvc-x86\\VC\\Tools\\MSVC\\14.44.35207",
+    "jobs":  8,
+    "elapsedSeconds":  19.6
+}

@@ -20,9 +20,7 @@
 #include "TextOutMgr.h"
 #include "CurrentMsgMgr.h"
 #include "QuestFunction.h" // 021128 kyo
-#ifdef GM_DEV_BUILD
 #include "GmDevMerc.h"
-#endif
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -685,6 +683,13 @@ void SendChatData( LPSTR lpStr , const int iChatType)
 
 void RecvChatData( t_server_chat_data *p )
 {	//< CSD-030520		
+// task-130: player mercenary protocol reply (never stored in the chat log).
+	if (p->type == CHATTYPE_MERC_PROTOCOL_REPLY)
+	{
+		GmDevMercHandleServerReply(p->text, (int)p->length);
+		return;
+	}
+	
 	char temp[MAX_CHAT_STRING + 20];
 		
 	if (p->server_id == 1000)
@@ -1641,3 +1646,20 @@ void CChatMgr::ShowLimitedList()
 
 //
 //////////////////////////////////////////////////////////////////////
+// task-130: player mercenary protocol transport (no admin channel/token).
+// CMD_CHAT_DATA with CHATTYPE_MERC_PROTOCOL; never echoed to the chat log.
+void SendMercProtocol(const char *msg)
+{
+	if (!msg || !msg[0]) return;
+	const int len = (int)strlen(msg);
+	if (len <= 0 || len >= TEXT_LENGTH) return;
+	t_packet packet;
+	memset(&packet, 0, sizeof(packet));
+	packet.h.header.type = CMD_CHAT_DATA;
+	packet.h.header.size = (WORD)(sizeof(t_client_chat_data) - TEXT_LENGTH + len + 1);
+	packet.u.client_chat_data.type = CHATTYPE_MERC_PROTOCOL;
+	packet.u.client_chat_data.length = (unsigned char)(len + 1);
+	strncpy(packet.u.client_chat_data.text, msg, len);
+	packet.u.client_chat_data.text[len] = 0;
+	QueuePacket(&packet, 1);
+}

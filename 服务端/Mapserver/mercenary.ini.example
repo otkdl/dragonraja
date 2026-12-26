@@ -12,6 +12,14 @@ DbName=
 ExpPercent=25
 MaxLevel=100
 FollowGapTiles=4
+; task-136: follow movement.  Inside FollowGapTiles the merc rests on a free
+; side/back tile (never on the owner's tile).  Farther than FollowTeleportTiles
+; it is relocated instantly to a free slot 1-3 tiles around the owner instead
+; of sprinting/chasing.  FollowStopTiles = preferred slot radius (1-3, default 2).
+; Near-speed = the player's own AniTable cadence: walk 711 ms/tile, run 426 ms/tile.
+; (FollowTeleportTiles is clamped to FollowGapTiles+2 .. 30; FollowStopTiles 1..3.)
+FollowTeleportTiles=10
+FollowStopTiles=2
 AggroRangeTiles=10
 BarNpcNo=76
 HospitalNpcNo=79
@@ -19,3 +27,8 @@ InteractRangeTiles=8
 ReviveCost=0
 MaxPerMap=64
 AttackIntervalMs=1800
+; task-123: seated mercenary bar NPC seats, per map (4 seats per map):
+;   MAP:x1,y1,x2,y2,x3,y3,x4,y4;MAP:...
+; Absent/empty = SCHOLIUM2 newbie-village TEST row next to NPC #76 (142..145,43).
+; Final main-city bar rows are listed in docs/MERC-GAME-UI-report.md (task-123).
+; Example: BarNpcMaps=SCHOLIUM2:142,43,143,43,144,43,145,43;RENES_C:115,131,116,131,117,130,118,130

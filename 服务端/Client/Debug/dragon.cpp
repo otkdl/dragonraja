@@ -29,8 +29,9 @@
 #ifdef GM_DEV_BUILD
 #include "GmDevPanel.h"
 #include "GmDevMap.h"
-#include "GmDevMerc.h"
+#include "GmDevTeleport.h"
 #endif
+#include "GmDevMerc.h"
 #ifdef GM_DEV_BUILD
 extern bool GmDevFocusLoginEditOnMainFocus();
 extern void GmDevRestoreGameFocus();
@@ -1221,7 +1222,6 @@ void MouseProcess( UINT message, WPARAM wParam, LPARAM lParam)
 {	
 	int x, y;
 
-#ifdef GM_DEV_BUILD
 	{
 		int pmx = (int)LOWORD(lParam);
 		int pmy = (int)HIWORD(lParam);
@@ -1230,11 +1230,16 @@ void MouseProcess( UINT message, WPARAM wParam, LPARAM lParam)
 		// map editor consumes the event (otherwise it freezes outside the UI).
 		g_pointMouseX = g_pointMouse.x = pmx;
 		g_pointMouseY = g_pointMouse.y = pmy;
+		// task-125: player-facing mercenary windows exist in every build.
+#ifdef GM_DEV_BUILD
+		if (GmDevTeleportMouse(message, pmx, pmy)) return;
+#endif
 		if (GmDevMercMouse(message, pmx, pmy)) return;
+#ifdef GM_DEV_BUILD
 		if (GmDevPanelMouse(message, pmx, pmy)) return;
 		if (GmDevMapMouse(message, pmx, pmy)) return;
-	}
 #endif
+	}
 
 	switch( message )										
 	{														
@@ -1523,6 +1528,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		return 1;
 	case WM_MOUSEWHEEL:
 #ifdef GM_DEV_BUILD
+		if (GmDevTeleportOnWheel((short)HIWORD(wParam))) return 0;
 		if (GmDevMapOnWheel((short)HIWORD(wParam))) return 0;
 #endif
 		break;
@@ -1530,6 +1536,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		{
 #ifdef GM_DEV_BUILD
 			// F10 is a system key: real keyboards deliver WM_SYSKEYDOWN.
+			if (GmDevTeleportOnKeyDown(wParam, lParam)) return 0;
 			if (wParam == VK_F10)
 			{
 				if (GmDevMapOnKeyDown(wParam, lParam)) return 0;
@@ -1551,8 +1558,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				return 0;
 			}
 #ifdef GM_DEV_BUILD
+			if (GmDevTeleportOnKeyDown(wParam, lParam)) return 0;
 			if (GmDevMapOnKeyDown(wParam, lParam)) return 0;
+#endif
 			if (GmDevMercOnKeyDown(wParam, lParam)) return 0;
+#ifdef GM_DEV_BUILD
 			if (GmDevPanelOnKeyDown(wParam, lParam)) return 0;
 #endif
 			DoSomeThingWithKey( wParam, lParam );		// tool.cpp

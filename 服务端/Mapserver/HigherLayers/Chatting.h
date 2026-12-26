@@ -1,4 +1,4 @@
-enum ChatTypes
+﻿enum ChatTypes
 {
 	CHATTYPE_NORMAL				=0,
 	CHATTYPE_WHISPER			=1,
@@ -12,6 +12,8 @@ enum ChatTypes
 	CHATTYPE_YES_OR_NO			=9,
 	CHATTYPE_NOTICE				=10,
 	CHATTYPE_MERCHANT_BBS		=11,
+	CHATTYPE_MERC_PROTOCOL		=13, // task-130: player mercenary UI requests
+	CHATTYPE_MERC_PROTOCOL_REPLY=14  // task-130: mercenary UI replies (never shown in chat)
 };
 
 void RecvChatSet( int cn, t_chat_set *p );

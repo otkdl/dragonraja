@@ -221,6 +221,8 @@ enum eChatTypes
 	CHATTYPE_NOTICE				=10,
 	CHATTYPE_MERCHANT_BBS		=11,
 	CHATTYPE_TALK_WITH_GM		=12,
+	CHATTYPE_MERC_PROTOCOL		=13, // task-130: player mercenary UI requests (client -> server)
+	CHATTYPE_MERC_PROTOCOL_REPLY=14  // task-130: mercenary UI replies (server -> client, hidden from chat)
 };
 
 // �������� ĳ������ �󱼻����� ���� Į�ڱ� Sprite��ȣ.
@@ -926,4 +928,3 @@ typedef struct	tagCHARACTERLIST
 #define CHANGE_MONEY_	
 
 #endif
-

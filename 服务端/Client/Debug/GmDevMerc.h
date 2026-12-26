@@ -1,6 +1,8 @@
-// GmDevMerc.h -- GM_DEV_BUILD only: task-113 (M1) mercenary bar / panel / hospital UI.
+﻿// GmDevMerc.h -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
+// hospital UI.  Since task-125 the player-facing windows (per-class bar window
+// + hospital window, opened by real NPC clicks) are compiled in EVERY build;
+// only the GM three-in-one debug panel (/merc ui) stays GM_DEV_BUILD / env-only.
 //
-// Entry: chat input "/merc ui" (client-side only; never sent to the server).
 // The panel is self-contained (own drawing / hit-testing) and never replaces or
 // changes the F9 GM overlay or the F10 map editor.  Data and actions use the
 // existing loopback GM AdminControl channel (MERC DETAIL / HIRE / DISMISS /
@@ -8,12 +10,26 @@
 // remain authoritative.
 #pragma once
 
-#ifdef GM_DEV_BUILD
 #include <windows.h>
 
+// Full three-in-one GM debug panel (/merc ui in GM builds only).
 void GmDevMercOpen();
+// task-123: player-facing windows opened by real NPC clicks.
+void GmDevMercOpenClass(int cls);
+void GmDevMercOpenHospital();
 void GmDevMercClose();
 bool GmDevMercVisible();
+// Called from CheckEventWith_NPC before the legacy NPC event is sent.
+bool GmDevMercHandleNpcClick(const void* npc);
+// task-125: name/host based predicates used by the tolerant click picker and
+// by HeroActionProc (so a bar NPC click never becomes an attack or a walk).
+bool GmDevMercIsBarNpc(const void* npc);
+bool GmDevMercIsClickableNpc(const void* npc);
+// Diagnostic log ("merc-click.log" in the client dir) when DR_MERC_DIAG is set.
+bool GmDevMercDiagEnabled();
+void GmDevMercDiag(const char* fmt, ...);
+// task-130: player-protocol replies from MapServer (CHATTYPE_MERC_PROTOCOL_REPLY).
+void GmDevMercHandleServerReply(const char* text, int length);
 
 // Mouse/keyboard hooks (logical 1280x720 coordinates).  Return true when the
 // panel consumed the message so legacy input does not see it.
@@ -22,4 +38,3 @@ bool GmDevMercOnKeyDown(WPARAM wParam, LPARAM lParam);
 
 void GmDevMercTick();
 void GmDevMercRender();
-#endif // GM_DEV_BUILD

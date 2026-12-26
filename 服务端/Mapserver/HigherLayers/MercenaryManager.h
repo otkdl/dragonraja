@@ -1,9 +1,14 @@
-// MercenaryManager.h -- task-79 first vertical slice (server-only, config-gated).
+﻿// MercenaryManager.h -- task-79 first vertical slice (server-only, config-gated).
 //
 // Ownership model: a mercenary is a CHARLIST NPC entity (GT_MERCENARY) owned by one
 // player character (owner name).  Persistent state lives in DB table `mercenary`
-// (one row per owner_name).  DB schema is NEVER auto-created unless
-// mercenary.ini [mercenary] AutoMigrate=1; use sql/mercenary-schema.sql explicitly.
+// keyed by (owner_name, merc_class): every owner may keep one saved record per
+// class, with at most ONE row in state active(1)/dead(2) at a time (enforced by the
+// generated active_owner unique key in sql/mercenary-schema.sql).  HIRE of a
+// different class automatically archives the current mercenary and either restores
+// the target class's saved record or creates a new Lv.1 one, in one transaction.
+// DB schema is NEVER auto-created unless mercenary.ini [mercenary] AutoMigrate=1;
+// use sql/mercenary-schema.sql (fresh + idempotent upgrade) explicitly.
 //
 // First-slice scope: hire/dismiss/status/follow/hold/stop/revive; one per owner;
 // monster can target mercenary; mercenary auto-attacks owner's/its attackers;
@@ -19,6 +24,11 @@ void MercenarySetAuditDir(const char* path);
 // True when this CHARLIST is a mercenary entity (generationtype == GT_MERCENARY).
 bool MercenaryIsEntity(const void* character);
 
+// task-123: true when this CHARLIST is one of the four seated mercenary-bar NPCs.
+bool MercenaryIsBarNpc(const void* character);
+// task-123: true when this CHARLIST is an original hospital/healer NPC (#79).
+bool MercenaryIsHospitalNpc(const void* character);
+
 // Owner connection index (ctrlpc) for a mercenary entity; -1 when invalid/offline.
 int MercenaryGetOwnerCn(const void* character);
 // Owner player CHARLIST* (or NULL) for a mercenary entity.
@@ -33,6 +43,14 @@ void MercenaryTick(void);
 
 // /merc chat command.  Returns true when handled (message consumed).
 bool MercenaryHandleChat(int cn, const char* text);
+
+// task-130: normal-player mercenary protocol (CMD_CHAT_DATA with
+// CHATTYPE_MERC_PROTOCOL).  The owner is always the connection's current
+// character; no admin token/port/force is involved.  Returns the reply text
+// (DETAIL -> "D ...", PLAYER -> "P ...", actions -> "OK ..."/"ERR ...") and
+// MercenarySendPlayerReply() delivers it as CHATTYPE_MERC_PROTOCOL_REPLY.
+bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply);
+void MercenarySendPlayerReply(int cn, const std::string &text);
 
 // GM AdminControl MERC\t<args> handler; returns an ASCII status line.
 std::string MercenaryAdminCommand(const char* args);

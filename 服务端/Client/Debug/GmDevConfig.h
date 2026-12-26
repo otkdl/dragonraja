@@ -1,8 +1,7 @@
-// GmDevConfig.h -- GM_DEV_BUILD only: reads gm-dev.txt (key=value) from the
-// GM client directory.  Normal Release builds never compile this code.
+// GmDevConfig.h -- reads gm-dev.txt (key=value) from the client directory.
+// task-125: compiled in every build; the player-facing mercenary windows need
+// the same loopback channel as the GM panel.  A missing gm-dev.txt fails closed.
 #pragma once
-
-#ifdef GM_DEV_BUILD
 
 #include <string>
 #include <vector>
@@ -53,5 +52,3 @@ int GmDevFindPortForMap(const char *mapName);
 std::string GmDevGetClientDir();
 
 #pragma pack(pop)
-
-#endif // GM_DEV_BUILD

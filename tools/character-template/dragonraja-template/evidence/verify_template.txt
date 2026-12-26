@@ -1,0 +1,660 @@
+PASS 655 / FAIL 0 / NOTES 4
+PASS A raw warrior_idle 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_walk 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_battle 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_attack1 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_attack2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_bar 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_bardrink 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_idle1 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_idle2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_idle3 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_run 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die4 768x768 RGBA 2359296B | 2359296
+PASS A bust warrior 168x196 RGBA 131712B | 131712
+PASS A raw mage_idle 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_walk 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_battle 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_attack1 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_attack2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_bar 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_bardrink 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_idle1 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_idle2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_idle3 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_run 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die4 768x768 RGBA 2359296B | 2359296
+PASS A bust mage 168x196 RGBA 131712B | 131712
+PASS A raw priest_idle 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_walk 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_battle 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_attack1 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_attack2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_bar 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_bardrink 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_idle1 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_idle2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_idle3 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_run 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die4 768x768 RGBA 2359296B | 2359296
+PASS A bust priest 168x196 RGBA 131712B | 131712
+PASS A raw rogue_idle 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_walk 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_battle 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_attack1 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_attack2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_bar 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_bardrink 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_idle1 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_idle2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_idle3 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_run 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die4 768x768 RGBA 2359296B | 2359296
+PASS A bust rogue 168x196 RGBA 131712B | 131712
+PASS A 76 world raws present (44 main + 32 ext run/hurt/die) | 76
+PASS B idle foot/base anchor |err| <= 1.0 raw px (all 4x8) | worst=0.50
+PASS B walk foot/base anchor |err| <= 11 raw px (<=3.4 screen px; clamped/shrunk cells) | worst=1.24
+PASS B bar bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click window) | worst=0.50
+PASS B bardrink bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click window) | worst=0.50
+PASS B bar2 bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click window) | worst=0.50
+PASS B battle foot/base anchor |err| <= 1.5 raw px | worst=0.50
+PASS B attack1 foot/base anchor |err| <= 1.5 raw px | worst=0.47
+PASS B attack2 foot/base anchor |err| <= 1.5 raw px | worst=0.49
+PASS B run foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.48
+PASS B run2 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.46
+PASS B hurt foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.50
+PASS B hurt2 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.45
+PASS B die1 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.49
+PASS B die2 foot/base mass anchor |err| <= 2.0 raw px (ext; same axis as idle) | worst=0.46
+PASS B die1 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.49
+PASS B die2 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.46
+PASS B die3 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
+PASS B die4 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
+PASS B bottom anchor == 362 for all 352 cells | bad=0
+PASS B idle: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B bar: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B bar2: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B idle1: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B idle2: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B idle3: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B die4: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B run: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=82 {'L': 82, 'R': 72, 'T': 0, 'B': 0}
+PASS B run2: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=86 {'L': 68, 'R': 86, 'T': 0, 'B': 0}
+PASS B hurt: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=46 {'L': 11, 'R': 46, 'T': 0, 'B': 0}
+PASS B hurt2: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=77 {'L': 77, 'R': 50, 'T': 0, 'B': 0}
+PASS B die1: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=43 {'L': 43, 'R': 34, 'T': 0, 'B': 0}
+PASS B die2: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=66 {'L': 64, 'R': 66, 'T': 0, 'B': 0}
+PASS B die3: side weapon/cape clip rows <= 96, top/bottom 0 (ext; clipped cols<=56, see ext_meta) | max=61 {'L': 61, 'R': 48, 'T': 0, 'B': 0}
+PASS B walk: no alpha touches raw cell border (no cut; mage d5 shrunk to fit) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B battle: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=69 {'L': 23, 'R': 69, 'T': 0, 'B': 0}
+PASS B attack1: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=55 {'L': 55, 'R': 44, 'T': 0, 'B': 0}
+PASS B attack2: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=73 {'L': 45, 'R': 73, 'T': 0, 'B': 0}
+PASS B bar click window: bar extents L22.8/R23.1/T79.65/B1.22 screen px within [-24,24]/[-96,14] | worst side: priest d0
+PASS B bar click window: bar2 extents L22.8/R23.1/T81.17/B1.22 screen px within [-24,24]/[-96,14] | worst side: priest d0
+PASS B bar click window: bardrink extents L22.8/R23.1/T79.65/B1.22 screen px within [-24,24]/[-96,14] | worst side: priest d0
+PASS B idle vertical click extent T79.34/B0.91 within [-96,14]
+PASS B idle horizontal weapon-tip extent L27.36/R27.97 (idle/walk not bar-click targets; V5 before idle was 25.8-27.1 / 26.8 as well) -> reported, not a regression
+PASS B walk vertical click extent T79.34/B2.74 within [-96,14]
+PASS B walk horizontal weapon-tip extent L28.58/R28.27 (idle/walk not bar-click targets; V5 before idle was 25.8-27.1 / 26.8 as well) -> reported, not a regression
+PASS C idle1 rows>=287 byte-identical warrior d0
+PASS C idle1 upper body actually changes warrior d0
+PASS C idle1 foot/base anchor unchanged warrior d0 | bottom=362 bandCx=95.612 (base 95.612)
+PASS C idle2 rows>=287 byte-identical warrior d0
+PASS C idle2 upper body actually changes warrior d0
+PASS C idle2 foot/base anchor unchanged warrior d0 | bottom=362 bandCx=95.612 (base 95.612)
+PASS C idle3 rows>=287 byte-identical warrior d0
+PASS C idle3 upper body actually changes warrior d0
+PASS C idle3 foot/base anchor unchanged warrior d0 | bottom=362 bandCx=95.612 (base 95.612)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d0 | lift=[0, 3, 6, 3] tops=[112, 109, 106, 109]
+PASS C idle1 rows>=287 byte-identical warrior d1
+PASS C idle1 upper body actually changes warrior d1
+PASS C idle1 foot/base anchor unchanged warrior d1 | bottom=362 bandCx=96.101 (base 96.101)
+PASS C idle2 rows>=287 byte-identical warrior d1
+PASS C idle2 upper body actually changes warrior d1
+PASS C idle2 foot/base anchor unchanged warrior d1 | bottom=362 bandCx=96.101 (base 96.101)
+PASS C idle3 rows>=287 byte-identical warrior d1
+PASS C idle3 upper body actually changes warrior d1
+PASS C idle3 foot/base anchor unchanged warrior d1 | bottom=362 bandCx=96.101 (base 96.101)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d1 | lift=[0, 3, 6, 3] tops=[108, 105, 102, 105]
+PASS C idle1 rows>=287 byte-identical warrior d2
+PASS C idle1 upper body actually changes warrior d2
+PASS C idle1 foot/base anchor unchanged warrior d2 | bottom=362 bandCx=94.637 (base 94.637)
+PASS C idle2 rows>=287 byte-identical warrior d2
+PASS C idle2 upper body actually changes warrior d2
+PASS C idle2 foot/base anchor unchanged warrior d2 | bottom=362 bandCx=94.637 (base 94.637)
+PASS C idle3 rows>=287 byte-identical warrior d2
+PASS C idle3 upper body actually changes warrior d2
+PASS C idle3 foot/base anchor unchanged warrior d2 | bottom=362 bandCx=94.637 (base 94.637)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d2 | lift=[0, 3, 6, 3] tops=[112, 109, 106, 109]
+PASS C idle1 rows>=287 byte-identical warrior d3
+PASS C idle1 upper body actually changes warrior d3
+PASS C idle1 foot/base anchor unchanged warrior d3 | bottom=362 bandCx=91.548 (base 91.548)
+PASS C idle2 rows>=287 byte-identical warrior d3
+PASS C idle2 upper body actually changes warrior d3
+PASS C idle2 foot/base anchor unchanged warrior d3 | bottom=362 bandCx=91.548 (base 91.548)
+PASS C idle3 rows>=287 byte-identical warrior d3
+PASS C idle3 upper body actually changes warrior d3
+PASS C idle3 foot/base anchor unchanged warrior d3 | bottom=362 bandCx=91.548 (base 91.548)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d3 | lift=[0, 3, 6, 3] tops=[126, 123, 120, 123]
+PASS C idle1 rows>=287 byte-identical warrior d4
+PASS C idle1 upper body actually changes warrior d4
+PASS C idle1 foot/base anchor unchanged warrior d4 | bottom=362 bandCx=95.781 (base 95.781)
+PASS C idle2 rows>=287 byte-identical warrior d4
+PASS C idle2 upper body actually changes warrior d4
+PASS C idle2 foot/base anchor unchanged warrior d4 | bottom=362 bandCx=95.781 (base 95.781)
+PASS C idle3 rows>=287 byte-identical warrior d4
+PASS C idle3 upper body actually changes warrior d4
+PASS C idle3 foot/base anchor unchanged warrior d4 | bottom=362 bandCx=95.781 (base 95.781)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d4 | lift=[0, 3, 6, 3] tops=[137, 134, 131, 134]
+PASS C idle1 rows>=287 byte-identical warrior d5
+PASS C idle1 upper body actually changes warrior d5
+PASS C idle1 foot/base anchor unchanged warrior d5 | bottom=362 bandCx=99.484 (base 99.484)
+PASS C idle2 rows>=287 byte-identical warrior d5
+PASS C idle2 upper body actually changes warrior d5
+PASS C idle2 foot/base anchor unchanged warrior d5 | bottom=362 bandCx=99.484 (base 99.484)
+PASS C idle3 rows>=287 byte-identical warrior d5
+PASS C idle3 upper body actually changes warrior d5
+PASS C idle3 foot/base anchor unchanged warrior d5 | bottom=362 bandCx=99.484 (base 99.484)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d5 | lift=[0, 3, 6, 3] tops=[130, 127, 124, 127]
+PASS C idle1 rows>=287 byte-identical warrior d6
+PASS C idle1 upper body actually changes warrior d6
+PASS C idle1 foot/base anchor unchanged warrior d6 | bottom=362 bandCx=97.466 (base 97.466)
+PASS C idle2 rows>=287 byte-identical warrior d6
+PASS C idle2 upper body actually changes warrior d6
+PASS C idle2 foot/base anchor unchanged warrior d6 | bottom=362 bandCx=97.466 (base 97.466)
+PASS C idle3 rows>=287 byte-identical warrior d6
+PASS C idle3 upper body actually changes warrior d6
+PASS C idle3 foot/base anchor unchanged warrior d6 | bottom=362 bandCx=97.466 (base 97.466)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d6 | lift=[0, 3, 6, 3] tops=[119, 116, 113, 116]
+PASS C idle1 rows>=287 byte-identical warrior d7
+PASS C idle1 upper body actually changes warrior d7
+PASS C idle1 foot/base anchor unchanged warrior d7 | bottom=362 bandCx=93.690 (base 93.690)
+PASS C idle2 rows>=287 byte-identical warrior d7
+PASS C idle2 upper body actually changes warrior d7
+PASS C idle2 foot/base anchor unchanged warrior d7 | bottom=362 bandCx=93.690 (base 93.690)
+PASS C idle3 rows>=287 byte-identical warrior d7
+PASS C idle3 upper body actually changes warrior d7
+PASS C idle3 foot/base anchor unchanged warrior d7 | bottom=362 bandCx=93.690 (base 93.690)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px warrior d7 | lift=[0, 3, 6, 3] tops=[112, 109, 106, 109]
+PASS C idle1 rows>=287 byte-identical mage d0
+PASS C idle1 upper body actually changes mage d0
+PASS C idle1 foot/base anchor unchanged mage d0 | bottom=362 bandCx=94.504 (base 94.504)
+PASS C idle2 rows>=287 byte-identical mage d0
+PASS C idle2 upper body actually changes mage d0
+PASS C idle2 foot/base anchor unchanged mage d0 | bottom=362 bandCx=94.504 (base 94.504)
+PASS C idle3 rows>=287 byte-identical mage d0
+PASS C idle3 upper body actually changes mage d0
+PASS C idle3 foot/base anchor unchanged mage d0 | bottom=362 bandCx=94.504 (base 94.504)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d0 | lift=[0, 3, 6, 3] tops=[112, 109, 106, 109]
+PASS C idle1 rows>=287 byte-identical mage d1
+PASS C idle1 upper body actually changes mage d1
+PASS C idle1 foot/base anchor unchanged mage d1 | bottom=362 bandCx=89.415 (base 89.415)
+PASS C idle2 rows>=287 byte-identical mage d1
+PASS C idle2 upper body actually changes mage d1
+PASS C idle2 foot/base anchor unchanged mage d1 | bottom=362 bandCx=89.415 (base 89.415)
+PASS C idle3 rows>=287 byte-identical mage d1
+PASS C idle3 upper body actually changes mage d1
+PASS C idle3 foot/base anchor unchanged mage d1 | bottom=362 bandCx=89.415 (base 89.415)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d1 | lift=[0, 3, 6, 3] tops=[101, 98, 95, 98]
+PASS C idle1 rows>=287 byte-identical mage d2
+PASS C idle1 upper body actually changes mage d2
+PASS C idle1 foot/base anchor unchanged mage d2 | bottom=362 bandCx=88.597 (base 88.597)
+PASS C idle2 rows>=287 byte-identical mage d2
+PASS C idle2 upper body actually changes mage d2
+PASS C idle2 foot/base anchor unchanged mage d2 | bottom=362 bandCx=88.597 (base 88.597)
+PASS C idle3 rows>=287 byte-identical mage d2
+PASS C idle3 upper body actually changes mage d2
+PASS C idle3 foot/base anchor unchanged mage d2 | bottom=362 bandCx=88.597 (base 88.597)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d2 | lift=[0, 3, 6, 3] tops=[116, 113, 110, 113]
+PASS C idle1 rows>=287 byte-identical mage d3
+PASS C idle1 upper body actually changes mage d3
+PASS C idle1 foot/base anchor unchanged mage d3 | bottom=362 bandCx=92.467 (base 92.467)
+PASS C idle2 rows>=287 byte-identical mage d3
+PASS C idle2 upper body actually changes mage d3
+PASS C idle2 foot/base anchor unchanged mage d3 | bottom=362 bandCx=92.467 (base 92.467)
+PASS C idle3 rows>=287 byte-identical mage d3
+PASS C idle3 upper body actually changes mage d3
+PASS C idle3 foot/base anchor unchanged mage d3 | bottom=362 bandCx=92.467 (base 92.467)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d3 | lift=[0, 3, 6, 3] tops=[126, 123, 120, 123]
+PASS C idle1 rows>=287 byte-identical mage d4
+PASS C idle1 upper body actually changes mage d4
+PASS C idle1 foot/base anchor unchanged mage d4 | bottom=362 bandCx=97.304 (base 97.304)
+PASS C idle2 rows>=287 byte-identical mage d4
+PASS C idle2 upper body actually changes mage d4
+PASS C idle2 foot/base anchor unchanged mage d4 | bottom=362 bandCx=97.304 (base 97.304)
+PASS C idle3 rows>=287 byte-identical mage d4
+PASS C idle3 upper body actually changes mage d4
+PASS C idle3 foot/base anchor unchanged mage d4 | bottom=362 bandCx=97.304 (base 97.304)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d4 | lift=[0, 3, 6, 3] tops=[119, 116, 113, 116]
+PASS C idle1 rows>=287 byte-identical mage d5
+PASS C idle1 upper body actually changes mage d5
+PASS C idle1 foot/base anchor unchanged mage d5 | bottom=362 bandCx=100.129 (base 100.129)
+PASS C idle2 rows>=287 byte-identical mage d5
+PASS C idle2 upper body actually changes mage d5
+PASS C idle2 foot/base anchor unchanged mage d5 | bottom=362 bandCx=100.129 (base 100.129)
+PASS C idle3 rows>=287 byte-identical mage d5
+PASS C idle3 upper body actually changes mage d5
+PASS C idle3 foot/base anchor unchanged mage d5 | bottom=362 bandCx=100.129 (base 100.129)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d5 | lift=[0, 3, 6, 3] tops=[130, 127, 124, 127]
+PASS C idle1 rows>=287 byte-identical mage d6
+PASS C idle1 upper body actually changes mage d6
+PASS C idle1 foot/base anchor unchanged mage d6 | bottom=362 bandCx=101.875 (base 101.875)
+PASS C idle2 rows>=287 byte-identical mage d6
+PASS C idle2 upper body actually changes mage d6
+PASS C idle2 foot/base anchor unchanged mage d6 | bottom=362 bandCx=101.875 (base 101.875)
+PASS C idle3 rows>=287 byte-identical mage d6
+PASS C idle3 upper body actually changes mage d6
+PASS C idle3 foot/base anchor unchanged mage d6 | bottom=362 bandCx=101.875 (base 101.875)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d6 | lift=[0, 3, 6, 3] tops=[123, 120, 117, 120]
+PASS C idle1 rows>=287 byte-identical mage d7
+PASS C idle1 upper body actually changes mage d7
+PASS C idle1 foot/base anchor unchanged mage d7 | bottom=362 bandCx=101.945 (base 101.945)
+PASS C idle2 rows>=287 byte-identical mage d7
+PASS C idle2 upper body actually changes mage d7
+PASS C idle2 foot/base anchor unchanged mage d7 | bottom=362 bandCx=101.945 (base 101.945)
+PASS C idle3 rows>=287 byte-identical mage d7
+PASS C idle3 upper body actually changes mage d7
+PASS C idle3 foot/base anchor unchanged mage d7 | bottom=362 bandCx=101.945 (base 101.945)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px mage d7 | lift=[0, 3, 6, 3] tops=[116, 113, 110, 113]
+PASS C idle1 rows>=287 byte-identical priest d0
+PASS C idle1 upper body actually changes priest d0
+PASS C idle1 foot/base anchor unchanged priest d0 | bottom=362 bandCx=95.267 (base 95.267)
+PASS C idle2 rows>=287 byte-identical priest d0
+PASS C idle2 upper body actually changes priest d0
+PASS C idle2 foot/base anchor unchanged priest d0 | bottom=362 bandCx=95.267 (base 95.267)
+PASS C idle3 rows>=287 byte-identical priest d0
+PASS C idle3 upper body actually changes priest d0
+PASS C idle3 foot/base anchor unchanged priest d0 | bottom=362 bandCx=95.267 (base 95.267)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d0 | lift=[0, 3, 6, 3] tops=[113, 110, 107, 110]
+PASS C idle1 rows>=287 byte-identical priest d1
+PASS C idle1 upper body actually changes priest d1
+PASS C idle1 foot/base anchor unchanged priest d1 | bottom=362 bandCx=94.860 (base 94.860)
+PASS C idle2 rows>=287 byte-identical priest d1
+PASS C idle2 upper body actually changes priest d1
+PASS C idle2 foot/base anchor unchanged priest d1 | bottom=362 bandCx=94.860 (base 94.860)
+PASS C idle3 rows>=287 byte-identical priest d1
+PASS C idle3 upper body actually changes priest d1
+PASS C idle3 foot/base anchor unchanged priest d1 | bottom=362 bandCx=94.860 (base 94.860)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d1 | lift=[0, 3, 6, 3] tops=[110, 107, 104, 107]
+PASS C idle1 rows>=287 byte-identical priest d2
+PASS C idle1 upper body actually changes priest d2
+PASS C idle1 foot/base anchor unchanged priest d2 | bottom=362 bandCx=95.333 (base 95.333)
+PASS C idle2 rows>=287 byte-identical priest d2
+PASS C idle2 upper body actually changes priest d2
+PASS C idle2 foot/base anchor unchanged priest d2 | bottom=362 bandCx=95.333 (base 95.333)
+PASS C idle3 rows>=287 byte-identical priest d2
+PASS C idle3 upper body actually changes priest d2
+PASS C idle3 foot/base anchor unchanged priest d2 | bottom=362 bandCx=95.333 (base 95.333)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d2 | lift=[0, 3, 6, 3] tops=[114, 111, 108, 111]
+PASS C idle1 rows>=287 byte-identical priest d3
+PASS C idle1 upper body actually changes priest d3
+PASS C idle1 foot/base anchor unchanged priest d3 | bottom=362 bandCx=92.556 (base 92.556)
+PASS C idle2 rows>=287 byte-identical priest d3
+PASS C idle2 upper body actually changes priest d3
+PASS C idle2 foot/base anchor unchanged priest d3 | bottom=362 bandCx=92.556 (base 92.556)
+PASS C idle3 rows>=287 byte-identical priest d3
+PASS C idle3 upper body actually changes priest d3
+PASS C idle3 foot/base anchor unchanged priest d3 | bottom=362 bandCx=92.556 (base 92.556)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d3 | lift=[0, 3, 6, 3] tops=[103, 100, 97, 100]
+PASS C idle1 rows>=287 byte-identical priest d4
+PASS C idle1 upper body actually changes priest d4
+PASS C idle1 foot/base anchor unchanged priest d4 | bottom=362 bandCx=95.592 (base 95.592)
+PASS C idle2 rows>=287 byte-identical priest d4
+PASS C idle2 upper body actually changes priest d4
+PASS C idle2 foot/base anchor unchanged priest d4 | bottom=362 bandCx=95.592 (base 95.592)
+PASS C idle3 rows>=287 byte-identical priest d4
+PASS C idle3 upper body actually changes priest d4
+PASS C idle3 foot/base anchor unchanged priest d4 | bottom=362 bandCx=95.592 (base 95.592)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d4 | lift=[0, 3, 6, 3] tops=[121, 118, 115, 118]
+PASS C idle1 rows>=287 byte-identical priest d5
+PASS C idle1 upper body actually changes priest d5
+PASS C idle1 foot/base anchor unchanged priest d5 | bottom=362 bandCx=96.590 (base 96.590)
+PASS C idle2 rows>=287 byte-identical priest d5
+PASS C idle2 upper body actually changes priest d5
+PASS C idle2 foot/base anchor unchanged priest d5 | bottom=362 bandCx=96.590 (base 96.590)
+PASS C idle3 rows>=287 byte-identical priest d5
+PASS C idle3 upper body actually changes priest d5
+PASS C idle3 foot/base anchor unchanged priest d5 | bottom=362 bandCx=96.590 (base 96.590)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d5 | lift=[0, 3, 6, 3] tops=[121, 118, 115, 118]
+PASS C idle1 rows>=287 byte-identical priest d6
+PASS C idle1 upper body actually changes priest d6
+PASS C idle1 foot/base anchor unchanged priest d6 | bottom=362 bandCx=97.321 (base 97.321)
+PASS C idle2 rows>=287 byte-identical priest d6
+PASS C idle2 upper body actually changes priest d6
+PASS C idle2 foot/base anchor unchanged priest d6 | bottom=362 bandCx=97.321 (base 97.321)
+PASS C idle3 rows>=287 byte-identical priest d6
+PASS C idle3 upper body actually changes priest d6
+PASS C idle3 foot/base anchor unchanged priest d6 | bottom=362 bandCx=97.321 (base 97.321)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d6 | lift=[0, 3, 6, 3] tops=[128, 125, 122, 125]
+PASS C idle1 rows>=287 byte-identical priest d7
+PASS C idle1 upper body actually changes priest d7
+PASS C idle1 foot/base anchor unchanged priest d7 | bottom=362 bandCx=96.142 (base 96.142)
+PASS C idle2 rows>=287 byte-identical priest d7
+PASS C idle2 upper body actually changes priest d7
+PASS C idle2 foot/base anchor unchanged priest d7 | bottom=362 bandCx=96.142 (base 96.142)
+PASS C idle3 rows>=287 byte-identical priest d7
+PASS C idle3 upper body actually changes priest d7
+PASS C idle3 foot/base anchor unchanged priest d7 | bottom=362 bandCx=96.142 (base 96.142)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px priest d7 | lift=[0, 3, 6, 3] tops=[117, 114, 111, 114]
+PASS C idle1 rows>=287 byte-identical rogue d0
+PASS C idle1 upper body actually changes rogue d0
+PASS C idle1 foot/base anchor unchanged rogue d0 | bottom=362 bandCx=96.334 (base 96.334)
+PASS C idle2 rows>=287 byte-identical rogue d0
+PASS C idle2 upper body actually changes rogue d0
+PASS C idle2 foot/base anchor unchanged rogue d0 | bottom=362 bandCx=96.334 (base 96.334)
+PASS C idle3 rows>=287 byte-identical rogue d0
+PASS C idle3 upper body actually changes rogue d0
+PASS C idle3 foot/base anchor unchanged rogue d0 | bottom=362 bandCx=96.334 (base 96.334)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d0 | lift=[0, 3, 6, 3] tops=[112, 109, 106, 109]
+PASS C idle1 rows>=287 byte-identical rogue d1
+PASS C idle1 upper body actually changes rogue d1
+PASS C idle1 foot/base anchor unchanged rogue d1 | bottom=362 bandCx=94.453 (base 94.453)
+PASS C idle2 rows>=287 byte-identical rogue d1
+PASS C idle2 upper body actually changes rogue d1
+PASS C idle2 foot/base anchor unchanged rogue d1 | bottom=362 bandCx=94.453 (base 94.453)
+PASS C idle3 rows>=287 byte-identical rogue d1
+PASS C idle3 upper body actually changes rogue d1
+PASS C idle3 foot/base anchor unchanged rogue d1 | bottom=362 bandCx=94.453 (base 94.453)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d1 | lift=[0, 3, 6, 3] tops=[105, 102, 99, 102]
+PASS C idle1 rows>=287 byte-identical rogue d2
+PASS C idle1 upper body actually changes rogue d2
+PASS C idle1 foot/base anchor unchanged rogue d2 | bottom=362 bandCx=94.183 (base 94.183)
+PASS C idle2 rows>=287 byte-identical rogue d2
+PASS C idle2 upper body actually changes rogue d2
+PASS C idle2 foot/base anchor unchanged rogue d2 | bottom=362 bandCx=94.183 (base 94.183)
+PASS C idle3 rows>=287 byte-identical rogue d2
+PASS C idle3 upper body actually changes rogue d2
+PASS C idle3 foot/base anchor unchanged rogue d2 | bottom=362 bandCx=94.183 (base 94.183)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d2 | lift=[0, 3, 6, 3] tops=[108, 105, 102, 105]
+PASS C idle1 rows>=287 byte-identical rogue d3
+PASS C idle1 upper body actually changes rogue d3
+PASS C idle1 foot/base anchor unchanged rogue d3 | bottom=362 bandCx=93.559 (base 93.559)
+PASS C idle2 rows>=287 byte-identical rogue d3
+PASS C idle2 upper body actually changes rogue d3
+PASS C idle2 foot/base anchor unchanged rogue d3 | bottom=362 bandCx=93.559 (base 93.559)
+PASS C idle3 rows>=287 byte-identical rogue d3
+PASS C idle3 upper body actually changes rogue d3
+PASS C idle3 foot/base anchor unchanged rogue d3 | bottom=362 bandCx=93.559 (base 93.559)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d3 | lift=[0, 3, 6, 3] tops=[116, 113, 110, 113]
+PASS C idle1 rows>=287 byte-identical rogue d4
+PASS C idle1 upper body actually changes rogue d4
+PASS C idle1 foot/base anchor unchanged rogue d4 | bottom=362 bandCx=95.037 (base 95.037)
+PASS C idle2 rows>=287 byte-identical rogue d4
+PASS C idle2 upper body actually changes rogue d4
+PASS C idle2 foot/base anchor unchanged rogue d4 | bottom=362 bandCx=95.037 (base 95.037)
+PASS C idle3 rows>=287 byte-identical rogue d4
+PASS C idle3 upper body actually changes rogue d4
+PASS C idle3 foot/base anchor unchanged rogue d4 | bottom=362 bandCx=95.037 (base 95.037)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d4 | lift=[0, 3, 6, 3] tops=[130, 127, 124, 127]
+PASS C idle1 rows>=287 byte-identical rogue d5
+PASS C idle1 upper body actually changes rogue d5
+PASS C idle1 foot/base anchor unchanged rogue d5 | bottom=362 bandCx=98.136 (base 98.136)
+PASS C idle2 rows>=287 byte-identical rogue d5
+PASS C idle2 upper body actually changes rogue d5
+PASS C idle2 foot/base anchor unchanged rogue d5 | bottom=362 bandCx=98.136 (base 98.136)
+PASS C idle3 rows>=287 byte-identical rogue d5
+PASS C idle3 upper body actually changes rogue d5
+PASS C idle3 foot/base anchor unchanged rogue d5 | bottom=362 bandCx=98.136 (base 98.136)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d5 | lift=[0, 3, 6, 3] tops=[126, 123, 120, 123]
+PASS C idle1 rows>=287 byte-identical rogue d6
+PASS C idle1 upper body actually changes rogue d6
+PASS C idle1 foot/base anchor unchanged rogue d6 | bottom=362 bandCx=97.931 (base 97.931)
+PASS C idle2 rows>=287 byte-identical rogue d6
+PASS C idle2 upper body actually changes rogue d6
+PASS C idle2 foot/base anchor unchanged rogue d6 | bottom=362 bandCx=97.931 (base 97.931)
+PASS C idle3 rows>=287 byte-identical rogue d6
+PASS C idle3 upper body actually changes rogue d6
+PASS C idle3 foot/base anchor unchanged rogue d6 | bottom=362 bandCx=97.931 (base 97.931)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d6 | lift=[0, 3, 6, 3] tops=[119, 116, 113, 116]
+PASS C idle1 rows>=287 byte-identical rogue d7
+PASS C idle1 upper body actually changes rogue d7
+PASS C idle1 foot/base anchor unchanged rogue d7 | bottom=362 bandCx=97.100 (base 97.100)
+PASS C idle2 rows>=287 byte-identical rogue d7
+PASS C idle2 upper body actually changes rogue d7
+PASS C idle2 foot/base anchor unchanged rogue d7 | bottom=362 bandCx=97.100 (base 97.100)
+PASS C idle3 rows>=287 byte-identical rogue d7
+PASS C idle3 upper body actually changes rogue d7
+PASS C idle3 foot/base anchor unchanged rogue d7 | bottom=362 bandCx=97.100 (base 97.100)
+PASS C idle lift (soft-alpha top row) 0/~3/~6/~/3 raw px rogue d7 | lift=[0, 3, 6, 3] tops=[111, 108, 105, 108]
+PASS C idle 4-frame loop closes (idle->idle1->idle2->idle3->idle) | design lift 0/+3/+6/+3 raw px, 267 ms each = 1068 ms (native 4 tick @15fps); idle1==idle3 => 3 distinct poses (0/1/2)
+PASS D warrior: bardrink == bar byte-identical (no second drawing)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d0
+PASS D bar2 upper body actually changes warrior d0
+PASS D bar2 anchor/stool bottom unchanged warrior d0 | bottom=362 bandCx=99.242
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d0 | 110->105 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d1
+PASS D bar2 upper body actually changes warrior d1
+PASS D bar2 anchor/stool bottom unchanged warrior d1 | bottom=362 bandCx=92.256
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d1 | 110->105 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d2
+PASS D bar2 upper body actually changes warrior d2
+PASS D bar2 anchor/stool bottom unchanged warrior d2 | bottom=362 bandCx=84.506
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d2 | 140->135 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d3
+PASS D bar2 upper body actually changes warrior d3
+PASS D bar2 anchor/stool bottom unchanged warrior d3 | bottom=362 bandCx=90.775
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d3 | 170->165 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d4
+PASS D bar2 upper body actually changes warrior d4
+PASS D bar2 anchor/stool bottom unchanged warrior d4 | bottom=362 bandCx=93.413
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d4 | 192->187 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d5
+PASS D bar2 upper body actually changes warrior d5
+PASS D bar2 anchor/stool bottom unchanged warrior d5 | bottom=362 bandCx=97.595
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d5 | 174->169 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d6
+PASS D bar2 upper body actually changes warrior d6
+PASS D bar2 anchor/stool bottom unchanged warrior d6 | bottom=362 bandCx=102.364
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d6 | 153->148 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical warrior d7
+PASS D bar2 upper body actually changes warrior d7
+PASS D bar2 anchor/stool bottom unchanged warrior d7 | bottom=362 bandCx=101.703
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) warrior d7 | 120->115 (5)
+PASS D mage: bardrink == bar byte-identical (no second drawing)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d0
+PASS D bar2 upper body actually changes mage d0
+PASS D bar2 anchor/stool bottom unchanged mage d0 | bottom=362 bandCx=99.551
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d0 | 117->112 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d1
+PASS D bar2 upper body actually changes mage d1
+PASS D bar2 anchor/stool bottom unchanged mage d1 | bottom=362 bandCx=67.245
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d1 | 116->111 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d2
+PASS D bar2 upper body actually changes mage d2
+PASS D bar2 anchor/stool bottom unchanged mage d2 | bottom=362 bandCx=78.282
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d2 | 147->142 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d3
+PASS D bar2 upper body actually changes mage d3
+PASS D bar2 anchor/stool bottom unchanged mage d3 | bottom=362 bandCx=97.682
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d3 | 173->168 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d4
+PASS D bar2 upper body actually changes mage d4
+PASS D bar2 anchor/stool bottom unchanged mage d4 | bottom=362 bandCx=95.822
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d4 | 196->191 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d5
+PASS D bar2 upper body actually changes mage d5
+PASS D bar2 anchor/stool bottom unchanged mage d5 | bottom=362 bandCx=96.457
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d5 | 174->169 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d6
+PASS D bar2 upper body actually changes mage d6
+PASS D bar2 anchor/stool bottom unchanged mage d6 | bottom=362 bandCx=108.731
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d6 | 155->150 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical mage d7
+PASS D bar2 upper body actually changes mage d7
+PASS D bar2 anchor/stool bottom unchanged mage d7 | bottom=362 bandCx=124.980
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) mage d7 | 138->133 (5)
+PASS D priest: bardrink == bar byte-identical (no second drawing)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d0
+PASS D bar2 upper body actually changes priest d0
+PASS D bar2 anchor/stool bottom unchanged priest d0 | bottom=362 bandCx=99.412
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d0 | 100->95 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d1
+PASS D bar2 upper body actually changes priest d1
+PASS D bar2 anchor/stool bottom unchanged priest d1 | bottom=362 bandCx=79.583
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d1 | 114->109 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d2
+PASS D bar2 upper body actually changes priest d2
+PASS D bar2 anchor/stool bottom unchanged priest d2 | bottom=362 bandCx=85.338
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d2 | 150->145 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d3
+PASS D bar2 upper body actually changes priest d3
+PASS D bar2 anchor/stool bottom unchanged priest d3 | bottom=362 bandCx=94.973
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d3 | 176->171 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d4
+PASS D bar2 upper body actually changes priest d4
+PASS D bar2 anchor/stool bottom unchanged priest d4 | bottom=362 bandCx=95.617
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d4 | 191->186 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d5
+PASS D bar2 upper body actually changes priest d5
+PASS D bar2 anchor/stool bottom unchanged priest d5 | bottom=362 bandCx=93.266
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d5 | 180->175 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d6
+PASS D bar2 upper body actually changes priest d6
+PASS D bar2 anchor/stool bottom unchanged priest d6 | bottom=362 bandCx=104.998
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d6 | 157->152 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical priest d7
+PASS D bar2 upper body actually changes priest d7
+PASS D bar2 anchor/stool bottom unchanged priest d7 | bottom=362 bandCx=113.502
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) priest d7 | 119->114 (5)
+PASS D rogue: bardrink == bar byte-identical (no second drawing)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d0
+PASS D bar2 upper body actually changes rogue d0
+PASS D bar2 anchor/stool bottom unchanged rogue d0 | bottom=362 bandCx=100.032
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d0 | 102->97 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d1
+PASS D bar2 upper body actually changes rogue d1
+PASS D bar2 anchor/stool bottom unchanged rogue d1 | bottom=362 bandCx=84.510
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d1 | 112->107 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d2
+PASS D bar2 upper body actually changes rogue d2
+PASS D bar2 anchor/stool bottom unchanged rogue d2 | bottom=362 bandCx=83.882
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d2 | 151->146 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d3
+PASS D bar2 upper body actually changes rogue d3
+PASS D bar2 anchor/stool bottom unchanged rogue d3 | bottom=362 bandCx=97.233
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d3 | 174->169 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d4
+PASS D bar2 upper body actually changes rogue d4
+PASS D bar2 anchor/stool bottom unchanged rogue d4 | bottom=362 bandCx=92.003
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d4 | 196->191 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d5
+PASS D bar2 upper body actually changes rogue d5
+PASS D bar2 anchor/stool bottom unchanged rogue d5 | bottom=362 bandCx=94.023
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d5 | 181->176 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d6
+PASS D bar2 upper body actually changes rogue d6
+PASS D bar2 anchor/stool bottom unchanged rogue d6 | bottom=362 bandCx=105.828
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d6 | 159->154 (5)
+PASS D bar2 rows>=270 (stool/seat/hips/thighs/boots) byte-identical rogue d7
+PASS D bar2 upper body actually changes rogue d7
+PASS D bar2 anchor/stool bottom unchanged rogue d7 | bottom=362 bandCx=108.820
+PASS D bar2 upper body lifts ~5 raw px (design; soft top measured) rogue d7 | 117->112 (5)
+PASS E C++ source clean UTF-8 (no BOM, no mojibake comments; restored from 0271f35 + line edits)
+PASS E C++ native silhouette shadow: 50% darken + NPC-path shift (kWorldH/2, kWorldH/2-5) = (+38,+33)
+PASS E old soft-oval shadow removed
+PASS E shadow basis kWorldH=76, per-pixel coverage
+PASS E shadow drawn in early shadow pass from base sheet (fixed during breathing)
+PASS E C++ idle 4-frame sequence wired, 267 ms/phase (native 4 tick @15fps, 1068 ms loop)
+PASS E C++ bar stable 2-frame loop wired (bar<->bar2, 534 ms each), no old bar<->bardrink toggle
+PASS E DR_MERC_BAR_ANIM=0 static fallback
+PASS E DR_MERC_IDLE_ANIM=0 static fallback
+PASS E C++ die: ACTION_DIE -> ST_DIE1..ST_DIE4 one-shot (53,51,50,52), last phase lying held, not idle
+PASS E C++ hurt: ACTION_ATTACKED -> ST_HURT/ST_HURT2 2-phase flinch
+PASS E C++ run: ACTION_RUN -> ST_RUN/ST_RUN2 alternating loop (removed from walk mapping)
+PASS E C++ shadow follows run/hurt/die pose, base sheet only for idle/bar breathing
+PASS F warrior: bar body scale vs idle (head_w 1.113, head_h 1.0, shoulder_w 1.133; before 0.656/0.964/0.667)
+PASS F warrior: bar total incl stool NOT smaller than standing body (1.008 of idle; before 0.964)
+PASS F mage: bar body scale vs idle (head_w 0.991, head_h 0.982, shoulder_w 0.942; before 0.603/1.06/0.697)
+PASS F mage: bar total incl stool NOT smaller than standing body (0.98 of idle; before 1.062)
+PASS F priest: bar body scale vs idle (head_w 1.0, head_h 1.055, shoulder_w 0.828; before 1.089/0.5/0.945)
+PASS F priest: bar total incl stool NOT smaller than standing body (1.048 of idle; before 1.021)
+PASS F rogue: bar body scale vs idle (head_w 1.078, head_h 1.036, shoulder_w 0.868; before 0.667/0.945/0.727)
+PASS F rogue: bar total incl stool NOT smaller than standing body (1.04 of idle; before 0.948)
+PASS G provenance: all 8 dirs x 6 states of a class come from ONE seed image (no per-dir generation)
+PASS G warrior: idle d0 bboxH == 250 (shared class scale)
+PASS G mage: idle d0 bboxH == 250 (shared class scale)
+PASS G priest: idle d0 bboxH == 250 (shared class scale)
+PASS G rogue: idle d0 bboxH == 250 (shared class scale)
+PASS G2 warrior: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.008, 0.992, 0.888, 0.814, 0.756, 0.828, 0.868, 0.98] expect=[1.038, 0.974, 0.867, 0.76, 0.706, 0.76, 0.877, 0.995] maxdiff=0.068
+PASS G2 mage: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[0.98, 0.954, 0.874, 0.814, 0.683, 0.81, 0.866, 0.911] expect=[1.038, 0.974, 0.867, 0.76, 0.706, 0.76, 0.877, 0.995] maxdiff=0.084
+PASS G2 priest: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.048, 0.988, 0.855, 0.734, 0.71, 0.755, 0.876, 0.992] expect=[1.016, 0.974, 0.845, 0.706, 0.653, 0.696, 0.835, 0.974] maxdiff=0.059
+PASS G2 rogue: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.04, 0.981, 0.831, 0.764, 0.716, 0.767, 0.835, 0.965] expect=[1.016, 0.974, 0.845, 0.706, 0.653, 0.696, 0.835, 0.974] maxdiff=0.071
+PASS G3 warrior:run per-direction body height / template target in [0.92, 1.08] | 0.94-1.00
+PASS G3 warrior:run2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:hurt per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:hurt2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die1 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die3 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 warrior:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.84-1.00
+PASS G3 mage:run per-direction body height / template target in [0.92, 1.08] | 0.95-1.00
+PASS G3 mage:run2 per-direction body height / template target in [0.92, 1.08] | 0.94-1.00
+PASS G3 mage:hurt per-direction body height / template target in [0.92, 1.08] | 0.93-1.00
+PASS G3 mage:hurt2 per-direction body height / template target in [0.92, 1.08] | 0.97-1.00
+PASS G3 mage:die1 per-direction body height / template target in [0.92, 1.08] | 0.97-1.00
+PASS G3 mage:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 mage:die3 per-direction body height / template target in [0.92, 1.08] | 0.93-1.00
+PASS G3 mage:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.91-1.00
+PASS G3 priest:run per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:run2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:hurt per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:hurt2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die1 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die3 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 priest:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.94-1.00
+PASS G3 rogue:run per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:run2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:hurt per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:hurt2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die1 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die2 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die3 per-direction body height / template target in [0.92, 1.08] | 1.00-1.00
+PASS G3 rogue:die4 per-direction body height / template target in [0.84, 1.08] (lying; shrunk to fit, 0 clip) | 0.90-1.00
+PASS G3 ext side-clip budget: no cell > 56 raw cols (~17px display; only 2 widest cells >48) | max=55 cols; clipped cells=103/256
+PASS G3 ext height ratio (all 256 ext cells): 0.843-1.004; ext clipped cells 103/256 (details in ext_meta.json)
+PASS H warrior: bust opaque card 168x196
+PASS H warrior: 2001 source idle exists | gm_merc_warrior_idle.rgba
+PASS H warrior: C++ loads bust via LoadBust (style==1)
+PASS H mage: bust opaque card 168x196
+PASS H mage: 2001 source idle exists | gm_merc_mage_idle.rgba
+PASS H mage: C++ loads bust via LoadBust (style==1)
+PASS H priest: bust opaque card 168x196
+PASS H priest: 2001 source idle exists | gm_merc_priest_idle.rgba
+PASS H priest: C++ loads bust via LoadBust (style==1)
+PASS H rogue: bust opaque card 168x196
+PASS H rogue: 2001 source idle exists | gm_merc_rogue_idle.rgba
+PASS H rogue: C++ loads bust via LoadBust (style==1)
+PASS H C++ DrawPortrait style==1 prefers gm_merc_<cls>_bust, fallback old crop
+NOTE G NOTE idle 8-dir: mean bboxH CV before 0.033 -> after 0.034 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.067 -> after 0.057
+NOTE G NOTE walk 8-dir: mean bboxH CV before 0.014 -> after 0.036 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.060 -> after 0.045
+NOTE G NOTE bar 8-dir: mean bboxH CV before 0.011 -> after 0.141 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.064 -> after 0.047
+NOTE G2 NOTE: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful

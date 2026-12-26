@@ -1,0 +1,22 @@
+PASS BEFORE warrior: two sheets really are different drawings (>30% px changed) :: 73.4%
+PASS BEFORE mage: two sheets really are different drawings (>30% px changed) :: 51.8%
+PASS BEFORE priest: two sheets really are different drawings (>30% px changed) :: 49.8%
+PASS BEFORE rogue: two sheets really are different drawings (>30% px changed) :: 77.0%
+PASS AFTER warrior: 16-frame loop (4x650ms rounds) all phases = same gm_merc_warrior_bar base :: changed_px=0 bbox_disp=0.0
+PASS AFTER mage: 16-frame loop (4x650ms rounds) all phases = same gm_merc_mage_bar base :: changed_px=0 bbox_disp=0.0
+PASS AFTER priest: 16-frame loop (4x650ms rounds) all phases = same gm_merc_priest_bar base :: changed_px=0 bbox_disp=0.0
+PASS AFTER rogue: 16-frame loop (4x650ms rounds) all phases = same gm_merc_rogue_bar base :: changed_px=0 bbox_disp=0.0
+PASS AFTER: 0 changed pixels across 16-frame x 4-class x 8-dir loop (stool/feet/body/arm static) :: max changed=0
+PASS AFTER: silhouette bbox + foot row displacement <= 1px :: bbox=0.0 foot=0.0
+PASS source: bar phase unconditionally picks ST_BAR (single fixed base)
+PASS source: old bar<->bardrink loop only behind DR_MERC_BAR_ANIM=1 A/B switch
+PASS source: kWorldH = 76.0 (was 66.0)
+PASS source: ST_BARDRINK only inside the DR_MERC_BAR_ANIM gate :: occurrences_in_draw=1
+PASS native default players measured 1:1 (idle dir0): male 64-66px, female 65-67px
+PASS 4 classes idle displayed height spread <= 1.5px :: 76.0..76.6
+PASS idle body height 72-77px vs default player 64-67px (same mass, +14-18%, not giant) :: 76.0..76.6
+PASS bar incl. stool 70-75px: seated reads at the default player height (old 62-63px) :: 72.0..73.3
+PASS bar (clickable NPC) sprite fits click window X +-24 :: L=-20.4 R=21.6
+PASS click window Y [-96,+14] covers every state/dir incl. attack windups :: up=81.5 down=1.5
+PASS attack/battle weapon-tip overhang beyond +-24 is <= 4px (those states are never click targets; Merc is not in GmDevMercIsClickableNpc) :: all-state L=26.1 R=25.5 (old 66px: L=22.7 R=22.2)
+PASS ground shadow: rx<=22, ry=4, cy=footY-2; drawn early pass (unchanged logic), wider 30/40px targets

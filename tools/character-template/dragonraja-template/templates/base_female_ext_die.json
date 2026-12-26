@@ -1,0 +1,38 @@
+{
+ "sex": "female",
+ "kind": "die",
+ "rows": [
+  [
+   "die",
+   53
+  ],
+  [
+   "die",
+   51
+  ],
+  [
+   "die",
+   50
+  ],
+  [
+   "die",
+   52
+  ]
+ ],
+ "cell": [
+  128,
+  256
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "s_ext": 2.0,
+ "baseline_y_in_cell": 230,
+ "center_x_in_cell": 64,
+ "native_max_wh": [
+  54,
+  70
+ ],
+ "sha256": "a56863a1828cd80104d641368e66e3e1c6ca9a42f2f4a836c2f0c4792ed997b3"
+}

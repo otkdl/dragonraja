@@ -47,7 +47,9 @@
 #ifdef GM_DEV_BUILD
 #include "GmDevSelf.h"
 #include "GmDevMap.h"
+#include "GmDevTeleport.h"
 #endif
+#include "GmDevMercVisual.h"
 #include "SealStone.h"
 #include "Music.h"
 #include "CReadArgument.h"
@@ -1630,7 +1632,11 @@ void  RecvNpcRemove( int npc_id )
 	if( ch == NULL ) return;
 		
 	////////////////////// 이규훈 0101 /////////////////////////////////////
-	if( ch->dieani > 32 && ch->nCurrentAction == MON1_DIE)
+	// task-143: the server now keeps a dead mercenary entity until REVIVE/DISMISS.
+	// Remove that corpse immediately (no 32-frame fade) so a REVIVE that reuses the
+	// same NPC slot can never leave a stale fading copy behind.  Other NPCs keep the
+	// original delayed corpse fade.
+	if( !GmDevMercVisual_IsMercenary(ch) && ch->dieani > 32 && ch->nCurrentAction == MON1_DIE)
 	{
 		ch->diedelay	= 3;
 		ch->dieani		= 32;
@@ -2616,7 +2622,8 @@ int HandleCommand( t_connection *c )
 			}
 		case CMD_GM_DEV_MAP_ACK:
 			{
-				GmDevMapOnAck((const unsigned char*)packet.u.data, (int)packet.h.header.size);
+				if (!GmDevTeleportOnAck((const unsigned char*)packet.u.data, (int)packet.h.header.size))
+					GmDevMapOnAck((const unsigned char*)packet.u.data, (int)packet.h.header.size);
 				break;
 			}
 #endif

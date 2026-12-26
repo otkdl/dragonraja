@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 task-79 mercenary first slice -- AdminControl GM MERC driver (no desktop input).
 Sends: GM<TAB><64hex token><TAB>MERC<TAB><base64(args)>  to 127.0.0.1:15400
@@ -9,16 +9,19 @@ EXAMPLES
   .\merc-admin.ps1 -Action STATUS
   .\merc-admin.ps1 -Action HIRE -Owner Rei -Class warrior -Force
   .\merc-admin.ps1 -Action EXP -Owner Rei -Amount 500
+  .\merc-admin.ps1 -Action MODE -Owner Rei -Mode attack     # task-136: active attack mode
+  .\merc-admin.ps1 -Action MODE -Owner Rei -Mode follow
   .\merc-admin.ps1 -Action KILL -Owner Rei
   .\merc-admin.ps1 -Action REVIVE -Owner Rei -Force
   .\merc-admin.ps1 -Action DISMISS -Owner Rei
   .\merc-admin.ps1 -Action RAW -Args "STATUS Rei"
 #>
 param(
-    [ValidateSet('STATUS','DETAIL','HIRE','DISMISS','REVIVE','MODE','AGGRO','KILL','TESTHP','EXP','SAVE','HELP','RAW')]
+    [ValidateSet('STATUS','DETAIL','SAVED','HIRE','DISMISS','REVIVE','MODE','AGGRO','KILL','TESTHP','EXP','SAVE','HELP','RAW')]
     [string]$Action = 'STATUS',
     [string]$Owner = 'Rei',
     [string]$Class = 'warrior',
+    [ValidateSet('follow','hold','stop','attack')]
     [string]$Mode = 'follow',
     [int]$Amount = 500,
     [switch]$Force,
@@ -42,6 +45,7 @@ $argText = switch ($Action) {
     'STATUS'  { if ($Owner) { "STATUS $Owner" } else { 'STATUS' } }
     'HIRE'    { "HIRE $Owner $Class" + $(if ($Force) { ' force' } else { '' }) }
     'DISMISS' { "DISMISS $Owner" }
+    'SAVED'   { "SAVED $Owner" }  # task-129: archived class records (class,lv,exp,eqCount,hp;...)
     'REVIVE'  { "REVIVE $Owner" + $(if ($Force) { ' force' } else { '' }) }
     'MODE'    { "MODE $Owner $Mode" }
     'AGGRO'   { "AGGRO $Owner" }

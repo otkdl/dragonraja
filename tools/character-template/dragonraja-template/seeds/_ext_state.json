@@ -1,0 +1,90 @@
+{
+  "warrior:run_hurt": {
+    "task_id": "agent_8e86b755fdf0481b90c1a0613ff68767",
+    "status": "succeeded",
+    "class": "warrior",
+    "kind": "run_hurt",
+    "created": 1798282345,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\warrior_ext_run_hurt.png",
+    "sha256": "8953792e4d64f600e93d9b230af46f7805fa970d2b9752f7938fff809ead05f2",
+    "url": "https://media.seedance.nz/images/418c2cbdd91d4a4abcc8fd3e3324cc9b.png"
+  },
+  "warrior:die": {
+    "task_id": "agent_fa5ba4c611a44c5e97b5cbd97bd546ef",
+    "status": "succeeded",
+    "class": "warrior",
+    "kind": "die",
+    "created": 1798282347,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\warrior_ext_die.png",
+    "sha256": "12a5ff0fe0d985ef7c22e35b35f809d63b5175819c304a5c4ea4292cba835313",
+    "url": "https://media.seedance.nz/images/75ec51873f594572a9c615d876d91fbe.png"
+  },
+  "mage:run_hurt": {
+    "task_id": "agent_dc16b8c2400542058c6cfeb64e4fe027",
+    "status": "succeeded",
+    "class": "mage",
+    "kind": "run_hurt",
+    "created": 1798282348,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\mage_ext_run_hurt.png",
+    "sha256": "482168e387f4e259ab99362df2fef09f2a4e9827ccede03f02c0e3e69022fa86",
+    "url": "https://media.seedance.nz/images/e3b75eaf2cd348d7a9d48034e3314627.png"
+  },
+  "mage:die": {
+    "task_id": "agent_65abc490034143deabd8086e3b1daeb7",
+    "status": "succeeded",
+    "class": "mage",
+    "kind": "die",
+    "created": 1798282353,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\mage_ext_die.png",
+    "sha256": "dd6e7dcf8c0a42561e03e002e028599d337096a052a9c26a358248dfacba4c7b",
+    "url": "https://media.seedance.nz/images/2cde95c87d804beca42c82c019119e47.png"
+  },
+  "priest:run_hurt": {
+    "task_id": "agent_e5b0c1d86ef141e3ba10a75ed73f0e02",
+    "status": "succeeded",
+    "class": "priest",
+    "kind": "run_hurt",
+    "created": 1798282357,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\priest_ext_run_hurt.png",
+    "sha256": "c3bda4fe77135839a2091547e9b9343c9921c35d89dec486bcdf04b0965dd8d0",
+    "url": "https://media.seedance.nz/images/553e157bbeeb47ddbefaf18f3ebe3b20.png"
+  },
+  "priest:die": {
+    "task_id": "agent_b5373fb52acf4197abd6ee5022149d24",
+    "status": "succeeded",
+    "class": "priest",
+    "kind": "die",
+    "created": 1798282358,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\priest_ext_die.png",
+    "sha256": "42f648f5541e9a229b042a4c904a3c692e1fdadf1d437018ff874a99e70eb9e5",
+    "url": "https://media.seedance.nz/images/495a9ba2bf304ada88d2dad53e1336b9.png"
+  },
+  "rogue:run_hurt": {
+    "task_id": "agent_7287722207a84a07aa2f061c5e4680ff",
+    "status": "succeeded",
+    "class": "rogue",
+    "kind": "run_hurt",
+    "created": 1798282360,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\rogue_ext_run_hurt.png",
+    "sha256": "53fe83e2f37e35fba195168d0ba71c97018f4d6911bb1967464db310040430a1",
+    "url": "https://media.seedance.nz/images/d8474288748b4dfba97880f1069d9ee1.png"
+  },
+  "rogue:die": {
+    "task_id": "agent_0ac28bfd7395415a893296e97f2fe086",
+    "status": "succeeded",
+    "class": "rogue",
+    "kind": "die",
+    "created": 1798282362,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\rogue_ext_die.png",
+    "sha256": "80f211e53f1e7ff787342a7a9a8aac51a267c54360bd105aa00cfe3420bc23c1",
+    "url": "https://media.seedance.nz/images/35bfa786d2264d6583956351f500bbbc.png"
+  }
+}

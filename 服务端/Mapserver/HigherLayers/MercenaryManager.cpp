@@ -1,4 +1,4 @@
-// MercenaryManager.cpp -- task-79 first vertical slice.
+﻿// MercenaryManager.cpp -- task-79 first vertical slice.
 // Server-only, isolated-DB oriented.  See MercenaryManager.h header comment.
 #include "..\stdafx.h"
 #include "MercenaryManager.h"
@@ -8,6 +8,7 @@
 #include "Area.h"
 #include "BattleManager.h"
 #include "Chatting.h"
+#include "Map.h"
 
 #include <string>
 #include <vector>
@@ -15,7 +16,10 @@
 #include <sstream>
 #include <algorithm>
 #include <cstdarg>
+#include <math.h>
 #include <stdio.h>
+#include <ctype.h>
+#include <string.h>
 
 extern t_connection connections[];
 extern char MapName[];
@@ -27,6 +31,9 @@ extern HDBC hDBC;
 extern void SendModifyPositionNPC(t_connection c[], int npc);
 extern void killCharacter(CHARLIST *a, CHARLIST *d);
 extern void SendCharacterCondition(CHARLIST *lpChar, int change_HP);
+extern char MapName[MAX_PATH];
+extern void TransArea(BYTE nType, CHARLIST *pTarget, int nX, int nY);
+extern bool GmDevSelfIsGmModeOn(int cn);
 
 namespace {
 
@@ -40,7 +47,12 @@ const int MERC_STATE_DEAD = 2;
 const int MERC_MODE_FOLLOW = 0;
 const int MERC_MODE_HOLD = 1;
 const int MERC_MODE_STOP = 2;
+const int MERC_MODE_ATTACK = 3; // task-136: active monster-seeking mode
 const int MERC_MAX_LEVEL_HARD = 100;
+// task-136: reference player gaits.  Sprite 000/001 AniTable: walk = 711 ms/tile,
+// run = 426 ms/tile at player base move power 50 (GetMovePower for players = 50 + shoes).
+const int kPlayerWalkMs = 711;
+const int kPlayerRunMs = 426;
 
 struct MercConfig
 {
@@ -50,6 +62,8 @@ struct MercConfig
     int expPercent = 25;       // % of owner base exp, independent; never 100x player rate
     int maxLevel = 100;
     int followGapTiles = 4;
+    int followTeleportTiles = 10; // task-136: farther than this many tiles => instant relocate beside owner
+    int followStopTiles = 2;      // task-136: preferred follow-slot radius around owner (side/back)
     int aggroRangeTiles = 10;
     int barNpcNo = 76;         // Master of store (SCHOLIUM2 has 73..80, no 72)
     int hospitalNpcNo = 79;    // Master of Alchemy acts as healer
@@ -57,6 +71,10 @@ struct MercConfig
     int reviveCost = 0;
     int maxPerMap = 64;
     int attackIntervalMs = 1800;
+    // task-123: "MAP:x1,y1,x2,y2,x3,y3,x4,y4;MAP:..." seated bar-NPC seats.
+    // Empty => test location only (SCHOLIUM2 newbie village).  Main-city bar
+    // placements are opt-in through mercenary.ini so no city is hard-coded.
+    std::string barNpcMaps;
 };
 
 struct MercRow
@@ -78,11 +96,18 @@ struct OwnerState
     std::string ownerName;
     int ownerCn = -1;
     int ownerCharId = 0;
-    MercRow row;
+    MercRow row;                       // current view: active/dead row, else most recent archive
+    std::map<int, MercRow> saved;      // task-129: archived rows by class (state=none), excluding row
     int npcId = -1;
     DWORD nextAttackTick = 0;
     DWORD lastPersistTick = 0;
     int lastTarget = -1;
+    // task-136: follow-move bookkeeping (in-memory only).
+    int followGoalX = -1, followGoalY = -1;
+    int followOwnerX = -1, followOwnerY = -1;
+    DWORD followPlanTick = 0;
+    DWORD lastTeleportTick = 0;
+    DWORD lastYieldTick = 0;
     bool dirty = false;
     bool loaded = false;
     // task-113 (M1): per-mercenary skill cooldowns and a small "energy" pool.
@@ -99,6 +124,8 @@ std::string g_auditPath;
 DWORD g_lastInitTick = 0;
 bool g_inited = false;
 bool g_dbWarned = false;
+bool g_schemaChecked = false;
+bool g_schemaPerClass = false;
 bool g_needReloadConfig = false;
 DWORD g_lastAutoSaveTick = 0;
 
@@ -110,6 +137,116 @@ const int kClassNpcIndex[5] = {1, 381, 384, 385, 383};
 const int kClassHpBonus[5] = {0, 40, -10, 0, 0};
 const int kClassAtkBase[5] = {0, 9, 6, 5, 10};
 const int kClassDefBonus[5] = {0, 4, 0, 1, 0};
+
+// task-123: four seated mercenary-bar NPCs.  Default is the SCHOLIUM2 newbie-village
+// TEST seat row next to NPC #76 (Master of store, tile 148,44).  Final city bars are
+// configured per map through [mercenary] BarNpcMaps.  Class index == i+1; the NPC
+// uses the class sprite/template and a chair (ChairNum 1, client chair sprite).
+const int kBarNpcCount = 4;
+const int kBarNpcDefaultX[4] = {142, 143, 144, 145};
+const int kBarNpcDefaultY[4] = {43, 43, 43, 43};
+const char *kBarNpcNames[5] = {"", "独酌·战士", "独酌·法师", "独酌·祭司", "独酌·盗贼"};
+const char *kBarNpcHostName = "佣兵酒吧";
+int g_barNpcSlots[4] = {-1, -1, -1, -1};
+DWORD g_lastBarSpawnTry = 0;
+
+struct BarMapPlacement
+{
+    std::string map;
+    int x[4];
+    int y[4];
+    bool has[4];
+};
+std::vector<BarMapPlacement> g_barMaps;
+std::string Trim(const std::string &s);
+
+void ParseBarNpcMaps(const std::string &raw)
+{
+    g_barMaps.clear();
+    size_t start = 0;
+    while (start <= raw.size())
+    {
+        size_t semi = raw.find(';', start);
+        std::string entry = Trim(raw.substr(start, semi == std::string::npos ? std::string::npos : semi - start));
+        if (!entry.empty())
+        {
+            size_t colon = entry.find(':');
+            if (colon != std::string::npos)
+            {
+                BarMapPlacement bp;
+                bp.map = Trim(entry.substr(0, colon));
+                for (int k = 0; k < 4; ++k) { bp.x[k] = 0; bp.y[k] = 0; bp.has[k] = false; }
+                int vals[8] = {0};
+                int n = 0;
+                const char *p = entry.c_str() + colon + 1;
+                while (n < 8)
+                {
+                    char *end = 0;
+                    long v = strtol(p, &end, 10);
+                    if (end == p) break;
+                    vals[n++] = (int)v;
+                    p = end;
+                    while (*p == ',' || *p == ' ' || *p == '\t') ++p;
+                }
+                for (int k = 0; k < 4; ++k)
+                {
+                    if (2 * k + 1 < n) { bp.x[k] = vals[2 * k]; bp.y[k] = vals[2 * k + 1]; bp.has[k] = true; }
+                }
+                if (!bp.map.empty() && bp.has[0]) g_barMaps.push_back(bp);
+            }
+        }
+        if (semi == std::string::npos) break;
+        start = semi + 1;
+    }
+    if (g_barMaps.empty())
+    {
+        // Built-in defaults.  First row = SCHOLIUM2 newbie-village TEST seats
+        // (kept so QA can click immediately).  The city rows are anchored to the
+        // "Master of Bar" (#72) NPC positions read from each city's .skb; they
+        // are configuration defaults and NOT live-verified in task-123 (see
+        // docs/MERC-GAME-UI报告.md).  BarNpcMaps in mercenary.ini overrides all.
+        static const char *kDefaultBarMaps =
+            "SCHOLIUM2:142,43,143,43,144,43,145,43;"
+            "K_SUNG2:50,104,51,104,52,104,53,104;"
+            "SUNG_TILE_00:149,191,150,191,151,191,152,191;"
+            "RENES_C:113,130,114,130,115,130,116,130;"
+            "IRAMUS:75,68,76,68,77,68,78,68;"
+            "BIS_I:68,309,69,309,70,309,71,309;"
+            "DEP:354,534,355,534,356,534,357,534;"
+            "TYNEN:356,251,357,251,358,251,359,251;"
+            "BARANTAN:277,228,278,228,279,228,280,228;"
+            "HEGMONIA:18,478,19,478,20,478,21,478;"
+            "JOLRAN:311,352,312,352,313,352,314,352";
+        BarMapPlacement bp;
+        const char *p = kDefaultBarMaps;
+        while (*p)
+        {
+            const char *semi = strchr(p, ';');
+            std::string entry(p, semi ? (size_t)(semi - p) : strlen(p));
+            size_t colon = entry.find(':');
+            if (colon != std::string::npos)
+            {
+                BarMapPlacement d;
+                d.map = entry.substr(0, colon);
+                for (int k = 0; k < 4; ++k) { d.x[k] = 0; d.y[k] = 0; d.has[k] = false; }
+                int vals[8] = {0}; int n = 0;
+                const char *q = entry.c_str() + colon + 1;
+                while (n < 8)
+                {
+                    char *end = 0; long v = strtol(q, &end, 10);
+                    if (end == q) break;
+                    vals[n++] = (int)v; q = end;
+                    while (*q == ',' || *q == ' ') ++q;
+                }
+                for (int k = 0; k < 4; ++k)
+                    if (2 * k + 1 < n) { d.x[k] = vals[2 * k]; d.y[k] = vals[2 * k + 1]; d.has[k] = true; }
+                if (d.has[0]) g_barMaps.push_back(d);
+            }
+            if (!semi) break;
+            p = semi + 1;
+        }
+    }
+}
 
 const char *kSkillNames[5][5] = {
     {"", "", "", "", ""},
@@ -234,14 +371,16 @@ bool DbExec(const std::string &sql, bool quiet = false)
     return true;
 }
 
-bool DbLoadRow(const std::string &owner, MercRow &row)
+// task-129: one owner can now own several saved class records.  Load every row,
+// ordered with the current (active/dead) row first; archived rows are state=none.
+bool DbLoadRows(const std::string &owner, std::vector<MercRow> &rows)
 {
-    row = MercRow();
+    rows.clear();
     if (!hDBC) return false;
-    char q[1024];
+    char q[1200];
     snprintf(q, sizeof(q),
              "SELECT owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8 "
-             "FROM %s WHERE owner_name='%s' LIMIT 1",
+             "FROM %s WHERE owner_name='%s' ORDER BY (CASE WHEN state<>0 THEN 0 ELSE 1 END), merc_class ASC",
              MercTableName().c_str(), SqlEscape(owner).c_str());
     SqlStmt s;
     if (!s.ok) return false;
@@ -258,27 +397,90 @@ bool DbLoadRow(const std::string &owner, MercRow &row)
         }
         return false;
     }
-    r = SQLFetch(s.h);
-    if (!SQL_SUCCEEDED(r)) return true; // table OK, no row
-    SQLLEN ind = 0;
-    SQLINTEGER iv = 0;
-    char buf[64] = {0};
-    long long lv = 0;
+    while (SQL_SUCCEEDED(r = SQLFetch(s.h)))
+    {
+        MercRow row;
+        SQLLEN ind = 0;
+        SQLINTEGER iv = 0;
+        char buf[64] = {0};
+        long long lv = 0;
 #define GET_I(col, dst) do { iv = 0; ind = 0; if (SQL_SUCCEEDED(SQLGetData(s.h, col, SQL_C_SLONG, &iv, sizeof(iv), &ind)) && ind != SQL_NULL_DATA) (dst) = (int)iv; } while(0)
-    GET_I(1, row.ownerCharId);
-    GET_I(2, row.mercClass);
-    memset(buf, 0, sizeof(buf));
-    if (SQL_SUCCEEDED(SQLGetData(s.h, 3, SQL_C_CHAR, buf, sizeof(buf), &ind)) && ind != SQL_NULL_DATA) row.name = buf;
-    GET_I(4, row.level);
-    lv = 0; ind = 0;
-    if (SQL_SUCCEEDED(SQLGetData(s.h, 5, SQL_C_SBIGINT, &lv, sizeof(lv), &ind)) && ind != SQL_NULL_DATA) row.exp = lv;
-    GET_I(6, row.state);
-    GET_I(7, row.mode);
-    GET_I(8, row.hp);
-    for (int i = 0; i < 8; ++i) GET_I(9 + i, row.eq[i]);
+        GET_I(1, row.ownerCharId);
+        GET_I(2, row.mercClass);
+        memset(buf, 0, sizeof(buf));
+        if (SQL_SUCCEEDED(SQLGetData(s.h, 3, SQL_C_CHAR, buf, sizeof(buf), &ind)) && ind != SQL_NULL_DATA) row.name = buf;
+        GET_I(4, row.level);
+        lv = 0; ind = 0;
+        if (SQL_SUCCEEDED(SQLGetData(s.h, 5, SQL_C_SBIGINT, &lv, sizeof(lv), &ind)) && ind != SQL_NULL_DATA) row.exp = lv;
+        GET_I(6, row.state);
+        GET_I(7, row.mode);
+        GET_I(8, row.hp);
+        for (int i = 0; i < 8; ++i) GET_I(9 + i, row.eq[i]);
 #undef GET_I
-    row.exists = true;
+        row.exists = true;
+        rows.push_back(row);
+    }
     return true;
+}
+
+// Fill st.row (the single active/dead record, else one archived record for the
+// legacy status view) and st.saved (all other archived class records).
+void LoadOwnerRows(OwnerState &st)
+{
+    std::vector<MercRow> rows;
+    st.row = MercRow();
+    st.saved.clear();
+    if (!DbLoadRows(st.ownerName, rows)) return;
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        MercRow r = rows[i];
+        const int key = (r.mercClass >= 1 && r.mercClass <= 4) ? r.mercClass : 1;
+        if (!st.row.exists && r.state != MERC_STATE_NONE)
+        {
+            st.row = r;
+        }
+        else
+        {
+            // Defensive: a legacy/broken DB with two non-archived rows must never
+            // give the owner two active mercenaries in memory.
+            r.state = MERC_STATE_NONE;
+            r.mode = MERC_MODE_FOLLOW;
+            st.saved[key] = r;
+        }
+    }
+    if (!st.row.exists && !st.saved.empty())
+    {
+        std::map<int, MercRow>::iterator it = st.saved.begin();
+        st.row = it->second;
+        st.saved.erase(it);
+    }
+}
+
+// task-129: true when the mercenary table has the multi-class PK
+// (owner_name, merc_class).  The old single-row-per-owner schema must not be used
+// for a cross-class replace: its PK would overwrite the old mercenary row.
+bool SchemaSupportsPerClass()
+{
+    if (g_schemaChecked) return g_schemaPerClass;
+    g_schemaChecked = true;
+    g_schemaPerClass = false;
+    if (!hDBC) return false;
+    char q[640];
+    if (g_cfg.dbName.empty())
+        snprintf(q, sizeof(q), "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mercenary' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='merc_class'");
+    else
+        snprintf(q, sizeof(q), "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='%s' AND TABLE_NAME='mercenary' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='merc_class'", g_cfg.dbName.c_str());
+    SqlStmt s;
+    if (!s.ok) return false;
+    if (!SQL_SUCCEEDED(SQLExecDirect(s.h, (SQLCHAR *)q, SQL_NTS))) return false;
+    if (!SQL_SUCCEEDED(SQLFetch(s.h))) return false;
+    SQLINTEGER cnt = 0;
+    SQLLEN ind = 0;
+    if (SQL_SUCCEEDED(SQLGetData(s.h, 1, SQL_C_SLONG, &cnt, sizeof(cnt), &ind)) && ind != SQL_NULL_DATA)
+        g_schemaPerClass = (cnt > 0);
+    Log("schema multi-class=%d (db=%s, PK has merc_class=%d)", g_schemaPerClass ? 1 : 0,
+        g_cfg.dbName.empty() ? "(current)" : g_cfg.dbName.c_str(), (int)cnt);
+    return g_schemaPerClass;
 }
 
 bool DbSaveRow(const std::string &owner, const MercRow &row)
@@ -323,6 +525,8 @@ void LoadConfig()
     g_cfg.expPercent = GetPrivateProfileIntA("mercenary", "ExpPercent", 25, ini);
     g_cfg.maxLevel = GetPrivateProfileIntA("mercenary", "MaxLevel", 100, ini);
     g_cfg.followGapTiles = GetPrivateProfileIntA("mercenary", "FollowGapTiles", 4, ini);
+    g_cfg.followTeleportTiles = GetPrivateProfileIntA("mercenary", "FollowTeleportTiles", 10, ini);
+    g_cfg.followStopTiles = GetPrivateProfileIntA("mercenary", "FollowStopTiles", 2, ini);
     g_cfg.aggroRangeTiles = GetPrivateProfileIntA("mercenary", "AggroRangeTiles", 10, ini);
     g_cfg.barNpcNo = GetPrivateProfileIntA("mercenary", "BarNpcNo", 76, ini);
     g_cfg.hospitalNpcNo = GetPrivateProfileIntA("mercenary", "HospitalNpcNo", 79, ini);
@@ -330,14 +534,26 @@ void LoadConfig()
     g_cfg.reviveCost = GetPrivateProfileIntA("mercenary", "ReviveCost", 0, ini);
     g_cfg.maxPerMap = GetPrivateProfileIntA("mercenary", "MaxPerMap", 64, ini);
     g_cfg.attackIntervalMs = GetPrivateProfileIntA("mercenary", "AttackIntervalMs", 1800, ini);
+    {
+        char barBuf[1024] = {0};
+        GetPrivateProfileStringA("mercenary", "BarNpcMaps", "", barBuf, sizeof(barBuf), ini);
+        g_cfg.barNpcMaps = barBuf;
+        ParseBarNpcMaps(g_cfg.barNpcMaps);
+    }
     if (g_cfg.expPercent < 0) g_cfg.expPercent = 0;
     if (g_cfg.expPercent > 100) g_cfg.expPercent = 100; // independent of player 100x; keep sane
     if (g_cfg.maxLevel < 1) g_cfg.maxLevel = 1;
     if (g_cfg.maxLevel > MERC_MAX_LEVEL_HARD) g_cfg.maxLevel = MERC_MAX_LEVEL_HARD;
     if (g_cfg.followGapTiles < 1) g_cfg.followGapTiles = 1;
+    if (g_cfg.followGapTiles > 8) g_cfg.followGapTiles = 8;
+    if (g_cfg.followTeleportTiles < g_cfg.followGapTiles + 2) g_cfg.followTeleportTiles = g_cfg.followGapTiles + 2;
+    if (g_cfg.followTeleportTiles > 30) g_cfg.followTeleportTiles = 30;
+    if (g_cfg.followStopTiles < 1) g_cfg.followStopTiles = 1;
+    if (g_cfg.followStopTiles > 3) g_cfg.followStopTiles = 3;
     if (g_cfg.aggroRangeTiles < 1) g_cfg.aggroRangeTiles = 1;
     if (g_cfg.maxPerMap < 1) g_cfg.maxPerMap = 1;
     if (g_cfg.attackIntervalMs < 300) g_cfg.attackIntervalMs = 300;
+    g_schemaChecked = false; // task-129: re-probe the DB schema after a config reload
 }
 
 void EnsureInitialized()
@@ -349,8 +565,11 @@ void EnsureInitialized()
         g_auditPath = std::string(GameServerDataPath) + "\\mercenary-audit.jsonl";
     if (g_cfg.autoMigrate)
     {
+        // task-129: fresh installs get the multi-class schema directly.  Existing
+        // single-row-per-owner tables are upgraded in place by the two ALTERs below;
+        // each ALTER fails harmlessly once the target shape is already present.
         std::string sql = std::string("CREATE TABLE IF NOT EXISTS ") + MercTableName() + " ("
-            "owner_name VARCHAR(32) NOT NULL PRIMARY KEY,"
+            "owner_name VARCHAR(32) NOT NULL,"
             "owner_char_id INT NOT NULL DEFAULT 0,"
             "merc_class TINYINT UNSIGNED NOT NULL DEFAULT 1,"
             "name VARCHAR(32) NOT NULL DEFAULT '',"
@@ -361,14 +580,27 @@ void EnsureInitialized()
             "hp INT NOT NULL DEFAULT 0,"
             "eq1 INT NOT NULL DEFAULT 0,eq2 INT NOT NULL DEFAULT 0,eq3 INT NOT NULL DEFAULT 0,eq4 INT NOT NULL DEFAULT 0,"
             "eq5 INT NOT NULL DEFAULT 0,eq6 INT NOT NULL DEFAULT 0,eq7 INT NOT NULL DEFAULT 0,eq8 INT NOT NULL DEFAULT 0,"
-            "created_at DATETIME NULL, updated_at DATETIME NULL, dismissed_at DATETIME NULL"
+            "created_at DATETIME NULL, updated_at DATETIME NULL, dismissed_at DATETIME NULL,"
+            "active_owner VARCHAR(32) GENERATED ALWAYS AS (CASE WHEN state IN (1,2) THEN owner_name ELSE NULL END) STORED,"
+            "PRIMARY KEY (owner_name, merc_class),"
+            "UNIQUE KEY uniq_merc_active_owner (active_owner)"
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         DbExec(sql, false);
+        const std::string tbl = MercTableName();
+        if (DbExec("ALTER TABLE " + tbl + " DROP PRIMARY KEY, ADD PRIMARY KEY (owner_name, merc_class)", true))
+            Log("AutoMigrate: upgraded PK to (owner_name, merc_class)");
+        if (DbExec("ALTER TABLE " + tbl + " ADD COLUMN active_owner VARCHAR(32) GENERATED ALWAYS AS (CASE WHEN state IN (1,2) THEN owner_name ELSE NULL END) STORED, ADD UNIQUE KEY uniq_merc_active_owner (active_owner)", true))
+            Log("AutoMigrate: added active_owner unique key (at most one active/dead mercenary per owner)");
+        g_schemaChecked = false;
         Log("AutoMigrate=1: mercenary table ensure attempted (explicit sql/mercenary-schema.sql is preferred)");
     }
-    Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d aggro_range=%d",
+    Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d follow_teleport=%d follow_stop=%d aggro_range=%d",
         g_cfg.enabled, g_cfg.autoMigrate, g_cfg.dbName.empty() ? "(current)" : g_cfg.dbName.c_str(), g_cfg.expPercent, g_cfg.maxLevel,
-        g_cfg.barNpcNo, g_cfg.hospitalNpcNo, g_cfg.followGapTiles, g_cfg.aggroRangeTiles);
+        g_cfg.barNpcNo, g_cfg.hospitalNpcNo, g_cfg.followGapTiles, g_cfg.followTeleportTiles, g_cfg.followStopTiles, g_cfg.aggroRangeTiles);
+    for (size_t i = 0; i < g_barMaps.size(); ++i)
+        Log("bar placement map=%s seats=%d,%d %d,%d %d,%d %d,%d", g_barMaps[i].map.c_str(),
+            g_barMaps[i].x[0], g_barMaps[i].y[0], g_barMaps[i].x[1], g_barMaps[i].y[1],
+            g_barMaps[i].x[2], g_barMaps[i].y[2], g_barMaps[i].x[3], g_barMaps[i].y[3]);
 }
 
 int MaxHpFor(const MercRow &row)
@@ -536,7 +768,25 @@ const char *StateName(int s)
 }
 const char *ModeName(int m)
 {
-    switch (m) { case MERC_MODE_HOLD: return "hold"; case MERC_MODE_STOP: return "stop"; default: return "follow"; }
+    switch (m)
+    {
+    case MERC_MODE_HOLD: return "hold";
+    case MERC_MODE_STOP: return "stop";
+    case MERC_MODE_ATTACK: return "attack";
+    default: return "follow";
+    }
+}
+// task-136: shared parser for chat "/merc attack", admin "MODE <owner> attack"
+// and the player protocol "MODE attack"/"attack".
+int ParseModeToken(const std::string &raw)
+{
+    std::string ms;
+    for (size_t i = 0; i < raw.size(); ++i) ms.push_back((char)tolower((unsigned char)raw[i]));
+    if (ms == "follow") return MERC_MODE_FOLLOW;
+    if (ms == "hold") return MERC_MODE_HOLD;
+    if (ms == "stop") return MERC_MODE_STOP;
+    if (ms == "attack") return MERC_MODE_ATTACK;
+    return -1;
 }
 
 std::string RowSummary(const MercRow &r)
@@ -550,9 +800,50 @@ std::string RowSummary(const MercRow &r)
     return buf;
 }
 
+std::string EqCsv(const MercRow &r)
+{
+    std::string out;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (i) out += ",";
+        out += std::to_string(r.eq[i]);
+    }
+    return out;
+}
+
+// task-129: compact archive list for DETAIL, "class,level,exp,equipCount,hp" items
+// separated by ';'.  Skills are derived from level, equipment ids stay in the DB
+// row and are restored verbatim when the class is hired again.
+std::string SavedToken(const OwnerState &st, bool includeArchivedCurrent)
+{
+    std::string out;
+    for (std::map<int, MercRow>::const_iterator it = st.saved.begin(); it != st.saved.end(); ++it)
+    {
+        const MercRow &r = it->second;
+        if (!r.exists) continue;
+        int eqc = 0;
+        for (int i = 0; i < 8; ++i) if (r.eq[i] > 0) ++eqc;
+        char b[96];
+        snprintf(b, sizeof(b), "%d,%d,%lld,%d,%d", r.mercClass, r.level, r.exp, eqc, r.hp);
+        if (!out.empty()) out += ";";
+        out += b;
+    }
+    if (includeArchivedCurrent && st.row.exists && st.row.state == MERC_STATE_NONE)
+    {
+        const MercRow &r = st.row;
+        int eqc = 0;
+        for (int i = 0; i < 8; ++i) if (r.eq[i] > 0) ++eqc;
+        char b[96];
+        snprintf(b, sizeof(b), "%d,%d,%lld,%d,%d", r.mercClass, r.level, r.exp, eqc, r.hp);
+        if (!out.empty()) out += ";";
+        out += b;
+    }
+    return out;
+}
+
 void PersistOwner(OwnerState &st, bool forceAudit = false)
 {
-    if (!st.row.exists) return;
+    if (!st.row.exists || st.row.state == MERC_STATE_NONE) { st.dirty = false; return; }
     st.row.ownerCharId = st.ownerCharId;
     bool ok = DbSaveRow(st.ownerName, st.row);
     if (ok)
@@ -565,6 +856,323 @@ void PersistOwner(OwnerState &st, bool forceAudit = false)
         Log("persist failed owner=%s", st.ownerName.c_str());
     }
     (void)forceAudit;
+}
+
+// ---------------------------------------------------------------------------
+// task-136: placement / follow-movement helpers.
+//
+// Why the old follow felt "floaty" (root causes measured from the code + the
+// client/server animation tables):
+//  1. Follow target was the owner's EXACT tile (and spawn fell back to it), so
+//     the merc ended up stacked on the player after every catch-up / hire / revive.
+//  2. Speed was whatever the class template's MoveP happened to be times the
+//     class sprite's OWN walk table (sprite 081 = 1066 ms/tile, 084 = 362,
+//     083/085 = 341 at MoveP 50) - unrelated to the player's 711 ms/tile walk /
+//     426 ms/tile run, and different per class.  A full path also makes the
+//     client switch to run animation while the 2001 walk sheet has no run gait,
+//     which reads as sliding.
+//  3. With a 600 ms control tick and a full-length stale path the merc either
+//     lagged far behind (then sprinted to the old spot) or arrived on the player.
+//  4. There was no far-distance relocate at all.
+//
+// Fix: (a) every follow/spawn/teleport target is a FREE SIDE/BACK tile 1-3
+// tiles around the owner (never the owner tile, never an occupied tile);
+// (b) per-move MoveP is calibrated so the server's desttime equals the player's
+// own walk (711 ms/tile) or run (426 ms/tile) cadence - the client derives the
+// mercenary's animation/step speed from desttime, so the gait matches the
+// player instead of the class sprite's native table; (c) beyond
+// FollowTeleportTiles the merc is relocated instantly (CMD_SERVER_MAGIC_POSITION
+// via TransArea, nType=0) to a free side/back tile; (d) the merc yields
+// (short relocate) when a player's next steps would land on its tile.
+// ---------------------------------------------------------------------------
+
+const int kMercDx[8] = {0, -1, -1, -1, 0, 1, 1, 1}; // same dir order as NPC_GetDir / MoveDirTbl
+const int kMercDy[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+
+bool MapTileInBounds(int x, int y)
+{
+    if (x < 0 || y < 0) return false;
+    if (x >= VILLAGE_SIZE || y >= VILLAGE_SIZE) return false;
+    if (x >= g_Map.file.wWidth || y >= g_Map.file.wHeight) return false;
+    return true;
+}
+
+// A tile is usable for the merc only when the map allows walking, no actor
+// (player, NPC, other mercenary, bar NPC) stands on it, and it is not occupied.
+// TileMap[].occupied alone is not enough: NPC_Create() marks its own tile
+// unoccupied, so live actor positions are checked explicitly as well.
+bool IsMercSlotTileFree(int x, int y, const CHARLIST *self, const CHARLIST *owner)
+{
+    if (!MapTileInBounds(x, y)) return false;
+    if (TileMap[x][y].attr_dont) return false;
+    if (TileMap[x][y].occupied) return false;
+    if (owner && owner->MoveSx == x && owner->MoveSy == y) return false;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || !ch->Name[0] || ch->bAlive >= DEAD_) continue;
+        if (ch->MoveSx == x && ch->MoveSy == y) return false;
+        if (ch->X / TILE_SIZE == x && ch->Y / TILE_SIZE == y) return false;
+    }
+    for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+    {
+        CHARLIST *n = &NPCList[i];
+        if (n->bAlive != ALIVE_) continue;
+        if (n == self) continue;
+        if (n->MoveSx == x && n->MoveSy == y) return false;
+    }
+    return true;
+}
+
+// Pick a free annular slot (Chebyshev radius minR..maxR) around the owner.
+// Preference: behind the owner's movement/facing direction, side second, never
+// front when avoidable.  escapeMerc=true rewards distance from the merc's
+// current tile (used when the merc must get out of a player's way).
+bool PickMercSlot(const CHARLIST *owner, const CHARLIST *merc, int minR, int maxR, bool escapeMerc, int &outX, int &outY)
+{
+    outX = -1; outY = -1;
+    if (!owner) return false;
+    int mdx = 0, mdy = 0;
+    const bool ownerMoving = (owner->MoveLength > owner->MovePathCount);
+    if (ownerMoving)
+    {
+        mdx = owner->MoveSx - owner->OldMoveSx;
+        mdy = owner->MoveSy - owner->OldMoveSy;
+        if (mdx == 0 && mdy == 0)
+        {
+            const int pc = owner->MovePathCount;
+            if (pc >= 0 && (pc >> 1) < MAX_DIR_TABLE)
+            {
+                const int raw = (int)(unsigned char)owner->MoveDirTbl[pc >> 1];
+                const int dir = (pc & 1) ? (raw & 0x0f) : ((raw >> 4) & 0x0f);
+                if (dir >= 0 && dir < 8) { mdx = kMercDx[dir]; mdy = kMercDy[dir]; }
+            }
+        }
+    }
+    else
+    {
+        const int dir = (int)owner->Direction;
+        if (dir >= 0 && dir < 8) { mdx = kMercDx[dir]; mdy = kMercDy[dir]; }
+    }
+    int best = -1000000;
+    bool found = false;
+    for (int r = minR; r <= maxR; ++r)
+    {
+        for (int dy = -r; dy <= r; ++dy)
+        {
+            for (int dx = -r; dx <= r; ++dx)
+            {
+                if ((std::max)(abs(dx), abs(dy)) != r) continue;
+                const int tx = owner->MoveSx + dx, ty = owner->MoveSy + dy;
+                if (!IsMercSlotTileFree(tx, ty, merc, owner)) continue;
+                int score = 0;
+                const int dot = dx * mdx + dy * mdy; // <0 behind, 0 side, >0 front
+                if (dot < 0) score += 26 * (-dot);
+                else if (dot == 0) score += 12;
+                else score -= 40 * dot;
+                if (merc)
+                {
+                    const int dist = abs(tx - merc->MoveSx) + abs(ty - merc->MoveSy);
+                    score += escapeMerc ? (6 * dist) : (-3 * dist);
+                }
+                score -= 2 * r;
+                if (score > best) { best = score; outX = tx; outY = ty; found = true; }
+            }
+        }
+    }
+    return found;
+}
+
+// True when any player (the owner with a 3-step look-ahead, others 2 steps) is
+// already standing on the merc's tile or is about to step onto it.  The merc
+// then side-steps out of the way so follow can never end stacked on a player.
+bool AnyPlayerStepOnMerc(CHARLIST *owner, CHARLIST *merc)
+{
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || !ch->Name[0] || ch->bAlive >= DEAD_) continue;
+        if (ch->MoveSx == merc->MoveSx && ch->MoveSy == merc->MoveSy) return true;
+        int remain = (int)ch->MoveLength - (int)ch->MovePathCount;
+        if (remain <= 0) continue;
+        int x = ch->MoveSx, y = ch->MoveSy;
+        const int look = (ch == owner) ? 3 : 2;
+        for (int k = 0; k < look && k < remain; ++k)
+        {
+            const int pc = (int)ch->MovePathCount + k;
+            if (pc < 0 || (pc >> 1) >= MAX_DIR_TABLE) break;
+            const int raw = (int)(unsigned char)ch->MoveDirTbl[pc >> 1];
+            const int dir = (pc & 1) ? (raw & 0x0f) : ((raw >> 4) & 0x0f);
+            if (dir < 0 || dir >= 8) break;
+            x += kMercDx[dir]; y += kMercDy[dir];
+            if (x == merc->MoveSx && y == merc->MoveSy) return true;
+        }
+    }
+    return false;
+}
+
+// Reference per-tile delay: mirror the owner's real per-tile movement delay.
+// Get_MoveDelayTime(owner) already folds in the owner's sprite, MoveType
+// (walk / run / horse), MoveLength and CalcMovePower() (shoes / status), so the
+// merc tracks the owner's actual cadence instead of a fixed 711 ms walk
+// constant (task-136 real-run finding: a sprinting owner pulled away and the
+// merc teleported every 1-2s).  Fall back to the player walk/run constants
+// only when the engine returns 0 (e.g. owner not yet initialised).
+int MercRefDelayMs(CHARLIST *owner, CHARLIST *merc, int targetX, int targetY)
+{
+    if (owner)
+    {
+        const DWORD ownerDelay = Get_MoveDelayTime(owner);
+        if (ownerDelay > 0) return (int)ownerDelay;
+    }
+    bool run = false;
+    if (owner && owner->MoveLength > owner->MovePathCount && owner->HorseNo <= 0 && owner->MoveType == 1) run = true;
+    if (merc)
+    {
+        const int d = (std::max)(abs(targetX - merc->MoveSx), abs(targetY - merc->MoveSy));
+        if (d > 5) run = true;
+    }
+    int power = 50;
+    if (owner && owner->HorseNo <= 0)
+    {
+        const int p = owner->CalcMovePower();
+        if (p > 50 && p <= 100) power = p;
+    }
+    return (run ? kPlayerRunMs : kPlayerWalkMs) * 50 / power;
+}
+
+// Get_MoveDelayTime() == K / MoveP for mercenary sprites (all four class sprites
+// fall through the default branch of the switch).  Calibrate MoveP so the
+// server's desttime - which the client also uses to pick walk speed - equals
+// the wanted player cadence.  This removes the class-sprite / template MoveP
+// dependence entirely.
+void SetMercMovePowerForDelay(CHARLIST *merc, int wantedMs)
+{
+    if (!merc) return;
+    if (wantedMs < 60) wantedMs = 60;
+    int curP = (int)merc->MoveP;
+    if (curP <= 0) curP = 20;
+    const int curDelay = (int)Get_MoveDelayTime(merc);
+    if (curDelay <= 0) { merc->MoveP = (short)curP; return; }
+    int newP = (int)(((double)curP * (double)curDelay) / (double)wantedMs + 0.5);
+    if (newP < 1) newP = 1;
+    if (newP > 310) newP = 310;
+    merc->MoveP = (short)newP;
+}
+
+// Build a fresh path to (tx,ty) at the wanted player cadence.  The caller may
+// call this mid-walk (re-path): the old path counters are cleared first since
+// NPC_MakePath() refuses a rebuild while MovePathCount >= 2.
+bool PlanMercMoveTo(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int tx, int ty, const char *why)
+{
+    if (!owner || !merc) return false;
+    if (!MapTileInBounds(tx, ty)) return false;
+    const bool wasMoving = (merc->MoveLength > merc->MovePathCount);
+    const int delay = MercRefDelayMs(owner, merc, tx, ty);
+    SetMercMovePowerForDelay(merc, delay);
+    merc->MoveLength = 0;
+    merc->MovePathCount = 0;
+    merc->MoveGox = merc->X;
+    merc->MoveGoy = merc->Y;
+    if (!NPC_MakePath(merc, tx, ty, 2))
+    {
+        Log("follow plan failed owner=%s npc=%d from=(%d,%d) to=(%d,%d) why=%s moving=%d",
+            st.ownerName.c_str(), st.npcId, merc->MoveSx, merc->MoveSy, tx, ty, why, wasMoving ? 1 : 0);
+        if (wasMoving && MapTileInBounds(merc->MoveSx, merc->MoveSy))
+        {
+            TileMap[merc->MoveSx][merc->MoveSy].occupied = true;
+            TransArea(0, merc, merc->MoveSx, merc->MoveSy);
+            merc->OldMoveSx = merc->MoveSx; merc->OldMoveSy = merc->MoveSy;
+            merc->WalkTime = global_time;
+        }
+        return false;
+    }
+    SendModifyPositionNPC(connections, merc->GetServerID());
+    SendMoveNPCArea(connections, merc->GetServerID());
+    st.followGoalX = tx; st.followGoalY = ty;
+    st.followOwnerX = owner->MoveSx; st.followOwnerY = owner->MoveSy;
+    st.followPlanTick = timeGetTime();
+    Log("follow move owner=%s npc=%d from=(%d,%d) to=(%d,%d) path=%d movep=%d delay_ms=%d why=%s",
+        st.ownerName.c_str(), st.npcId, merc->MoveSx, merc->MoveSy, tx, ty, (int)merc->MoveLength, (int)merc->MoveP, delay, why);
+    return true;
+}
+
+// Instant relocate (far follow / yield / spawn recovery).  TransArea(0, ...)
+// clears the path, releases old area data, updates the server tile and sends
+// CMD_SERVER_MAGIC_POSITION so every nearby client snaps the merc to the new
+// tile immediately (nType=0 = no teleport flash).
+void TeleportMercTo(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int tx, int ty, const char *why)
+{
+    if (!merc || !MapTileInBounds(tx, ty)) return;
+    const int oldX = merc->MoveSx, oldY = merc->MoveSy;
+    if (MapTileInBounds(oldX, oldY)) TileMap[oldX][oldY].occupied = false;
+    merc->targetid = -1;
+    st.lastTarget = -1;
+    const DWORD now = timeGetTime();
+    const long long dx = owner ? (owner->MoveSx - oldX) : 0;
+    const long long dy = owner ? (owner->MoveSy - oldY) : 0;
+    TransArea(0, merc, tx, ty);
+    TileMap[tx][ty].occupied = true;
+    merc->OldMoveSx = tx; merc->OldMoveSy = ty;
+    merc->WalkTime = global_time;
+    st.followGoalX = -1; st.followGoalY = -1;
+    if (owner) { st.followOwnerX = owner->MoveSx; st.followOwnerY = owner->MoveSy; }
+    st.followPlanTick = now;
+    st.lastTeleportTick = now;
+    const bool yielded = (why && strcmp(why, "yield") == 0);
+    if (yielded) st.lastYieldTick = now;
+    Log("teleport owner=%s npc=%d from=(%d,%d) to=(%d,%d) why=%s owner_dist_tiles=%.1f",
+        st.ownerName.c_str(), st.npcId, oldX, oldY, tx, ty, why ? why : "?", sqrt((double)(dx * dx + dy * dy)));
+    Audit(yielded ? "FOLLOW_YIELD" : "FOLLOW_TELEPORT", st.ownerName,
+          "npc=" + std::to_string(st.npcId) + " from=" + std::to_string(oldX) + "," + std::to_string(oldY) +
+          " to=" + std::to_string(tx) + "," + std::to_string(ty) + " why=" + (why ? why : "?"));
+}
+
+// Snap the merc to its current authoritative tile and stop any in-flight path
+// (mode -> stop/hold, owner dead, plan failure).  TransArea clears moveFlag and
+// pathcount on the client as well, so "停手" really stops on the spot.
+void HaltMercMovement(CHARLIST *merc, const char *why)
+{
+    if (!merc) return;
+    if (merc->MoveLength <= merc->MovePathCount)
+    {
+        merc->MoveLength = 0;
+        merc->MovePathCount = 0;
+        return;
+    }
+    const int tx = merc->MoveSx, ty = merc->MoveSy;
+    if (!MapTileInBounds(tx, ty))
+    {
+        merc->MoveLength = 0;
+        merc->MovePathCount = 0;
+        return;
+    }
+    TileMap[tx][ty].occupied = true;
+    TransArea(0, merc, tx, ty);
+    merc->OldMoveSx = tx; merc->OldMoveSy = ty;
+    merc->WalkTime = global_time;
+    Log("halt npc=%d at=(%d,%d) why=%s", merc->GetServerID(), tx, ty, why ? why : "?");
+}
+
+// Common mode-switch side effects for chat / admin / player protocol.
+void ApplyModeChange(OwnerState &st, int m, const char *why)
+{
+    st.row.mode = m;
+    st.dirty = true;
+    if (st.npcId < 0 || st.npcId >= MAX_NPC_LIST) return;
+    CHARLIST *merc = &NPCList[st.npcId];
+    if (!MercenaryIsEntity(merc)) return;
+    if (m == MERC_MODE_STOP || m == MERC_MODE_HOLD)
+    {
+        merc->targetid = -1;
+        st.lastTarget = -1;
+        HaltMercMovement(merc, why);
+    }
+    else
+    {
+        // follow / attack: replan immediately on the next tick
+        st.followOwnerX = -1; st.followOwnerY = -1;
+    }
 }
 
 void DespawnEntity(OwnerState &st)
@@ -596,12 +1204,17 @@ bool SpawnEntity(OwnerState &st)
     }
     if (slot < 0) { Log("no free NPC slot for owner=%s", st.ownerName.c_str()); return false; }
 
-    int tileX = owner->MoveSx + 1;
-    int tileY = owner->MoveSy;
-    if (tileX < 0) tileX = owner->MoveSx;
-    // Try a few adjacent tiles without changing map collision state permanently.
-    NPC_AdjustPosition(1, &tileX, &tileY);
-    if (tileX < 0 || tileY < 0) { tileX = owner->MoveSx; tileY = owner->MoveSy; }
+    // task-136: never fall back to the owner's tile.  Prefer a free side/back
+    // slot 1-3 tiles around the owner, then widen to 4-6; if the map is truly
+    // packed the spawn stays pending and retries next tick instead of overlapping.
+    int tileX = -1, tileY = -1;
+    if (!PickMercSlot(owner, NULL, 1, 3, false, tileX, tileY))
+        PickMercSlot(owner, NULL, 4, 6, false, tileX, tileY);
+    if (tileX < 0 || tileY < 0)
+    {
+        Log("no free spawn tile near owner=%s at=(%d,%d); spawn pending", st.ownerName.c_str(), owner->MoveSx, owner->MoveSy);
+        return false;
+    }
 
     int seedNpcIndex = (st.row.mercClass >= 1 && st.row.mercClass <= 4) ? kClassNpcIndex[st.row.mercClass] : 1;
     if (!NPC_Create(slot, seedNpcIndex, tileX, tileY, -1, 0, GT_MERCENARY))
@@ -652,6 +1265,12 @@ bool SpawnEntity(OwnerState &st)
     n->Get_Wool = 0;
     n->Get_beewax = 0;
     n->MoveP = (n->MoveP > 0) ? n->MoveP : 20;
+    // task-136: calibrate the spawn MoveP to the player's normal walk cadence so
+    // the first follow move never uses the class-template speed.
+    SetMercMovePowerForDelay(n, kPlayerWalkMs);
+    // NPC_Create() leaves its own tile unoccupied; mark it so other pathing
+    // (and our own slot search) treats the mercenary as an occupant.
+    if (MapTileInBounds(tileX, tileY)) TileMap[tileX][tileY].occupied = true;
     // Keep the viewtype already broadcast by NPC_Create (normal standing NPC).
     n->targetid = -1;
     n->attacked = -1;
@@ -662,11 +1281,16 @@ bool SpawnEntity(OwnerState &st)
     st.lastPersistTick = timeGetTime();
     st.dirty = true;
     st.nextAttackTick = 0;
+    st.followGoalX = -1; st.followGoalY = -1;
+    st.followOwnerX = owner->MoveSx; st.followOwnerY = owner->MoveSy;
+    st.followPlanTick = timeGetTime();
 
     BroadcastMercName(slot);
-    Log("spawned owner=%s cn=%d npc=%d name=%s class=%s lv=%d hp=%d", st.ownerName.c_str(), st.ownerCn, slot,
-        st.row.name.c_str(), ClassName(st.row.mercClass).c_str(), st.row.level, n->Hp);
-    Audit("SPAWN", st.ownerName, "npc=" + std::to_string(slot) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level));
+    Log("spawned owner=%s cn=%d npc=%d name=%s class=%s lv=%d hp=%d tile=(%d,%d) owner_tile=(%d,%d) movep=%d",
+        st.ownerName.c_str(), st.ownerCn, slot, st.row.name.c_str(), ClassName(st.row.mercClass).c_str(), st.row.level, n->Hp,
+        tileX, tileY, owner->MoveSx, owner->MoveSy, (int)n->MoveP);
+    Audit("SPAWN", st.ownerName, "npc=" + std::to_string(slot) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level) +
+          " tile=" + std::to_string(tileX) + "," + std::to_string(tileY) + " owner_tile=" + std::to_string(owner->MoveSx) + "," + std::to_string(owner->MoveSy));
     return true;
 }
 
@@ -751,10 +1375,29 @@ bool IsMonsterForMerc(const CHARLIST *m)
     return false;
 }
 
+// task-136: active-attack safety - never take a monster another player is
+// already fighting (owner not involved) and never grab a monster whose current
+// target is another player/other mercenary.  Only ordinary monsters pass
+// IsMonsterForMerc(), so players / friendly NPCs / GM / pets are never targets.
+bool OtherPlayerHuntingMonster(const CHARLIST *owner, const CHARLIST *monster)
+{
+    if (!owner || !monster) return false;
+    const int wire = monster->GetServerID() + 10000;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || !ch->Name[0] || ch->bAlive >= DEAD_) continue;
+        if (ch == owner) continue;
+        if (ch->targetid == wire) return true;
+    }
+    return false;
+}
+
 int FindCombatTarget(OwnerState &st, CHARLIST *owner, CHARLIST *merc)
 {
     const int aggroPx = g_cfg.aggroRangeTiles * TILE_SIZE;
     const long long aggro2 = (long long)aggroPx * aggroPx;
+    const bool activeSeek = (st.row.mode == MERC_MODE_ATTACK); // task-136: 主动攻击
     // 1) explicit owner target (player attacking a monster)
     int best = -1;
     long long bestD = aggro2 + 1;
@@ -775,8 +1418,20 @@ int FindCombatTarget(OwnerState &st, CHARLIST *owner, CHARLIST *merc)
         CHARLIST *m = &NPCList[i];
         if (!IsMonsterForMerc(m)) continue;
         bool engaged = (m->targetid == (int)owner->GetServerID()) || (m->targetid == mercServerId) || (m->targetid == merc->GetServerID() + 10000);
-        if (!engaged && st.row.mode != MERC_MODE_FOLLOW) continue;
         if (!engaged && st.lastTarget == i + 10000) engaged = true;
+        if (!engaged && activeSeek)
+        {
+            // Attack mode: any whitelisted monster inside AggroRangeTiles of the
+            // owner is a candidate, except a monster another player is fighting
+            // or one that is already chasing somebody else.
+            long long ox = m->X - owner->X, oy = m->Y - owner->Y;
+            if (ox * ox + oy * oy > aggro2) continue;
+            if (OtherPlayerHuntingMonster(owner, m)) continue;
+            const int mt = m->targetid;
+            if (mt >= 10000) { if (mt != mercServerId) continue; }
+            else if (mt >= 0 && mt != (int)owner->GetServerID()) continue;
+            engaged = true;
+        }
         if (!engaged) continue;
         long long dx = m->X - owner->X, dy = m->Y - owner->Y;
         if (dx * dx + dy * dy > aggro2) continue;
@@ -791,6 +1446,12 @@ void MoveToward(CHARLIST *n, int tx, int ty)
 {
     if (!n) return;
     if (n->MoveLength > 0 && n->MovePathCount < n->MoveLength) return; // already walking
+    // task-136: chase at the player's cadence too (run for long paths, walk for
+    // short ones) instead of the class template's native sprite speed.
+    {
+        const int d = (std::max)(abs(tx - n->MoveSx), abs(ty - n->MoveSy));
+        SetMercMovePowerForDelay(n, d > 5 ? kPlayerRunMs : kPlayerWalkMs);
+    }
     if (NPC_MakePath(n, tx, ty, 2))
     {
         SendModifyPositionNPC(connections, n->GetServerID());
@@ -821,56 +1482,164 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
 {
     if (!g_cfg.enabled) { msg = "mercenary system disabled"; return false; }
     if (cls < 1 || cls > 4) { msg = "class must be warrior|mage|priest|rogue"; return false; }
-    if (st.row.exists && st.row.state == MERC_STATE_DEAD) { msg = "mercenary is dead; /merc revive first"; return false; }
-    if (st.row.exists && st.row.state == MERC_STATE_ACTIVE) { msg = "already hired (max 1 per character)"; return false; }
+    // task-129: dead current mercenary still blocks a switch (revive or dismiss
+    // first); same-class while active is an idempotent no-op that never resets data.
+    if (st.row.exists && st.row.state == MERC_STATE_DEAD) { msg = "current mercenary is dead; /merc revive or dismiss first"; return false; }
+    if (st.row.exists && st.row.state == MERC_STATE_ACTIVE && st.row.mercClass == cls)
+    {
+        msg = "already active " + st.row.name + " Lv." + std::to_string(st.row.level) + " (no change)";
+        Audit("HIRE_NOOP", st.ownerName, "class=" + ClassName(cls) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level) + " kept=1");
+        return true;
+    }
     if (!forceNpc)
     {
-        bool any = false;
-        bool nearNpc = NearNpc(st.ownerCn, g_cfg.barNpcNo, g_cfg.interactRangeTiles, any);
-        if (any && !nearNpc) { msg = "too far from bar NPC; go near the bar (or use /merc help)"; return false; }
-    }
-    std::string oldName;
-    int oldLevel = 0;
-    if (st.row.exists)
-    {
-        oldName = st.row.name; oldLevel = st.row.level;
-        if (st.row.mercClass != cls)
+        // task-123: player must be near the bar: either the legacy BarNpcNo (#76)
+        // or one of the seated GT_MERC_BAR mercenaries placed in this city's bar.
+        bool nearOk = false;
+        bool anyInMap = false;
+        if (NearNpc(st.ownerCn, g_cfg.barNpcNo, g_cfg.interactRangeTiles, anyInMap)) nearOk = true;
+        if (!nearOk)
         {
-            // Different class: archive is replaced in slice 1 (same-class rehire preserves growth).
-            st.row = MercRow();
-            Audit("CLASS_RESET", st.ownerName, "old=" + oldName + " old_lv=" + std::to_string(oldLevel) + " new=" + ClassName(cls));
+            CHARLIST *o = CheckServerId((WORD)st.ownerCn);
+            if (o)
+            {
+                const long long best = (long long)(TILE_SIZE * g_cfg.interactRangeTiles) * (TILE_SIZE * g_cfg.interactRangeTiles);
+                for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+                {
+                    CHARLIST *n = &NPCList[i];
+                    if (n->bAlive != ALIVE_ || n->generationtype != GT_MERC_BAR) continue;
+                    const long long dx = n->X - o->X, dy = n->Y - o->Y;
+                    if (dx * dx + dy * dy <= best) { nearOk = true; break; }
+                }
+            }
+        }
+        if (!nearOk) { msg = "too far from bar NPC; go near the bar (or use /merc help)"; return false; }
+    }
+    const bool haveCurrent = st.row.exists;
+    // The old single-row-per-owner PK would turn the archive UPDATE into an
+    // overwrite of the old mercenary.  Refuse BEFORE any write unless the DB has
+    // the multi-class PK (sql/mercenary-schema.sql or AutoMigrate=1).
+    if (haveCurrent && st.row.mercClass != cls && !SchemaSupportsPerClass())
+    {
+        msg = "mercenary table needs multi-class migration (sql/mercenary-schema.sql or AutoMigrate=1)";
+        Audit("HIRE_FAIL_SCHEMA", st.ownerName, "old=" + st.row.name + " old_class=" + ClassName(st.row.mercClass) + " want=" + ClassName(cls) + " changed=0");
+        return false;
+    }
+
+    // ---- build the new in-memory state on copies; nothing is touched on failure ----
+    const MercRow oldRow = st.row;
+    const bool replacedActive = haveCurrent && (oldRow.state == MERC_STATE_ACTIVE);
+    std::map<int, MercRow> saved = st.saved;
+    std::string oldDesc;
+    if (haveCurrent)
+    {
+        // Archive the current record (all growth/equip/hp fields stay as-is).
+        MercRow archived = oldRow;
+        archived.state = MERC_STATE_NONE;
+        archived.mode = MERC_MODE_FOLLOW;
+        saved[archived.mercClass] = archived;
+        oldDesc = oldRow.name + " Lv." + std::to_string(oldRow.level);
+    }
+
+    MercRow target;
+    bool restored = false;
+    std::map<int, MercRow>::iterator sit = saved.find(cls);
+    if (sit != saved.end())
+    {
+        target = sit->second;
+        saved.erase(sit);
+        restored = true;
+    }
+    else
+    {
+        target = MercRow();
+        target.exists = true;
+        target.mercClass = cls;
+        target.name = MercName(cls);
+        target.level = 1;
+        target.exp = 0;
+    }
+    target.exists = true;
+    target.mercClass = cls;
+    if (target.name.empty()) target.name = MercName(cls);
+    target.ownerCharId = st.ownerCharId;
+    target.state = MERC_STATE_ACTIVE;
+    target.mode = MERC_MODE_FOLLOW;
+    {
+        // Saved HP is restored and clamped to the class/level cap; a new record or
+        // an archive saved at 0 HP (dead then dismissed) starts at full HP (same as
+        // the M1 dismiss+rehire rule).  level/exp/skills/eq[8] are never modified.
+        const int maxhp = MaxHpFor(target);
+        int hp = target.hp;
+        if (hp <= 0 || hp > maxhp) hp = maxhp;
+        target.hp = hp;
+    }
+
+    // ---- one DB transaction: archive current active row -> upsert target row ----
+    if (hDBC)
+    {
+        if (!DbExec("START TRANSACTION", true))
+        {
+            msg = "DB transaction start failed; current mercenary unchanged";
+            Audit("HIRE_ROLLBACK", st.ownerName, "want=" + ClassName(cls) + " reason=begin_failed changed=0");
+            return false;
+        }
+        bool ok = true;
+        if (replacedActive) ok = DbSaveRow(st.ownerName, saved[oldRow.mercClass]); // state=0 + dismissed_at=NOW()
+        if (ok) ok = DbSaveRow(st.ownerName, target);
+        if (ok) ok = DbExec("COMMIT", true);
+        if (!ok)
+        {
+            DbExec("ROLLBACK", true);
+            msg = "DB save failed (transaction rolled back; current mercenary unchanged)";
+            Audit("HIRE_ROLLBACK", st.ownerName, "old=" + oldDesc + " want=" + ClassName(cls) + " reason=write_failed changed=0");
+            return false;
         }
     }
-    if (!st.row.exists)
+    else
     {
-        st.row = MercRow();
-        st.row.exists = true;
-        st.row.mercClass = cls;
-        st.row.name = MercName(cls);
-        st.row.level = 1;
-        st.row.exp = 0;
-        st.row.eq[0] = 0;
+        msg = "DB handle not ready; current mercenary unchanged";
+        return false;
     }
-    st.row.mercClass = cls;
-    st.row.name = MercName(cls);
-    st.row.ownerCharId = st.ownerCharId; // task-113: first hire used to leave 0 until relog
-    st.row.state = MERC_STATE_ACTIVE;
-    st.row.mode = MERC_MODE_FOLLOW;
-    st.row.hp = MaxHpFor(st.row);
+
+    // ---- commit succeeded: swap in-memory state, respawn entity ----
+    st.saved = saved;
+    st.row = target;
     st.energy = 100;
     st.lastEnergyTick = 0;
     for (int i = 0; i < 5; ++i) st.nextSkillTick[i] = 0;
+    st.lastTarget = -1;
+    st.nextAttackTick = 0;
+    st.skillNoticeTick = 0;
     st.dirty = true;
-    if (!DbSaveRow(st.ownerName, st.row))
+    DespawnEntity(st); // the old active entity disappears; saved records have no entity
+    const bool spawned = SpawnEntity(st);
+    const std::string newDesc = target.name + " Lv." + std::to_string(target.level);
+    std::string op;
+    if (replacedActive)
     {
-        msg = "DB save failed (run mercenary schema migration?)";
-        return false;
+        if (restored) { op = "HIRE_REPLACE_RESTORE"; msg = "replaced " + oldDesc + " -> restored " + newDesc + " (old archived; progress kept)"; }
+        else { op = "HIRE_REPLACE_NEW"; msg = "replaced " + oldDesc + " -> new " + newDesc + " (old archived; progress kept)"; }
     }
-    if (st.row.state != MERC_STATE_ACTIVE) st.row.state = MERC_STATE_ACTIVE;
-    bool spawned = SpawnEntity(st);
-    Audit("HIRE", st.ownerName, std::string("class=") + ClassName(cls) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level) +
-          (spawned ? " spawned=1" : " spawned=0"));
-    msg = std::string("hired ") + st.row.name + " Lv." + std::to_string(st.row.level) + (spawned ? "" : " (spawn pending)");
+    else if (restored)
+    {
+        op = "HIRE_RESTORE";
+        msg = "restored " + newDesc + " (progress kept)";
+    }
+    else
+    {
+        op = "HIRE";
+        msg = "hired " + newDesc + " (new)";
+    }
+    if (!spawned) msg += " (spawn pending)";
+    std::string detail = "new_class=" + ClassName(cls) + " new=" + newDesc + " lv=" + std::to_string(target.level) +
+                         " exp=" + std::to_string(target.exp) + " eq=" + EqCsv(target) + " restored=" + (restored ? "1" : "0") +
+                         " owner_char_id=" + std::to_string(target.ownerCharId) + " spawned=" + (spawned ? "1" : "0");
+    if (haveCurrent)
+        detail = "old=" + oldRow.name + " old_class=" + ClassName(oldRow.mercClass) + " old_lv=" + std::to_string(oldRow.level) +
+                 " old_exp=" + std::to_string(oldRow.exp) + " old_hp=" + std::to_string(oldRow.hp) + " old_eq=" + EqCsv(oldRow) +
+                 " old_archived=" + (replacedActive ? "1" : "0") + " " + detail;
+    Audit(op, st.ownerName, detail);
     return true;
 }
 
@@ -878,24 +1647,84 @@ bool ComputeDismiss(OwnerState &st, std::string &msg)
 {
     if (!st.row.exists || st.row.state == MERC_STATE_NONE) { msg = "no mercenary hired"; return false; }
     int lv = st.row.level; std::string nm = st.row.name;
+    // task-129: explicit DISMISS keeps the whole row as an archive (state=0,
+    // dismissed_at=NOW(), level/exp/eq/hp untouched).  Rehiring that class later
+    // restores it.  DB write first so a failure leaves the live mercenary intact.
+    MercRow archived = st.row;
+    archived.state = MERC_STATE_NONE;
+    archived.mode = MERC_MODE_FOLLOW;
+    if (!DbSaveRow(st.ownerName, archived))
+    {
+        msg = "DB save failed (dismiss rolled back; mercenary unchanged)";
+        Audit("DISMISS_ROLLBACK", st.ownerName, "name=" + nm + " changed=0");
+        return false;
+    }
     DespawnEntity(st);
-    st.row.state = MERC_STATE_NONE;
-    st.row.mode = MERC_MODE_FOLLOW;
-    st.dirty = true;
-    DbSaveRow(st.ownerName, st.row);
-    Audit("DISMISS", st.ownerName, "name=" + nm + " lv=" + std::to_string(lv) + " archive_kept=1");
+    st.row = archived;
+    st.dirty = false;
+    Audit("DISMISS", st.ownerName, "name=" + nm + " class=" + ClassName(archived.mercClass) + " lv=" + std::to_string(lv) +
+          " exp=" + std::to_string(archived.exp) + " eq=" + EqCsv(archived) + " archive_kept=1");
     msg = std::string("dismissed ") + nm + " (archive kept; rehire same class restores)";
     return true;
 }
 
-bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg)
+// task-130: fail-closed hospital proximity.
+// targetNpc > 0 = the exact healer the player clicked (server NPC slot, i.e.
+// client wire id - 10000); otherwise any live hospital NPC counts.  SCHOLIUM2
+// spawns six #79 healers around tile (140,36): the old "any #79 within 8 tiles"
+// rule let a player 9.6 tiles from the clicked healer pass because another #79
+// was closer.  Player actions now validate the clicked healer.  A map with no
+// live hospital NPC is a hard reject (the old "any && !nearNpc" guard failed
+// open when anyInMap was false).
+bool HospitalNearOwner(OwnerState &st, int targetNpc, std::string &msg)
+{
+    CHARLIST *o = CheckServerId((WORD)st.ownerCn);
+    if (!o) { msg = "owner not online"; return false; }
+    const long long limit = (long long)(TILE_SIZE * g_cfg.interactRangeTiles);
+    const long long limit2 = limit * limit;
+    if (targetNpc > 0)
+    {
+        if (targetNpc < NPC_LIST_START || targetNpc >= MAX_NPC_LIST)
+        {
+            msg = "hospital NPC not found";
+            Log("hospital reject owner=%s target=%d reason=bad_slot", st.ownerName.c_str(), targetNpc);
+            return false;
+        }
+        CHARLIST *n = &NPCList[targetNpc];
+        if (n->bAlive != ALIVE_ || !MercenaryIsHospitalNpc(n))
+        {
+            msg = "hospital NPC not found";
+            Log("hospital reject owner=%s target=%d reason=not_hospital", st.ownerName.c_str(), targetNpc);
+            return false;
+        }
+        const long long dx = n->X - o->X, dy = n->Y - o->Y;
+        const long long d2 = dx * dx + dy * dy;
+        if (d2 > limit2)
+        {
+            msg = "too far from hospital NPC; go to the healer first";
+            Log("hospital reject owner=%s target=%d dist_px=%d limit_px=%d range_tiles=%d clicked=1",
+                st.ownerName.c_str(), targetNpc, (int)sqrt((double)d2), (int)limit, g_cfg.interactRangeTiles);
+            return false;
+        }
+        return true;
+    }
+    bool any = false;
+    const bool ok = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
+    if (!ok)
+    {
+        msg = any ? "too far from hospital NPC; go to the healer first" : "hospital NPC not found";
+        Log("hospital reject owner=%s any_hospital_npc=%d range_tiles=%d clicked=0",
+            st.ownerName.c_str(), any ? 1 : 0, g_cfg.interactRangeTiles);
+    }
+    return ok;
+}
+
+bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg, int targetNpc = -1)
 {
     if (!st.row.exists || st.row.state != MERC_STATE_DEAD) { msg = "mercenary is not dead"; return false; }
     if (!forceNpc)
     {
-        bool any = false;
-        bool nearNpc = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
-        if (any && !nearNpc) { msg = "too far from hospital NPC; go to the healer first"; return false; }
+        if (!HospitalNearOwner(st, targetNpc, msg)) return false;
     }
     CHARLIST *owner = OwnerChar(st);
     if (g_cfg.reviveCost > 0)
@@ -921,6 +1750,183 @@ bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg)
     return true;
 }
 
+// task-123: hospital services.  HEAL restores a living mercenary's HP to the
+// class/level cap; REVIVE (existing) restores a dead one.  Both require proximity
+// to HospitalNpcNo (#79) unless a GM/admin caller passes force.
+bool ComputeHeal(OwnerState &st, bool forceNpc, std::string &msg, int targetNpc = -1)
+{
+    if (!st.row.exists || st.row.state == MERC_STATE_NONE) { msg = "no mercenary hired"; return false; }
+    if (st.row.state == MERC_STATE_DEAD) { msg = "mercenary is dead; use revive at the hospital"; return false; }
+    if (!forceNpc)
+    {
+        if (!HospitalNearOwner(st, targetNpc, msg)) return false;
+    }
+    const int maxhp = MaxHpFor(st.row);
+    const int before = st.row.hp;
+    st.row.hp = maxhp;
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && NPCList[st.npcId].bAlive == ALIVE_ && MercenaryIsEntity(&NPCList[st.npcId]))
+    {
+        CHARLIST *n = &NPCList[st.npcId];
+        n->HpMax = maxhp;
+        n->Hp = maxhp;
+        SendCharacterCondition(n, n->Hp);
+    }
+    st.dirty = true;
+    DbSaveRow(st.ownerName, st.row);
+    Audit("HEAL", st.ownerName, "name=" + st.row.name + " hp=" + std::to_string(before) + "->" + std::to_string(maxhp) + " fee=0");
+    msg = std::string("healed ") + st.row.name + " HP " + std::to_string(before) + " -> " + std::to_string(maxhp) + " (fee 0)";
+    return true;
+}
+
+// task-123: keep the player's original heal/revive paths untouched; the hospital
+// window also offers a real player treatment via the existing character-condition
+// packet (restores HP to max).  Dead players keep using the original revive flow.
+bool ComputeHealPlayer(OwnerState &st, bool forceNpc, std::string &msg, int targetNpc = -1)
+{
+    CHARLIST *owner = OwnerChar(st);
+    if (!owner) { msg = "owner not online"; return false; }
+    if (!forceNpc)
+    {
+        if (!HospitalNearOwner(st, targetNpc, msg)) return false;
+    }
+    if (owner->Hp <= 0) { msg = "player is dead; use the original revive flow"; return false; }
+    const int before = owner->Hp;
+    if (owner->Hp < owner->HpMax) owner->Hp = owner->HpMax;
+    SendCharacterCondition(owner, owner->Hp);
+    Audit("HEALPLAYER", st.ownerName, "hp=" + std::to_string(before) + "->" + std::to_string(owner->Hp) + " fee=0");
+    msg = std::string("healed player HP ") + std::to_string(before) + " -> " + std::to_string(owner->Hp) + " (fee 0)";
+    return true;
+}
+
+// ---- task-123: seated mercenary-bar NPC helpers --------------------------------
+int BarNpcClassFromSlot(int npcId)
+{
+    if (npcId < 0 || npcId >= MAX_NPC_LIST) return 0;
+    for (int i = 0; i < kBarNpcCount; ++i)
+        if (g_barNpcSlots[i] == npcId) return i + 1;
+    return 0;
+}
+
+bool BarNpcsAlive()
+{
+    for (int i = 0; i < kBarNpcCount; ++i)
+    {
+        const int s = g_barNpcSlots[i];
+        if (s < 0 || s >= MAX_NPC_LIST) return false;
+        if (NPCList[s].bAlive != ALIVE_ || NPCList[s].generationtype != GT_MERC_BAR) return false;
+    }
+    return true;
+}
+
+void SendBarNpcName(int cn, int npcId)
+{
+    const int cls = BarNpcClassFromSlot(npcId);
+    if (!cls) return;
+    t_packet p;
+    memset(&p, 0, sizeof(p));
+    p.h.header.type = CMD_TAME_NAME_CHANGE;
+    p.h.header.size = sizeof(t_tame_name_change);
+    p.u.tame_name_change.id = (short)(npcId + 10000);
+    strncpy(p.u.tame_name_change.name, kBarNpcNames[cls], NM_LENGTH - 1);
+    QueuePacket(connections, cn, &p, 1);
+    t_packet h;
+    memset(&h, 0, sizeof(h));
+    h.h.header.type = CMD_TAME_HOST_NAME;
+    h.h.header.size = sizeof(t_tame_host_name);
+    h.u.tame_host_name.id = (short)(npcId + 10000);
+    strncpy(h.u.tame_host_name.hostname, kBarNpcHostName, NM_LENGTH - 1);
+    QueuePacket(connections, cn, &h, 1);
+}
+
+void BroadcastBarNpcName(int npcId)
+{
+    const int cls = BarNpcClassFromSlot(npcId);
+    if (!cls) return;
+    t_packet p;
+    memset(&p, 0, sizeof(p));
+    p.h.header.type = CMD_TAME_NAME_CHANGE;
+    p.h.header.size = sizeof(t_tame_name_change);
+    p.u.tame_name_change.id = (short)(npcId + 10000);
+    strncpy(p.u.tame_name_change.name, kBarNpcNames[cls], NM_LENGTH - 1);
+    CastNPC2Other(npcId, &p);
+    t_packet h;
+    memset(&h, 0, sizeof(h));
+    h.h.header.type = CMD_TAME_HOST_NAME;
+    h.h.header.size = sizeof(t_tame_host_name);
+    h.u.tame_host_name.id = (short)(npcId + 10000);
+    strncpy(h.u.tame_host_name.hostname, kBarNpcHostName, NM_LENGTH - 1);
+    CastNPC2Other(npcId, &h);
+}
+
+// task-123: tag every healer NPC (#79 HospitalNpcNo) with the host label "医院".
+// The client only knows server NPC slots, so this HostName is what lets a real
+// click on the original healer open the hospital widow.  The NPC's own name and
+// all of its original behaviour are untouched.
+void SendHospitalTag(int cn, int npcId)
+{
+    t_packet h;
+    memset(&h, 0, sizeof(h));
+    h.h.header.type = CMD_TAME_HOST_NAME;
+    h.h.header.size = sizeof(t_tame_host_name);
+    h.u.tame_host_name.id = (short)(npcId + 10000);
+    strncpy(h.u.tame_host_name.hostname, "医院", NM_LENGTH - 1);
+    QueuePacket(connections, cn, &h, 1);
+}
+
+// Spawn the four bar NPCs once per SCHOLIUM2 map process.  Idempotent; retries at
+// most every 2s if a slot is missing.  Other maps never spawn them.
+void EnsureBarNpcs()
+{
+    if (!g_cfg.enabled) return;
+    // task-123: pick the seat row configured for THIS map (multi-city capable).
+    const BarMapPlacement *seat = NULL;
+    for (size_t m = 0; m < g_barMaps.size(); ++m)
+        if (_stricmp(g_barMaps[m].map.c_str(), MapName) == 0) { seat = &g_barMaps[m]; break; }
+    if (!seat) return;
+    if (BarNpcsAlive()) return;
+    const DWORD now = timeGetTime();
+    if (g_lastBarSpawnTry && now - g_lastBarSpawnTry < 2000) return;
+    g_lastBarSpawnTry = now;
+    for (int i = 0; i < kBarNpcCount; ++i)
+    {
+        if (!seat->has[i]) continue;
+        const int cls = i + 1;
+        int slot = g_barNpcSlots[i];
+        if (slot >= 0 && slot < MAX_NPC_LIST && NPCList[slot].bAlive == ALIVE_ && NPCList[slot].generationtype == GT_MERC_BAR)
+            continue;
+        slot = -1;
+        for (int s = NPC_LIST_START; s < MAX_NPC_LIST; ++s)
+            if (NPCList[s].bAlive == REMOVE_) { slot = s; break; }
+        if (slot < 0) { Log("bar: no free NPC slot for class=%d", cls); return; }
+        int x = seat->x[i], y = seat->y[i];
+        NPC_AdjustPosition(1, &x, &y);
+        if (x < 0 || y < 0) { x = seat->x[i]; y = seat->y[i]; }
+        if (!NPC_Create(slot, kClassNpcIndex[cls], x, y, -1, i, GT_MERC_BAR, 0, 0))
+        {
+            Log("bar: NPC_Create failed class=%d slot=%d", cls, slot);
+            continue;
+        }
+        CHARLIST *n = &NPCList[slot];
+        memset(n->Name, 0, sizeof(n->Name));
+        strncpy(n->Name, kBarNpcNames[cls], NM_LENGTH - 1);
+        memset(n->HostName, 0, sizeof(n->HostName));
+        strncpy(n->HostName, kBarNpcHostName, NM_LENGTH - 1);
+        n->namenumber = 0;
+        n->eventno = -1;
+        n->generationtype = GT_MERC_BAR;
+        n->patterntype = NPC_PATTERN_NO_MOVE_;
+        n->oldpatterntype = NPC_PATTERN_NO_MOVE_;
+        // Client wire field nAIType is 1 bit: use chair 1 for every bar NPC so all
+        // four get the seated/chair sprite (chair 2 cannot be carried on the wire).
+        n->ChairNum = 1;
+        n->Race = HUMAN;
+        n->bAlive = ALIVE_;
+        g_barNpcSlots[i] = slot;
+        BroadcastBarNpcName(slot);
+        Log("bar npc spawned map=%s class=%d npc=%d tile=(%d,%d) spr=%d chair=%d", MapName, cls, slot, x, y, n->SprNo, n->ChairNum);
+    }
+}
+
 void EnsureOwnerState(int cn)
 {
     CHARLIST *ch = CheckServerId((WORD)cn);
@@ -934,7 +1940,7 @@ void EnsureOwnerState(int cn)
         st.ownerCn = cn;
         st.ownerCharId = (int)ch->total_id;
         st.loaded = true;
-        DbLoadRow(oname, st.row);
+        LoadOwnerRows(st);
         it = g_owners.insert(std::make_pair(oname, st)).first;
     }
     it->second.ownerCn = cn;
@@ -1031,6 +2037,15 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
     st->dirty = true;
     st->row.mode = MERC_MODE_FOLLOW;
     DbSaveRow(st->ownerName, st->row);
+    // task-143 (D-01): a dead mercenary must not disappear.  Stop the generic NPC
+    // corpse countdown (NPC_CheckRemove) from ever hiding/removing this entity and
+    // tell every viewer about CON_DEATH right now.  Before this change the dead
+    // branch of MercenaryTick below deleted the entity ~0.8s after death, so the
+    // client never had time to show the fall / lying pose.  The body now stays as
+    // DEAD_ until REVIVE (delete + respawn) or DISMISS (DespawnEntity).
+    victim->deadcount = 0;
+    victim->MoveLength = victim->MovePathCount = 0;
+    SendCharacterCondition(victim, 0);
     // task-113: admin KILL / KILL test path passes no killer -> mark it as a test kill
     // instead of the misleading "unknown"; real monster/player kills carry the killer.
     std::string killerName = killerPtr ? ((CHARLIST *)killerPtr)->Name : "admin-test";
@@ -1042,7 +2057,37 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
 
 void MercenaryOnEntityAdded(int viewerCn, int npcId)
 {
+    if (npcId >= 0 && npcId < MAX_NPC_LIST && MercenaryIsBarNpc(&NPCList[npcId]))
+    {
+        SendBarNpcName(viewerCn, npcId);
+        return;
+    }
+    if (npcId >= 0 && npcId < MAX_NPC_LIST && MercenaryIsHospitalNpc(&NPCList[npcId]))
+    {
+        SendHospitalTag(viewerCn, npcId);
+        return;
+    }
     SendMercName(viewerCn, npcId, true);
+}
+
+// task-123: public predicate used by Area.cpp (new viewer gets the bar NPC name).
+bool MercenaryIsBarNpc(const void *character)
+{
+    const CHARLIST *ch = (const CHARLIST *)character;
+    if (!ch) return false;
+    for (int i = 0; i < kBarNpcCount; ++i)
+        if (g_barNpcSlots[i] >= 0 && ch == &NPCList[g_barNpcSlots[i]]) return true;
+    return false;
+}
+
+// task-123: original healer NPCs (npc_index == HospitalNpcNo, default 79).
+bool MercenaryIsHospitalNpc(const void *character)
+{
+    const CHARLIST *ch = (const CHARLIST *)character;
+    if (!ch || g_cfg.hospitalNpcNo <= 0) return false;
+    if (ch->bAlive != ALIVE_) return false;
+    if (ch->generationtype == GT_MERCENARY || ch->generationtype == GT_MERC_BAR) return false;
+    return ch->npc_index == g_cfg.hospitalNpcNo;
 }
 
 bool MercenaryHandleChat(int cn, const char *text)
@@ -1063,8 +2108,11 @@ bool MercenaryHandleChat(int cn, const char *text)
     std::string msg;
     if (cmd.empty() || cmd == "help")
     {
-        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | follow | hold | stop");
-        SendNotice(cn, "UI: /merc ui (bar = hire, panel = status/skills/equipment, hospital = revive); exp=25% owner base (no 100x)");
+        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop | attack");
+        SendNotice(cn, "模式：跟随(默认)/停留/停手/攻击(主动打附近怪物，仅怪物，不攻击玩家/友方/NPC)；攻击模式无目标时跟随，主人停手/死亡即停手。");
+        SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
+        SendNotice(cn, "医院治疗/复活需站在医院治疗师（#79）8 格内；酒吧雇佣需站在「独酌」佣兵 8 格内。");
+        SendNotice(cn, "UI: /merc ui (GM only); exp=25% owner base (no 100x)");
         SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; equipment view-only; steal is M2");
         return true;
     }
@@ -1080,6 +2128,22 @@ bool MercenaryHandleChat(int cn, const char *text)
     if (cmd == "status")
     {
         SendNotice(cn, RowSummary(st->row));
+        {
+            const std::string sv = SavedToken(*st, st->row.exists && st->row.state == MERC_STATE_NONE);
+            if (!sv.empty())
+            {
+                std::string line = "saved classes (rehire restores):";
+                std::istringstream ss(sv);
+                std::string item;
+                while (std::getline(ss, item, ';'))
+                {
+                    int c = 0, lv = 0; long long ex = 0; int eqc = 0, hp = 0;
+                    if (sscanf(item.c_str(), "%d,%d,%lld,%d,%d", &c, &lv, &ex, &eqc, &hp) == 5)
+                        line += " " + ClassName(c) + " Lv." + std::to_string(lv) + " exp=" + std::to_string(ex) + " eq=" + std::to_string(eqc) + "/8";
+                }
+                SendNotice(cn, line);
+            }
+        }
         return true;
     }
     if (cmd == "dismiss")
@@ -1092,13 +2156,22 @@ bool MercenaryHandleChat(int cn, const char *text)
         if (ComputeRevive(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "revive failed: " + msg);
         return true;
     }
-    if (cmd == "follow" || cmd == "hold" || cmd == "stop")
+    if (cmd == "heal")
+    {
+        if (ComputeHeal(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "heal failed: " + msg);
+        return true;
+    }
+    if (cmd == "healplayer")
+    {
+        if (ComputeHealPlayer(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "healplayer failed: " + msg);
+        return true;
+    }
+    if (cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
     {
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) { SendNotice(cn, "no active mercenary"); return true; }
-        int m = (cmd == "hold") ? MERC_MODE_HOLD : (cmd == "stop" ? MERC_MODE_STOP : MERC_MODE_FOLLOW);
-        st->row.mode = m;
-        st->dirty = true;
-        if (m == MERC_MODE_STOP && st->npcId >= 0 && st->npcId < MAX_NPC_LIST) NPCList[st->npcId].targetid = -1;
+        int m = ParseModeToken(cmd);
+        if (m < 0) { SendNotice(cn, "unknown mode"); return true; }
+        ApplyModeChange(*st, m, "chat");
         DbSaveRow(st->ownerName, st->row);
         Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m));
         SendNotice(cn, std::string("mode=") + ModeName(m));
@@ -1114,7 +2187,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -1144,7 +2217,15 @@ std::string MercenaryAdminCommand(const char *args)
         EnsureOwnerState(cn);
         OwnerState *st = FindStateByOwner(who);
         if (!st) return "ERR state not found";
-        if (!st->row.exists || st->row.state == MERC_STATE_NONE) return "OK none";
+        // task-129: even without an active mercenary the owner may have saved
+        // class records; expose them so the bar windows / GM panel can show
+        // "已保存 Lv.X · 重雇自动恢复".  Format: class,level,exp,eqCount,hp;...
+        if (!st->row.exists || st->row.state == MERC_STATE_NONE)
+        {
+            const std::string sv = SavedToken(*st, true);
+            if (sv.empty()) return "OK none";
+            return "OK none saved=" + sv;
+        }
         std::ostringstream os;
         os << "OK class=" << st->row.mercClass << " name=" << st->row.name
            << " lv=" << st->row.level << " exp=" << st->row.exp
@@ -1153,6 +2234,24 @@ std::string MercenaryAdminCommand(const char *args)
            << " hp=" << st->row.hp << " maxhp=" << MaxHpFor(st->row)
            << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId << " eq=";
         for (int i = 0; i < 8; ++i) { if (i) os << ","; os << st->row.eq[i]; }
+        {
+            const std::string sv = SavedToken(*st, false);
+            if (!sv.empty()) os << " saved=" << sv;
+        }
+        return os.str();
+    }
+    if (cmd == "player")
+    {
+        // task-123: player HP/status for the hospital window.
+        std::string who; iss >> who;
+        if (who.empty()) return "ERR missing owner name";
+        int cn = FindOwnerCnByName(who);
+        if (cn < 0) return "ERR owner not online";
+        CHARLIST *ch = CheckServerId((WORD)cn);
+        if (!ch) return "ERR owner offline";
+        std::ostringstream os;
+        os << "OK name=" << ch->Name << " hp=" << ch->Hp << " maxhp=" << ch->HpMax
+           << " dead=" << ((ch->Hp <= 0) ? 1 : 0) << " money=" << ch->Money;
         return os.str();
     }
     if (cmd == "reload")
@@ -1160,6 +2259,19 @@ std::string MercenaryAdminCommand(const char *args)
         LoadConfig();
         g_needReloadConfig = false;
         return "OK config reloaded";
+    }
+    if (cmd == "saved")
+    {
+        // task-129: read-only archive view for tools/QA: class,level,exp,eqCount,hp;...
+        std::string who; iss >> who;
+        if (who.empty()) return "ERR missing owner name";
+        int cn = FindOwnerCnByName(who);
+        if (cn < 0) return "ERR owner not online";
+        EnsureOwnerState(cn);
+        OwnerState *st = FindStateByOwner(who);
+        if (!st) return "ERR state not found";
+        const std::string sv = SavedToken(*st, st->row.exists && st->row.state == MERC_STATE_NONE);
+        return sv.empty() ? std::string("OK none") : ("OK " + sv);
     }
     std::string who; iss >> who;
     if (who.empty()) return "ERR missing owner name";
@@ -1188,14 +2300,27 @@ std::string MercenaryAdminCommand(const char *args)
         if (ComputeRevive(*st, !force.empty(), msg)) return "OK " + msg;
         return "ERR " + msg;
     }
+    if (cmd == "heal")
+    {
+        std::string force; iss >> force;
+        if (ComputeHeal(*st, !force.empty(), msg)) return "OK " + msg;
+        return "ERR " + msg;
+    }
+    if (cmd == "healplayer")
+    {
+        std::string force; iss >> force;
+        if (ComputeHealPlayer(*st, !force.empty(), msg)) return "OK " + msg;
+        return "ERR " + msg;
+    }
     if (cmd == "mode")
     {
         std::string ms; iss >> ms; ms = Lower(ms);
         std::string src; iss >> src; src = Lower(src); // task-118: optional caller tag ("ui" from the panel)
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) return "ERR no active mercenary";
-        int m = ms == "hold" ? MERC_MODE_HOLD : (ms == "stop" ? MERC_MODE_STOP : (ms == "follow" ? MERC_MODE_FOLLOW : -1));
-        if (m < 0) return "ERR mode must be follow|hold|stop";
-        st->row.mode = m; st->dirty = true; DbSaveRow(st->ownerName, st->row);
+        int m = ParseModeToken(ms);
+        if (m < 0) return "ERR mode must be follow|hold|stop|attack";
+        ApplyModeChange(*st, m, (src == "ui") ? "ui" : "admin");
+        DbSaveRow(st->ownerName, st->row);
         Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m) + " by=" + (src == "ui" ? "ui" : "admin"));
         return std::string("OK mode=") + ModeName(m);
     }
@@ -1387,10 +2512,70 @@ void TryCastHeal(OwnerState &st, CHARLIST *owner, CHARLIST *merc, DWORD now)
     SendNotice(st.ownerCn, "[祭司·治疗术] 恢复 " + std::to_string(actual) + " HP (精力-25, CD 6s)");
 }
 
+// task-136: follow controller for FOLLOW and attack-with-no-target.
+//  - far  (dist^2 > FollowTeleportTiles^2) => instant relocate to a free slot 1-3
+//    tiles around the owner (never the owner's tile; side/back preferred);
+//  - near (inside FollowGapTiles and not moving) => rest, no per-tick jitter;
+//  - otherwise walk/run to a free side/back slot via PlanMercMoveTo(), whose
+//    MoveP is calibrated to the player's own 711/426 ms run/walk cadence;
+//  - while chasing a moving owner, re-path only when the current path has <=2
+//    steps left (mirrors the original monster chase cadence) so the merc keeps
+//    up instead of arriving on the owner's old tile.
+// The player-proximity yield is handled by the caller for every mode.
+void FollowTick(OwnerState &st, CHARLIST *owner, CHARLIST *merc, DWORD now)
+{
+    (void)now;
+    if (!owner || !merc) return;
+    const long long dx = (long long)owner->MoveSx - merc->MoveSx;
+    const long long dy = (long long)owner->MoveSy - merc->MoveSy;
+    const long long d2 = dx * dx + dy * dy;
+    const long long tele = (long long)g_cfg.followTeleportTiles;
+    if (d2 > tele * tele)
+    {
+        int gx = -1, gy = -1;
+        if (PickMercSlot(owner, merc, 1, 3, false, gx, gy))
+        {
+            TeleportMercTo(st, owner, merc, gx, gy, "far");
+            return;
+        }
+        if (PickMercSlot(owner, merc, 4, 6, false, gx, gy))
+        {
+            TeleportMercTo(st, owner, merc, gx, gy, "far_wide");
+            return;
+        }
+        return;
+    }
+
+    const long long gap = (long long)g_cfg.followGapTiles * g_cfg.followGapTiles;
+    const bool moving = (merc->MoveLength > merc->MovePathCount);
+    const int remaining = (int)merc->MoveLength - (int)merc->MovePathCount;
+    if (d2 <= gap)
+    {
+        // Resting state: inside the follow gap.  An approach already in flight
+        // is allowed to finish - it ends on a free side/back slot, never on the
+        // owner - and once idle the merc stays put (no back-and-forth jitter).
+        return;
+    }
+
+    int gx = -1, gy = -1;
+    const int maxR = (g_cfg.followStopTiles < 3) ? g_cfg.followStopTiles : 3;
+    if (!PickMercSlot(owner, merc, 1, maxR, false, gx, gy)) return;
+    if (moving)
+    {
+        const int ownerMoved = abs(owner->MoveSx - st.followOwnerX) + abs(owner->MoveSy - st.followOwnerY);
+        if (remaining <= 2 && (ownerMoved >= 1 || st.followGoalX != gx || st.followGoalY != gy))
+            PlanMercMoveTo(st, owner, merc, gx, gy, "chase");
+        return;
+    }
+    if (gx == merc->MoveSx && gy == merc->MoveSy) return;
+    PlanMercMoveTo(st, owner, merc, gx, gy, "follow");
+}
+
 void MercenaryTick(void)
 {
     EnsureInitialized();
     if (!g_cfg.enabled) return;
+    EnsureBarNpcs();
     DWORD now = timeGetTime();
     if (g_lastInitTick == 0) g_lastInitTick = now;
 
@@ -1407,9 +2592,10 @@ void MercenaryTick(void)
             st.ownerCn = cn;
             st.ownerCharId = (int)ch->total_id;
             st.loaded = true;
-            DbLoadRow(oname, st.row);
-            g_owners.insert(std::make_pair(oname, st));
-            Log("owner online %s row=%s", oname.c_str(), st.row.exists ? RowSummary(st.row).c_str() : "none");
+        LoadOwnerRows(st);
+        g_owners.insert(std::make_pair(oname, st));
+            Log("owner online %s row=%s saved=%s", oname.c_str(), st.row.exists ? RowSummary(st.row).c_str() : "none",
+                st.saved.empty() ? "(none)" : SavedToken(st, false).c_str());
         }
         else
         {
@@ -1439,12 +2625,29 @@ void MercenaryTick(void)
             st.dirty = true;
         }
 
-        // Dead state persistence/cleanup (also catches deaths not routed through hook).
+        // task-143 (D-01): keep the dead body lying where it fell until REVIVE or
+        // DISMISS instead of deleting it ~0.8s after death.  MercenaryOnMercDeath
+        // already zeroed deadcount so NPC_CheckRemove cannot remove it; re-assert
+        // that here in case a generic path touched the countdown.  A DEAD_ entity
+        // is skipped by all AI/battle/follow code above and by this tick (continue),
+        // so it stays inert and unavailable.  Only a truly missing body (relogin /
+        // external removal) falls back to the old cleanup, or is forgotten.
         if (st.row.exists && st.row.state == MERC_STATE_DEAD)
         {
-            if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && NPCList[st.npcId].bAlive != REMOVE_)
+            const bool hasSlot = (st.npcId >= 0 && st.npcId < MAX_NPC_LIST);
+            CHARLIST *corpse = hasSlot ? &NPCList[st.npcId] : NULL;
+            if (corpse && corpse->bAlive == DEAD_ && MercenaryIsEntity(corpse))
+            {
+                corpse->deadcount = 0;
+                corpse->MoveLength = corpse->MovePathCount = 0;
+            }
+            else if (corpse && corpse->bAlive != REMOVE_ && MercenaryIsEntity(corpse))
             {
                 DeleteNpc(st.npcId);
+                st.npcId = -1;
+            }
+            else
+            {
                 st.npcId = -1;
             }
             continue;
@@ -1500,13 +2703,47 @@ void MercenaryTick(void)
             }
         }
 
+        // task-136: 主人死亡 / 幽灵 / 观察(GM隐身态) => 佣兵停手待命 (requirements §4.3).
+        {
+            const bool ownerInactive = (owner->bAlive >= DEAD_) || (owner->Hp <= 0) ||
+                                       (owner->GetState() == CON_STONE) || GmDevSelfIsGmModeOn(st.ownerCn);
+            if (ownerInactive)
+            {
+                st.lastTarget = -1;
+                merc->targetid = -1;
+                HaltMercMovement(merc, "owner_inactive");
+                continue;
+            }
+        }
+
+        // task-136: non-overlap invariant for EVERY mode.  If any player stands on
+        // the merc tile or is about to step onto it, the merc side-steps (instant
+        // short relocate) to a free side/back tile around the owner.
+        if (AnyPlayerStepOnMerc(owner, merc))
+        {
+            int yx = -1, yy = -1;
+            bool ok = PickMercSlot(owner, merc, 2, 3, true, yx, yy);
+            if (!ok) ok = PickMercSlot(owner, merc, 1, 4, true, yx, yy);
+            if (ok && MapTileInBounds(yx, yy))
+            {
+                TeleportMercTo(st, owner, merc, yx, yy, "yield");
+                continue;
+            }
+        }
+
+        // 停手: no target, no movement, no heals/skills; cancel any in-flight path now.
         if (st.row.mode == MERC_MODE_STOP)
         {
             merc->targetid = -1;
+            st.lastTarget = -1;
+            HaltMercMovement(merc, "mode_stop");
             continue;
         }
 
-        // Attack: only owner's/merc's attackers or owner's current target; never pull neutral monsters.
+        // Follow (mode 0) assists the owner's target / monsters attacking owner or
+        // merc.  Hold (1) stays put and only assists engaged monsters.  Attack (3)
+        // additionally seeks any whitelisted monster in AggroRangeTiles.  STOP
+        // was handled above; neutral monsters are never pulled in follow/hold.
         int targetId = FindCombatTarget(st, owner, merc);
         if (targetId >= 0)
         {
@@ -1533,13 +2770,9 @@ void MercenaryTick(void)
         {
             st.lastTarget = -1;
             merc->targetid = -1;
-            if (st.row.mode == MERC_MODE_FOLLOW)
-            {
-                long long dx = owner->MoveSx - merc->MoveSx, dy = owner->MoveSy - merc->MoveSy;
-                long long gap = (long long)g_cfg.followGapTiles * g_cfg.followGapTiles;
-                if (dx * dx + dy * dy > gap)
-                    MoveToward(merc, owner->MoveSx, owner->MoveSy);
-            }
+            // Follow in FOLLOW (0) and ATTACK (3, when no monster target); HOLD stays put.
+            if (st.row.mode == MERC_MODE_FOLLOW || st.row.mode == MERC_MODE_ATTACK)
+                FollowTick(st, owner, merc, now);
         }
         // Priest heal is independent of having an attack target (low-HP trigger).
         TryCastHeal(st, owner, merc, now);
@@ -1558,4 +2791,279 @@ void MercenaryTick(void)
         for (std::map<std::string, OwnerState>::iterator it = g_owners.begin(); it != g_owners.end(); ++it)
             if (it->second.dirty) PersistOwner(it->second);
     }
+}
+
+// ---------------------------------------------------------------------------
+// task-130: normal-player mercenary protocol (client <-> MapServer, no admin).
+//
+// Transport: CMD_CHAT_DATA with type CHATTYPE_MERC_PROTOCOL (client -> server).
+// Replies use CMD_CHAT_DATA type CHATTYPE_MERC_PROTOCOL_REPLY and are consumed
+// by the client's mercenary UI; they are never added to the chat log.
+//
+// Security model:
+//   * The character is ALWAYS the authenticated connection's current player
+//     (CheckServerId(cn)); the request has no owner field, so a player cannot
+//     hire/heal/revive for someone else.
+//   * "force" (GM distance bypass) does not exist on this path; GM force stays
+//     on the loopback + token-gated AdminControl channel only.
+//   * HIRE/DISMISS/MODE/REVIVE/HEAL/HEALPLAYER reuse the same Compute* routines
+//     as the chat and admin paths, so active/archive/transaction/DB rules are
+//     identical.  HIRE is fail-closed on bar proximity; hospital actions are
+//     fail-closed and, when the client sends the clicked healer (`npc=<slot>`),
+//     validate distance to THAT healer (<= InteractRangeTiles tiles, TILE_SIZE=32).
+//   * Every request is audited with via=player and owner_char_id.
+// ---------------------------------------------------------------------------
+namespace {
+
+std::string PlayerOkText(const std::string &raw)
+{
+    if (raw.compare(0, 6, "hired ") == 0)
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+    if (raw.compare(0, 9, "replaced ") == 0)
+        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度已完整归档保留，重雇旧职业会自动恢复。";
+    if (raw.compare(0, 9, "restored ") == 0)
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留。";
+    if (raw.compare(0, 15, "already active ") == 0)
+        return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
+    if (raw.compare(0, 8, "revived ") == 0)
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
+    if (raw.compare(0, 13, "healed player") == 0)
+        return "已治疗玩家：" + raw.substr(13);
+    if (raw.compare(0, 7, "healed ") == 0)
+        return "治疗完成：" + raw.substr(7);
+    if (raw.compare(0, 10, "dismissed ") == 0)
+        return "已解雇：" + raw.substr(10) + "（档案保留，同职业重雇可恢复成长）";
+    if (raw.compare(0, 5, "mode=") == 0)
+    {
+        const std::string m = raw.substr(5);
+        if (m == "follow") return "已切换为「跟随」模式。";
+        if (m == "hold") return "已切换为「停留」模式。";
+        if (m == "stop") return "已切换为「停手」模式。";
+        if (m == "attack") return "已切换为「攻击」模式：主动攻击附近怪物，无目标时跟随。";
+        return "模式已切换：" + m;
+    }
+    return raw;
+}
+
+std::string PlayerErrText(const std::string &raw)
+{
+    if (raw.find("too far from bar NPC") != std::string::npos)
+        return "距离酒吧太远：请走近「独酌」佣兵（酒吧区域）8 格内后再雇佣。";
+    if (raw.find("too far from hospital NPC") != std::string::npos)
+        return "距离医院太远：请走近医院治疗师（#79）8 格内后再治疗或复活。";
+    if (raw.find("hospital NPC not found") != std::string::npos)
+        return "未找到医院治疗师（#79），请走近医院治疗师后再治疗或复活。";
+    if (raw.find("already hired") != std::string::npos)
+        return "该职业已是当前出战佣兵；直接选择其他职业即可自动替换（旧进度保留）。";
+    if (raw.find("multi-class migration") != std::string::npos)
+        return "数据库尚未执行佣兵多职业归档迁移：当前佣兵未改动，请联系管理员执行 mercenary-schema.sql。";
+    if (raw.find("is dead; /merc revive") != std::string::npos || raw.find("is dead; use revive") != std::string::npos)
+        return "佣兵已阵亡：请先到医院复活（等级/经验/技能/装备都会保留）。";
+    if (raw.find("is not dead") != std::string::npos)
+        return "佣兵尚未阵亡，无需复活。";
+    if (raw.find("not enough money") != std::string::npos)
+        return "金币不足，无法支付复活费用。";
+    if (raw.find("no mercenary hired") != std::string::npos)
+        return "尚未雇佣佣兵。";
+    if (raw.find("no active mercenary") != std::string::npos)
+        return "当前没有可操作的存活佣兵。";
+    if (raw.find("mercenary system disabled") != std::string::npos)
+        return "佣兵系统未开启（请检查 mercenary.ini 的 Enabled）。";
+    if (raw.find("owner not online") != std::string::npos || raw.find("owner offline") != std::string::npos ||
+        raw.find("state not found") != std::string::npos || raw.find("missing owner name") != std::string::npos)
+        return "未找到在线角色，请重新进入世界后再试。";
+    if (raw.find("DB save failed") != std::string::npos || raw.find("DB transaction") != std::string::npos ||
+        raw.find("DB handle not ready") != std::string::npos)
+        return "保存佣兵数据失败，请联系管理员检查数据库。";
+    if (raw.empty()) return "操作未完成，请稍后重试。";
+    return raw;
+}
+
+// Compact DETAIL reply (must fit one chat text packet: TEXT_LENGTH-1 = 254).
+//   D none[;sv=...] | D c=..;nm=..;lv=..;xp=..;nd=..;st=..;md=..;hp=..;mx=..;en=..;oc=..;eq=..[;sv=...]
+std::string PlayerDetailText(OwnerState &st)
+{
+    const bool none = (!st.row.exists || st.row.state == MERC_STATE_NONE);
+    std::ostringstream os;
+    if (none)
+    {
+        os << "D none";
+    }
+    else
+    {
+        os << "D c=" << st.row.mercClass
+           << ";nm=" << st.row.name
+           << ";lv=" << st.row.level
+           << ";xp=" << st.row.exp
+           << ";nd=" << ((st.row.level >= g_cfg.maxLevel) ? 0 : NeedExpFor(st.row.level))
+           << ";st=" << StateName(st.row.state)
+           << ";md=" << ModeName(st.row.mode)
+           << ";hp=" << st.row.hp
+           << ";mx=" << MaxHpFor(st.row)
+           << ";en=" << st.energy
+           << ";oc=" << st.row.ownerCharId
+           << ";eq=" << EqCsv(st.row);
+    }
+    const std::string sv = SavedToken(st, none);
+    if (!sv.empty()) os << ";sv=" << sv;
+    std::string out = os.str();
+    // Extremely defensive: a chat packet cannot carry more than 254 bytes.
+    if (out.size() > TEXT_LENGTH - 1) out.resize(TEXT_LENGTH - 1);
+    return out;
+}
+
+std::string PlayerStatusText(CHARLIST *ch)
+{
+    std::ostringstream os;
+    os << "P hp=" << ch->Hp << ";mx=" << ch->HpMax << ";mn=" << ch->Money << ";dd=" << ((ch->Hp <= 0) ? 1 : 0);
+    return os.str();
+}
+
+// Optional "npc=<slot>" argument for hospital actions.  Returns -1 when absent.
+// Only the clicked healer's server slot is accepted; the slot is re-validated
+// against the live NPC list in HospitalNearOwner().  GM "force" / owner names
+// are not parsed at all on this path.
+int ParseTargetNpc(const std::string &rest)
+{
+    int target = -1;
+    std::istringstream rs(rest);
+    std::string tok;
+    while (rs >> tok)
+    {
+        if (tok.compare(0, 4, "npc=") == 0)
+        {
+            const int v = atoi(tok.c_str() + 4);
+            if (v > 0) target = v;
+        }
+    }
+    return target;
+}
+
+} // namespace
+
+void MercenarySendPlayerReply(int cn, const std::string &text)
+{
+    if (cn < 0) return;
+    t_packet p;
+    memset(&p, 0, sizeof(p));
+    std::string t = text;
+    if (t.size() > TEXT_LENGTH - 1) t.resize(TEXT_LENGTH - 1);
+    p.h.header.type = CMD_CHAT_DATA;
+    p.h.header.size = (WORD)(sizeof(t_server_chat_data) - TEXT_LENGTH + t.size() + 1);
+    p.u.server_chat_data.server_id = (short)cn;
+    p.u.server_chat_data.type = CHATTYPE_MERC_PROTOCOL_REPLY;
+    p.u.server_chat_data.length = (unsigned char)t.size();
+    memcpy(p.u.server_chat_data.text, t.c_str(), t.size());
+    QueuePacket(connections, cn, &p, 1);
+}
+
+bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
+{
+    EnsureInitialized();
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || !ch->Name[0]) { reply = "ERR 未进入世界，请重新登录后再试。"; return false; }
+    EnsureOwnerState(cn);
+    OwnerState *st = FindStateByOwner(ch->Name);
+    if (!st) { reply = "ERR 未找到角色状态，请重新登录后再试。"; return false; }
+    const std::string line = text ? Trim(text) : std::string();
+    std::istringstream iss(line);
+    std::string cmd;
+    iss >> cmd;
+    cmd = Lower(cmd);
+    std::string rest;
+    std::getline(iss, rest);
+    rest = Trim(rest);
+    const std::string auditBase = "via=player owner_char_id=" + std::to_string(st->ownerCharId) + " owner=" + st->ownerName;
+    std::string msg;
+
+    if (cmd == "detail" || cmd == "status")
+    {
+        reply = PlayerDetailText(*st);
+        return true;
+    }
+    if (cmd == "player")
+    {
+        reply = PlayerStatusText(ch);
+        return true;
+    }
+    if (cmd == "hire")
+    {
+        std::string cs;
+        std::istringstream rs(rest);
+        rs >> cs;
+        const int cls = ParseClass(cs);
+        if (cls == 0) { reply = "ERR 请选择要雇佣的职业（战士/法师/祭司/盗贼）。"; return true; }
+        // forceNpc is ALWAYS false here: a player request can never bypass the
+        // bar distance check (any "force" text is ignored).
+        if (ComputeHire(*st, cls, false, msg))
+        {
+            reply = "OK " + PlayerOkText(msg);
+            Audit("PLAYER_HIRE", st->ownerName, auditBase + " class=" + ClassName(cls) + " ok=1");
+        }
+        else
+        {
+            reply = "ERR " + PlayerErrText(msg);
+            Audit("PLAYER_HIRE_DENY", st->ownerName, auditBase + " class=" + ClassName(cls) + " ok=0 reason=" + msg);
+        }
+        return true;
+    }
+    if (cmd == "dismiss")
+    {
+        if (ComputeDismiss(*st, msg))
+        {
+            reply = "OK " + PlayerOkText(msg);
+            Audit("PLAYER_DISMISS", st->ownerName, auditBase + " ok=1");
+        }
+        else
+        {
+            reply = "ERR " + PlayerErrText(msg);
+            Audit("PLAYER_DISMISS_DENY", st->ownerName, auditBase + " ok=0 reason=" + msg);
+        }
+        return true;
+    }
+    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
+    {
+        std::string ms;
+        if (cmd == "mode") { std::istringstream rs(rest); rs >> ms; }
+        else ms = cmd;
+        ms = Lower(ms);
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE)
+        {
+            reply = "ERR 当前没有可操作的存活佣兵。";
+            Audit("PLAYER_MODE_DENY", st->ownerName, auditBase + " ok=0 reason=no_active");
+            return true;
+        }
+        const int m = ParseModeToken(ms);
+        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop/attack（跟随/停留/停手/攻击）。"; return true; }
+        ApplyModeChange(*st, m, "player");
+        const bool saved = DbSaveRow(st->ownerName, st->row);
+        Audit("PLAYER_MODE", st->ownerName, auditBase + std::string(" mode=") + ModeName(m) + " saved=" + (saved ? "1" : "0"));
+        reply = saved ? ("OK " + PlayerOkText(std::string("mode=") + ModeName(m)))
+                      : "ERR 保存佣兵数据失败，请联系管理员检查数据库。";
+        return true;
+    }
+    if (cmd == "revive" || cmd == "heal" || cmd == "healplayer")
+    {
+        const int targetNpc = ParseTargetNpc(rest);
+        bool ok = false;
+        if (cmd == "revive") ok = ComputeRevive(*st, false, msg, targetNpc);
+        else if (cmd == "heal") ok = ComputeHeal(*st, false, msg, targetNpc);
+        else ok = ComputeHealPlayer(*st, false, msg, targetNpc);
+        if (ok)
+        {
+            reply = "OK " + PlayerOkText(msg);
+            Audit("PLAYER_" + std::string(cmd == "healplayer" ? "HEALPLAYER" : (cmd == "revive" ? "REVIVE" : "HEAL")),
+                  st->ownerName, auditBase + " target_npc=" + std::to_string(targetNpc) + " ok=1");
+        }
+        else
+        {
+            reply = "ERR " + PlayerErrText(msg);
+            Audit("PLAYER_" + std::string(cmd == "healplayer" ? "HEALPLAYER" : (cmd == "revive" ? "REVIVE" : "HEAL")) + "_DENY",
+                  st->ownerName, auditBase + " target_npc=" + std::to_string(targetNpc) + " ok=0 reason=" + msg);
+        }
+        return true;
+    }
+    reply = "ERR 未知的佣兵操作。";
+    Audit("PLAYER_UNKNOWN", st->ownerName, auditBase + " cmd=" + cmd);
+    return true;
 }

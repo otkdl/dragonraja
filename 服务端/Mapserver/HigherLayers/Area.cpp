@@ -457,7 +457,7 @@ int SendAddArea(t_connection c[], int cn, int type, int id)
 		packet.h.header.size = sizeof(t_server_npc_add);
 		NPCAddBasicData(id, &packet.u.server_npc_add);
 		QueuePacket(c, cn, &packet, 1);
-		if (MercenaryIsEntity(&NPCList[id])) MercenaryOnEntityAdded(cn, id);
+		if (MercenaryIsEntity(&NPCList[id]) || MercenaryIsBarNpc(&NPCList[id]) || MercenaryIsHospitalNpc(&NPCList[id])) MercenaryOnEntityAdded(cn, id);
 		
 		if (NPCList[id].patterntype == NPC_PATTERN_TAME_)
 		{

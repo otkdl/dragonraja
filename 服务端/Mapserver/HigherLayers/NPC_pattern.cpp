@@ -917,6 +917,12 @@ void NPCAddBasicData(int i, t_server_npc_add* p)
 	{
 		p->nAIType = 0;
 	}
+	if (pNpc->generationtype == GT_MERC_BAR)
+	{
+		// task-123: always carry the chair number for the bar NPC so the client can
+		// render the seated mercenary (other NPCs keep the legacy rule above).
+		p->nAIType = 1;
+	}
 	
 	switch (pNpc->generationtype)
 	{	//< CSD-031013
@@ -1203,6 +1209,18 @@ int NPC_Create(int Num, int npcindex, int x, int y, int eventno, int generationp
 		n->patterntype = g_pAIManager->GetNpcAIData(pNpcTable->nAINo, FSTART_AI_PATTERN);
 	}	//> CSD-030417
 	
+	if (generationtype == GT_MERC_BAR)
+	{
+		// task-123: seated mercenary-bar NPC; class index is encoded in generationpos (0..3).
+		// The bar NPCs are static townsfolk: no wander AI, human race, chair number 1/2
+		// (the client draws the chair sprite and the sit pose for this generationtype).
+		n->ChairNum = 1;
+		n->patterntype = NPC_PATTERN_NO_MOVE_;
+		n->oldpatterntype = NPC_PATTERN_NO_MOVE_;
+		n->Race = HUMAN;
+		n->eventno = -1;
+	}
+
 	n->JoinLocalWar = GroupNo; // LTS AI2
 	n->GainedFame = isBoss;    // LTS AI2
 	n->ctrlpc = -1;

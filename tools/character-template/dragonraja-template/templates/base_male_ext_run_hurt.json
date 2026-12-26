@@ -1,0 +1,38 @@
+{
+ "sex": "male",
+ "kind": "run_hurt",
+ "rows": [
+  [
+   "run",
+   46
+  ],
+  [
+   "run",
+   48
+  ],
+  [
+   "hurt",
+   51
+  ],
+  [
+   "hurt",
+   50
+  ]
+ ],
+ "cell": [
+  128,
+  256
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "s_ext": 2.0,
+ "baseline_y_in_cell": 230,
+ "center_x_in_cell": 64,
+ "native_max_wh": [
+  51,
+  72
+ ],
+ "sha256": "ead2f6d04de47308d65660fc5517cd05335f4a625cec297e35b5e4f5b28863bc"
+}

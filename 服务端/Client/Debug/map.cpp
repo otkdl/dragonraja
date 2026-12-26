@@ -13,6 +13,7 @@
 #include "Hong_Sub.h"
 		
 #include "Char.h"
+#include "GmDevMerc.h"
 #include "GameProc.h"
 #include "Convert565to555.h"
 #include "Tool.h"
@@ -2155,6 +2156,10 @@ int CheckEventWith_NPC( LPCHARACTER hero, LPCHARACTER oppo )
 					ChangeDirection( &dir, hero->x, hero->y, oppo->x, oppo->y );
 					hero->todir = dir;
 				}
+				// task-123: clicking a seated bar NPC opens its class window locally (bar
+				// NPCs have eventno=-1); clicking the healer (#79) opens the hospital window
+				// but the legacy #79 event is still sent so its original function stays.
+				if (GmDevMercHandleNpcClick(oppo)) { hero->eventdelay = 15; return 1; }
 				SendEvent( EVENT_TYPE_NPC, oppo->id );
 				hero->eventdelay = 15;
 			}

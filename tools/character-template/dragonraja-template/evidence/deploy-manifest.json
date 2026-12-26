@@ -1,0 +1,344 @@
+{
+ "commit": "78f6a389117acffc31f752a39a92d90ae18238a3",
+ "prev_commits": [
+  "0373113095c6165084971b133df6c892f5c95a23",
+  "33f39df05785701c66f82049b16c14ab1e29d3d9",
+  "67c52998753787315df31e44e4b595136774357c"
+ ],
+ "raws": {
+  "gm_merc_mage_attack1.rgba": {
+   "sha256": "74ae3fad1dee16587ad2305d322662ba39e5c6a6f306c239a30e04ea9d9ffd02",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_attack2.rgba": {
+   "sha256": "1cc6836e44830908184e4144d81d4f1e043fa6cef081dadb240e0cc03d1e8646",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_bar.rgba": {
+   "sha256": "b77a207fa32d12191b77cfa53ace1e765340a3846c60a7b03a02873590cebeb1",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_bar2.rgba": {
+   "sha256": "0c72fd13d9d77247594ab778cc52c1814b3f11d145bfbde9c333c76e90438203",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_bardrink.rgba": {
+   "sha256": "b77a207fa32d12191b77cfa53ace1e765340a3846c60a7b03a02873590cebeb1",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_battle.rgba": {
+   "sha256": "1411ac199da3f8c61b6cdcaf4fc3fcd8618611d2e684ca5e6853b6e0ece06452",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_bust.rgba": {
+   "sha256": "420565f8d22a10f9bb51e1b65aae08a1885eb4f02b983df13aa345c08daebfbb",
+   "bytes": 131712
+  },
+  "gm_merc_mage_die1.rgba": {
+   "sha256": "1b6fe5aee9462972119cf928c9e9112fcde2d64b2ca8961566cc5b973ecba0e2",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_die2.rgba": {
+   "sha256": "8dd8b311cf08c34f7789dc636e6dc4e073b1a9ac877c55c0ecc06e014d18352b",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_die3.rgba": {
+   "sha256": "fce1ee0e2b10074bdc539bd083368eff9411082aecfc37474d563d9300b2adca",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_die4.rgba": {
+   "sha256": "e1b77892eb047fac3f9c5a57a2584ae74d52955dd862005373cf767e0ca8c862",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_hurt.rgba": {
+   "sha256": "96890153c716712de8c01f679f0b309c007390f530456260bc2f1054a82e2068",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_hurt2.rgba": {
+   "sha256": "5e9f4fc803cfb3fe3eb2db3d63f0b57245ec420960fd0b9fbfcc01efa406e3eb",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_idle.rgba": {
+   "sha256": "297a4cd5f3a19f7d684b1e81602435fee107ef3d0a9479020176eb526719efb2",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_idle1.rgba": {
+   "sha256": "155f2ae3bb638e3a7ad370db0c5bbd86db393538b98293ce4494d4f404595b6c",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_idle2.rgba": {
+   "sha256": "66dbf1c03fd8c9e0f72da2432dd13c9b1c67345e9c21e270929f1be55498fe70",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_idle3.rgba": {
+   "sha256": "155f2ae3bb638e3a7ad370db0c5bbd86db393538b98293ce4494d4f404595b6c",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_run.rgba": {
+   "sha256": "96e186e186e09bd22c76dce4cb60fff8f311ae367b69834125eeed6882acb907",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_run2.rgba": {
+   "sha256": "515967b6971581f5a757664145788b8e57e979c718ee8c010c0d129e05fda163",
+   "bytes": 2359296
+  },
+  "gm_merc_mage_walk.rgba": {
+   "sha256": "82c2463a14d1ce24f6bdc653f58fbe638b7230c02efaf725fed91941ec6b33ec",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_attack1.rgba": {
+   "sha256": "d0932cd3125eae7a26baa675f84b4acf1b0b3e9507f5ef95d86b5de6d70f9e9e",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_attack2.rgba": {
+   "sha256": "32b80c5c309159e8db5b2b2dd740e4b2f978097ff5a81446d58bf43ac606266f",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_bar.rgba": {
+   "sha256": "eb1182875f0137a2c96b517df7e42a1fcc1fb7aeb8e33d51105224a95aa38a50",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_bar2.rgba": {
+   "sha256": "69d9803fdc6fc3185ecaaf7769e3638b4a03d7625ea3701f3dad1c3a802949c7",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_bardrink.rgba": {
+   "sha256": "eb1182875f0137a2c96b517df7e42a1fcc1fb7aeb8e33d51105224a95aa38a50",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_battle.rgba": {
+   "sha256": "2fef7d31d704128410ffd90845582e2248c706277f329ad08b6c0670a246f2b1",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_bust.rgba": {
+   "sha256": "631d8d5d5a33c42ac0201e8f6182901a1cd7ae92f61199a77fadf3c491197e7c",
+   "bytes": 131712
+  },
+  "gm_merc_priest_die1.rgba": {
+   "sha256": "b758f8b7c9ee4733f5c1629086c5007a028bf78292ad0afe4d19c5446aca98d8",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_die2.rgba": {
+   "sha256": "acc614c86954efb2547e6d9842494b09e81adf7a20edf6111d07f0a6339484e9",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_die3.rgba": {
+   "sha256": "e8df9a1bde26448da5080e93bb9df23e2989a6fc2548adc5c57a26b025a7c04c",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_die4.rgba": {
+   "sha256": "01473fa7b52f83195add18ee871111e6d44c2410a6d07883d5dc0df169316ee2",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_hurt.rgba": {
+   "sha256": "8399d5bab50c5338cd1cc052b62113ca0d9dba0a6fe0fc66ed9539fe09bbb301",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_hurt2.rgba": {
+   "sha256": "e9cd979c5a4eb886ca2675ea663ae3112f2fec0e7373c716d835c13dd043f35f",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_idle.rgba": {
+   "sha256": "24b62ed2a068245b017f3ae07cd5f1b7ee124982ef96f33063bc20dbb4ded86c",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_idle1.rgba": {
+   "sha256": "117f483e7594f843e7316c01397c9bb57318eac0cd38c209497412883f5e6d0b",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_idle2.rgba": {
+   "sha256": "b2cedcb1929e243b37b733b5c8ca906b3059388c11a08f55a5528ea57ad366fe",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_idle3.rgba": {
+   "sha256": "117f483e7594f843e7316c01397c9bb57318eac0cd38c209497412883f5e6d0b",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_run.rgba": {
+   "sha256": "5a1e36d6d8a7546ef69ba109e989ee04c3df4c3e3bb2b5119f29afb035661c72",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_run2.rgba": {
+   "sha256": "43812e6ebb4fee011de285908d7fbc2025a35da7bffae11b87df5046d6509bf4",
+   "bytes": 2359296
+  },
+  "gm_merc_priest_walk.rgba": {
+   "sha256": "09cd2599f2be1f6f8f98f7583a94666823e0cb28b54d147319efc3f4a4984c3b",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_attack1.rgba": {
+   "sha256": "e39786fcfc44270e3874c21088ffce2d73eb9ed00b18e1deedb1545de09f1c74",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_attack2.rgba": {
+   "sha256": "05d10f794c7cb2840a16329ca74b839f2400b2a84c09f8570f73907f4920f5b3",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_bar.rgba": {
+   "sha256": "ed56b2ed2f55cfb6df216a6fafa87c1824ab201b98bdc1abb90ce745b744f45b",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_bar2.rgba": {
+   "sha256": "da90eced70b647bb0781df7fb4021e6a2326f8b8e582145c36abed908b20462c",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_bardrink.rgba": {
+   "sha256": "ed56b2ed2f55cfb6df216a6fafa87c1824ab201b98bdc1abb90ce745b744f45b",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_battle.rgba": {
+   "sha256": "dc58fd295581e422160dc5aacc7ccc5e8f82024ddb387089435f060480c5ed93",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_bust.rgba": {
+   "sha256": "955dd62f61333e97cc0978098fdba552f27253f44b28da98d7ee8065c2da28b9",
+   "bytes": 131712
+  },
+  "gm_merc_rogue_die1.rgba": {
+   "sha256": "b6c4b9aac952310c691b44bf4fe48562c0ed0359bd152aa8f77610beffbec712",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_die2.rgba": {
+   "sha256": "c9f41c82def6ab3c2d098c3a69a89f298af408010cda477cb118dbbfdc9e9e50",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_die3.rgba": {
+   "sha256": "2f83aa345813a863d02dc28adda3d3a5b10d354935dd22cb70e3c0c1b0dddc3a",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_die4.rgba": {
+   "sha256": "95fb5274a4aa392668023fe596a810c6a8e2ab89cbd1f335303af69f2c1d747a",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_hurt.rgba": {
+   "sha256": "4ba6a257865da44fd5f2fe32f5d3f8d5860bab01f64ef1a3ae19da693a831474",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_hurt2.rgba": {
+   "sha256": "23b0e37ed0945784783398984e564e07056b330478c74e82763499296a13a66e",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_idle.rgba": {
+   "sha256": "f4ae0e11d9eda2dce42e74347b49bfc29a05f51730967cbfe466e6ecd3a8f7d3",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_idle1.rgba": {
+   "sha256": "a955e66522f31b2f922ce74e7cf51cef4d82d8d0944ad16d3eea80914c601f26",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_idle2.rgba": {
+   "sha256": "835a1b7b308bc27e2b02835be520b307c70fd275d146674ee78f071f474305ce",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_idle3.rgba": {
+   "sha256": "a955e66522f31b2f922ce74e7cf51cef4d82d8d0944ad16d3eea80914c601f26",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_run.rgba": {
+   "sha256": "fd4d45ff0d20c74c5aad6dab7669f5550a17b09ed24a02956077d7063b2ca221",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_run2.rgba": {
+   "sha256": "075dd6a13193638e8f8b77ad522aedd5bf03b142ff525104ec69c4555972f934",
+   "bytes": 2359296
+  },
+  "gm_merc_rogue_walk.rgba": {
+   "sha256": "58cbb712255a9474fce14ad4361fed7bf56ebc0210a78b6938b8612413bbef6a",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_attack1.rgba": {
+   "sha256": "7ff8fb07194106434b54f87af854ac7a6f342f4c1339827d9bed845b596732cb",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_attack2.rgba": {
+   "sha256": "298e9e4c3eafc9deddcc7840682f401c04cd56f31db18abd7766ac45e0e2dd47",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_bar.rgba": {
+   "sha256": "7895530af41b8d1d3868f61cfde2b9b33c4ad477bfda8099c60b887eb686ac9a",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_bar2.rgba": {
+   "sha256": "4114c20b369e11984450ab33e97f145fd0ff222a097d2a33b15845b3683595a2",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_bardrink.rgba": {
+   "sha256": "7895530af41b8d1d3868f61cfde2b9b33c4ad477bfda8099c60b887eb686ac9a",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_battle.rgba": {
+   "sha256": "6d50b741f3800676f6f2e3916badeab8e654272bc928ef995dec1bca9f9f830c",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_bust.rgba": {
+   "sha256": "8ee0ca5c90ad261b7e87638261af0a3011d9dfe6d55331a2ae55dc15814b852d",
+   "bytes": 131712
+  },
+  "gm_merc_warrior_die1.rgba": {
+   "sha256": "47091040454095d192f277bc37d812c2ac4b6cc34434a8e48c4310bdbab81548",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_die2.rgba": {
+   "sha256": "4cac2edce788b6598012aba1cf8a3ca2e5da9bda336d4664300c8083546bc9a4",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_die3.rgba": {
+   "sha256": "784e9779f2074941aad83a57445f62917a6c172083b494b146096403d757cdd3",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_die4.rgba": {
+   "sha256": "cc71bcdb6850b79b8ecb7a64ae1254e18b8ef24a12aaff8fc68e87a7d5f68b8c",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_hurt.rgba": {
+   "sha256": "c9929c8c9645c16ea3ebdade4119bab23373915bc6ca7d57d85c92840f7afd98",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_hurt2.rgba": {
+   "sha256": "adce83e66bef535db0c3d4087eebf9ba62a2287af73be6e4b9a0ca1d47014f64",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_idle.rgba": {
+   "sha256": "1230788fbcf7ea54f687fc2fb0b84c457285a5be70b8f74809ffc95b35875ae9",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_idle1.rgba": {
+   "sha256": "69bb3b6ea09cdd2062cf8c351e09b6e2aadaab64ede4ac3e2f5f359946aef197",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_idle2.rgba": {
+   "sha256": "1aba0d4df4e9ee5e687714bd8862bb46fb6734471cd2f5ffad46739221239d81",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_idle3.rgba": {
+   "sha256": "69bb3b6ea09cdd2062cf8c351e09b6e2aadaab64ede4ac3e2f5f359946aef197",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_run.rgba": {
+   "sha256": "a1f44b505307e0c67d65b2ad9675d503be689c158f91cf669058b8c2aaa0cd73",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_run2.rgba": {
+   "sha256": "73dc0abcf65c184f76df522395d100d9dbda379325396461be86f91726bd5ed4",
+   "bytes": 2359296
+  },
+  "gm_merc_warrior_walk.rgba": {
+   "sha256": "f334485ab5437820797a060ffa0c77aeef492840de49f17fe170965b770db6d5",
+   "bytes": 2359296
+  }
+ },
+ "builds": {
+  "release": {
+   "path": "D:\\BuildTools\\merc-art-template-build-release\\out\\dragonraja.exe",
+   "sha256": "B15599B0636B69B224D25261952A88D49F0EC21E98F5B0F37E209A2AE2187977",
+   "bytes": 4489216
+  },
+  "gm": {
+   "path": "D:\\BuildTools\\merc-art-template-build-gm\\out\\dragonraja-gm.exe",
+   "sha256": "D18E0F11B65A0326CC30C01EFC843F61D46AE2DED9D04C84F7DB6B7DAD0803F7",
+   "bytes": 4716032
+  }
+ },
+ "total_raw_bytes": 179833344,
+ "count": 80
+}

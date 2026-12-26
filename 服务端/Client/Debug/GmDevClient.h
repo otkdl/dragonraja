@@ -1,8 +1,8 @@
-// GmDevClient.h -- GM_DEV_BUILD only: loopback client for the MapServer
-// AdminControl "GM" namespace (read-only PING / STATUS / WHO in M1).
+// GmDevClient.h -- loopback client for the MapServer AdminControl "GM"
+// namespace (read-only PING / STATUS / WHO in M1).
+// task-125: compiled in every build so the player-facing mercenary windows can
+// send MERC DETAIL/HIRE/HEAL/REVIVE; only gm-dev.txt (fail-closed) gates it.
 #pragma once
-
-#ifdef GM_DEV_BUILD
 
 #include <string>
 #include <vector>
@@ -38,5 +38,3 @@ void GmDevProbeAll(bool wantWho, std::vector<GmPortProbe> &out);
 bool GmDevAdminOp(int port, const std::string &op, std::string &reply, std::string &errorCode);
 
 #pragma pack(pop)
-
-#endif // GM_DEV_BUILD

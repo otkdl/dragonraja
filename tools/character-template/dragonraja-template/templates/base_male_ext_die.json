@@ -1,0 +1,38 @@
+{
+ "sex": "male",
+ "kind": "die",
+ "rows": [
+  [
+   "die",
+   53
+  ],
+  [
+   "die",
+   51
+  ],
+  [
+   "die",
+   50
+  ],
+  [
+   "die",
+   52
+  ]
+ ],
+ "cell": [
+  128,
+  256
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "s_ext": 2.0,
+ "baseline_y_in_cell": 230,
+ "center_x_in_cell": 64,
+ "native_max_wh": [
+  56,
+  68
+ ],
+ "sha256": "e66b8a1f71ba314888f5244be884a8844e88bd22d764040d5d4d4d9ecf1d5d88"
+}

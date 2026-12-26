@@ -1,0 +1,38 @@
+{
+ "sex": "female",
+ "kind": "run_hurt",
+ "rows": [
+  [
+   "run",
+   46
+  ],
+  [
+   "run",
+   48
+  ],
+  [
+   "hurt",
+   51
+  ],
+  [
+   "hurt",
+   50
+  ]
+ ],
+ "cell": [
+  128,
+  256
+ ],
+ "size": [
+  1024,
+  1024
+ ],
+ "s_ext": 2.0,
+ "baseline_y_in_cell": 230,
+ "center_x_in_cell": 64,
+ "native_max_wh": [
+  49,
+  73
+ ],
+ "sha256": "5b36bcd39fa6a5b213251d0fc1431064ae9f9e209eb838638156b748eeb98ace"
+}
