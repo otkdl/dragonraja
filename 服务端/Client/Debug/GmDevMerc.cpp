@@ -35,6 +35,7 @@
 #include "GmDevMerc.h"
 #include "GmDevMercVisual.h"
 #include "../../Library/Shared/MercenaryModePolicy.h"
+#include "../../Library/Shared/MercenaryEquipPolicy.h"
 #include "GmDevClient.h"
 #include "GmDevConfig.h"
 #ifdef GM_DEV_BUILD
@@ -2189,10 +2190,23 @@ bool GmDevMercEquipFromBag(int page, int row, int col)
     return true;
 }
 
+// Explicit target slot (eqSlot1 = 1..8).  Used by drag/click UIs that want a
+// specific slot (e.g. a ring dropped on eq7 or eq8 instead of auto-placement).
+// Returns false when the arguments are invalid (nothing is sent).
+bool GmDevMercEquipToSlot(int page, int row, int col, int eqSlot1)
+{
+    if (!Hero || !Hero->name[0]) return false;
+    if (!MercenaryEquipPolicy::ValidBagCell(page, row, col)) return false;
+    if (!MercenaryEquipPolicy::ValidWireSlot(eqSlot1)) return false;
+    char buf[96];
+    snprintf(buf, sizeof(buf), "EQUIP bag=%d,%d,%d slot=%d", page, row, col, eqSlot1);
+    SetStatus("正在把背包装备交给佣兵…");
+    SendMercProtocol(buf);
+    return true;
+}
+
 // eqSlot1 is the wire 1-based slot (1=eq1 weapon ... 8=eq8 accessory2).
 // page (-1 = none) is a hint for the first empty bag cell on auto-unequip.
-// For an explicit destination cell the caller should use SendMercProtocol
-// ("UNEQUIP slot=N bag=<page>,<row>,<col>") directly.
 void GmDevMercUnequipSlot(int eqSlot1, int page)
 {
     if (!Hero || !Hero->name[0]) return;
@@ -2204,6 +2218,20 @@ void GmDevMercUnequipSlot(int eqSlot1, int page)
     SendMercProtocol(buf);
 }
 
+// Explicit destination bag cell for UNEQUIP (must be EMPTY on the server).
+// Returns false when the arguments are invalid (nothing is sent).
+bool GmDevMercUnequipToBag(int eqSlot1, int page, int row, int col)
+{
+    if (!Hero || !Hero->name[0]) return false;
+    if (!MercenaryEquipPolicy::ValidWireSlot(eqSlot1)) return false;
+    if (!MercenaryEquipPolicy::ValidBagCell(page, row, col)) return false;
+    char buf[96];
+    snprintf(buf, sizeof(buf), "UNEQUIP slot=%d bag=%d,%d,%d", eqSlot1, page, row, col);
+    SetStatus("正在卸下佣兵装备…");
+    SendMercProtocol(buf);
+    return true;
+}
+
 // Client-side legal-slot mask for UI highlighting (drag/click overlay).  Same
 // wear_able mapping as the server: 2/10->eq1, 3->eq2, 4->eq3, 5->eq4, 6->eq5,
 // 7->eq6, 8->eq7|eq8.  bit0..bit7 = eq1..eq8; 0 = not a transferable equipment
@@ -2213,17 +2241,10 @@ int GmDevMercEquipSlotMaskForItem(int itemNo)
 {
     extern int GetItemAttr(int item_id, int attr); // Menu.cpp; ItemTable.h: #define WEAR_ABLE 500
     if (itemNo <= 0) return 0;
-    const int type = itemNo / 1000;
-    if (type != 6 && type != 8 && type != 9 && type != 10) return 0;
-    switch (GetItemAttr(itemNo, 500))
-    {
-    case 2: case 10: return 1 << 0;
-    case 3: return 1 << 1;
-    case 4: return 1 << 2;
-    case 5: return 1 << 3;
-    case 6: return 1 << 4;
-    case 7: return 1 << 5;
-    case 8: return (1 << 6) | (1 << 7);
-    default: return 0;
-    }
+    if (!MercenaryEquipPolicy::IsTransferableItemType(itemNo / 1000)) return 0;
+    const int slot = MercenaryEquipPolicy::SlotForWear(GetItemAttr(itemNo, 500));
+    if (!MercenaryEquipPolicy::ValidSlot(slot)) return 0;
+    if (slot == MercenaryEquipPolicy::Accessory1)
+        return (1 << MercenaryEquipPolicy::Accessory1) | (1 << MercenaryEquipPolicy::Accessory2);
+    return 1 << slot;
 }

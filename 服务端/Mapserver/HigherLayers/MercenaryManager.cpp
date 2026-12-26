@@ -11,6 +11,7 @@
 #include "Map.h"
 #include "CItem.h"
 #include "../../Library/Shared/MercenaryModePolicy.h"
+#include "../../Library/Shared/MercenaryEquipPolicy.h"
 
 #include <string>
 #include <vector>
@@ -629,17 +630,7 @@ const char *kMercEquipSlotNames[8] = {"武器", "副手", "头盔", "铠甲", "�
 
 int MercEquipSlotForWear(int wear)
 {
-    switch (wear)
-    {
-    case 2: case 10: return 0;
-    case 3: return 1;
-    case 4: return 2;
-    case 5: return 3;
-    case 6: return 4;
-    case 7: return 5;
-    case 8: return 6;
-    default: return -1;
-    }
+    return MercenaryEquipPolicy::SlotForWear(wear);
 }
 
 // Item stat helpers.  The player equip path (OP_Inv.cpp EquipItemCalcAttackPower)
@@ -651,18 +642,9 @@ MercEquipDamage MercEquipDamageOf(CItem *t)
 {
     MercEquipDamage d; d.total = 0; d.random = 0;
     if (!t) return d;
-    int dmg = t->GetDamage();
-    if (dmg > 100000000)
-    {
-        dmg %= 100000000;
-        d.total = -(dmg / 10000);
-        d.random = -(dmg % 10000);
-    }
-    else if (dmg > 0)
-    {
-        d.total = dmg / 10000;
-        d.random = dmg % 10000;
-    }
+    const MercenaryEquipPolicy::Damage pd = MercenaryEquipPolicy::DecodeDamage(t->GetDamage());
+    d.total = pd.total;
+    d.random = pd.random;
     return d;
 }
 
@@ -863,7 +845,7 @@ bool MercEquipValidateItem(const ItemAttr &item, const MercRow &row, int &wearSl
     if (item.item_no <= 0) { reason = "empty_bag"; msg = "背包格为空。"; return false; }
     const int type = item.item_no / 1000;
     CItem *t = ItemUnit(item.item_no);
-    if (!t || type < 6 || type > 10 || type == 7)
+    if (!t || !MercenaryEquipPolicy::IsTransferableItemType(type))
     {
         // 6 weapon, 8 armor, 9 accessory, 10 wearable etc.  Type 7 (disposable/
         // arrows) is stack-count based and eqN is an id only -> reject safely.
@@ -933,10 +915,7 @@ void MercEquipApplyHpCap(OwnerState &st, int oldMax, int newMax, int oldEntHp, i
         CHARLIST *n = &NPCList[st.npcId];
         if (MercenaryIsEntity(n) && n->bAlive == ALIVE_)
         {
-            const int cur = oldEntHp;
-            int hp = cur + (newMax - oldEntMax);
-            if (hp < 1) hp = 1;
-            if (hp > newMax) hp = newMax;
+            const int hp = MercenaryEquipPolicy::ApplyHpCap(oldEntHp, oldEntMax, newMax);
             n->HpMax = newMax;
             n->Hp = hp;
             st.row.hp = hp;
@@ -944,9 +923,7 @@ void MercEquipApplyHpCap(OwnerState &st, int oldMax, int newMax, int oldEntHp, i
             return;
         }
     }
-    int hp = st.row.hp + (newMax - oldMax);
-    if (hp < 1) hp = 1;
-    if (hp > newMax) hp = newMax;
+    const int hp = MercenaryEquipPolicy::ApplyHpCap(st.row.hp, oldMax, newMax);
     st.row.hp = hp;
     st.dirty = true;
 }
@@ -1026,18 +1003,15 @@ bool MercEquipFromBag(int cn, OwnerState &st, int p1, int p2, int p3, int reqSlo
     ItemAttr src = ch->inv[p1][p2][p3];
     int wearSlot = -1;
     if (!MercEquipValidateItem(src, st.row, wearSlot, reason, msg)) return false;
-    const bool accessory = (ItemUnit(src.item_no) && ItemUnit(src.item_no)->GetWearAble() == 8);
-    int slot = wearSlot;
-    if (reqSlot >= 0)
+    int slot = -1;
+    if (!MercenaryEquipPolicy::ResolveTargetSlot(wearSlot, reqSlot, st.row.eq[6] != 0, st.row.eq[7] != 0, slot))
     {
-        if (accessory) { if (reqSlot != 6 && reqSlot != 7) { reason = "slot_mismatch"; msg = "饰品只能放入饰品1或饰品2槽。"; return false; } slot = reqSlot; }
-        else if (reqSlot != wearSlot) { reason = "slot_mismatch"; msg = std::string("装备类型不符：该物品只能放入「") + kMercEquipSlotNames[wearSlot] + "」槽。"; return false; }
-    }
-    else if (accessory)
-    {
-        if (st.row.eq[6] == 0) slot = 6;
-        else if (st.row.eq[7] == 0) slot = 7;
-        else slot = 6; // both occupied: replace eq7 (swap returns old item to the bag cell)
+        reason = "slot_mismatch";
+        if (MercenaryEquipPolicy::IsAccessoryWear(ItemUnit(src.item_no) ? ItemUnit(src.item_no)->GetWearAble() : -1))
+            msg = "饰品只能放入饰品1或饰品2槽。";
+        else
+            msg = std::string("装备类型不符：该物品只能放入「") + kMercEquipSlotNames[wearSlot] + "」槽。";
+        return false;
     }
     CItem *newItem = ItemUnit(src.item_no);
     // Existing player rule: two-hand weapon and offhand cannot coexist.
@@ -1062,6 +1036,15 @@ bool MercEquipFromBag(int cn, OwnerState &st, int p1, int p2, int p3, int reqSlo
 
     // Snapshot everything needed for exact rollback.
     const MercRow oldRow = st.row;
+    // Same item id + byte-identical attributes is already in the slot: the swap
+    // would leave eq1..eq8 and the bag blob unchanged, so the single UPDATE would
+    // affect 0 rows (a false "save failed").  Nothing to persist: report success.
+    if (oldRow.eq[slot] == src.item_no && memcmp(&oldAttr, &src, sizeof(ItemAttr)) == 0)
+    {
+        reason = "ok";
+        msg = std::string("该装备已在佣兵「") + kMercEquipSlotNames[slot] + "」槽中，无需更换。";
+        return true;
+    }
     const int oldMax = MaxHpFor(oldRow);
     int oldEntHp = 0, oldEntMax = 0;
     bool entAlive = false;
@@ -1163,14 +1146,12 @@ bool MercEquipUnequip(int cn, OwnerState &st, int slot, int preferPage,
     }
     else
     {
-        const int firstPage = (preferPage >= 0 && preferPage <= 2) ? preferPage : 0;
-        for (int k = 0; k < 3 && bp1 < 0; ++k)
-        {
-            const int a = (firstPage + k) % 3;
-            for (int b = 0; b < 3 && bp1 < 0; ++b)
+        bool occupied[3][3][8];
+        for (int a = 0; a < 3; ++a)
+            for (int b = 0; b < 3; ++b)
                 for (int c = 0; c < 8; ++c)
-                    if (!ch->inv[a][b][c].item_no) { bp1 = a; bp2 = b; bp3 = c; break; }
-        }
+                    occupied[a][b][c] = (ch->inv[a][b][c].item_no != 0);
+        MercenaryEquipPolicy::FindEmptyBagCell(occupied, preferPage, bp1, bp2, bp3);
     }
     if (bp1 < 0)
     {
@@ -1240,26 +1221,12 @@ bool MercEquipUnequip(int cn, OwnerState &st, int slot, int preferPage,
 //   page=<0..2>             (optional preferred bag page for auto-unequip)
 bool ParseBagCellToken(const std::string &rest, int &p1, int &p2, int &p3)
 {
-    p1 = p2 = p3 = -1;
-    std::istringstream rs(rest);
-    std::string tok;
-    while (rs >> tok)
-    {
-        if (tok.compare(0, 4, "bag=") != 0) continue;
-        int a = -1, b = -1, c = -1;
-        if (sscanf(tok.c_str() + 4, "%d,%d,%d", &a, &b, &c) == 3) { p1 = a; p2 = b; p3 = c; return true; }
-    }
-    return false;
+    return MercenaryEquipPolicy::ParseBagToken(rest, p1, p2, p3);
 }
 
 int ParseKeyIntToken(const std::string &rest, const char *key, int defVal)
 {
-    const std::string k = std::string(key) + "=";
-    std::istringstream rs(rest);
-    std::string tok;
-    while (rs >> tok)
-        if (tok.compare(0, k.size(), k) == 0) return atoi(tok.c_str() + k.size());
-    return defVal;
+    return MercenaryEquipPolicy::ParseKeyInt(rest, key, defVal);
 }
 
 long long NeedExpFor(int level)

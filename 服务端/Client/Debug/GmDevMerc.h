@@ -52,8 +52,15 @@ int GmDevMercOwnerMode();
 // inventory cell (page/row/col = InvItemAttr p1,p2,p3).  Sends
 // "EQUIP bag=<page>,<row>,<col>"; always consumes the gesture (returns true).
 bool GmDevMercEquipFromBag(int page, int row, int col);
+// Sends "EQUIP bag=<page>,<row>,<col> slot=<eqSlot1>" (explicit target slot,
+// eqSlot1 = 1..8).  For drag/click UIs that pick a specific accessory slot.
+// Returns false when the arguments are invalid (nothing is sent).
+bool GmDevMercEquipToSlot(int page, int row, int col, int eqSlot1);
 // Sends "UNEQUIP slot=<eqSlot1> [page=<page>]" (eqSlot1 = 1..8 = eq1..eq8).
 void GmDevMercUnequipSlot(int eqSlot1, int page);
+// Sends "UNEQUIP slot=<eqSlot1> bag=<page>,<row>,<col>" (explicit empty
+// destination cell).  Returns false when the arguments are invalid.
+bool GmDevMercUnequipToBag(int eqSlot1, int page, int row, int col);
 // Legal equip-slot bitmask (bit0..bit7 = eq1..eq8) for a client-side item id,
 // for drag/click slot highlighting; 0 = not a transferable equipment item.
 int GmDevMercEquipSlotMaskForItem(int itemNo);
