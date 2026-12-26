@@ -23,6 +23,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include <map>
 #include "GmDevMerc.h"
 #include "GmDevClient.h"
 #include "GmDevConfig.h"
@@ -77,12 +78,20 @@ const char *kBardesc[5] = {
 
 const char *kEqNames[8] = {"武器", "副手", "头盔", "铠甲", "项链", "鞋子", "饰品1", "饰品2"};
 
+// task-129: one saved (archived) class record, sent by DETAIL as
+// saved=class,level,exp,eqCount,hp;...  Skills are derived from the level.
+struct SavedMerc
+{
+    int cls = 0, lv = 0, exp = 0, eqCount = 0, hp = 0;
+};
+
 struct MercDetail
 {
     bool have = false;
     int cls = 0, lv = 0, exp = 0, need = 0, hp = 0, maxhp = 0, energy = 100, ownerCharId = 0;
     std::string name, state, mode;
     int eq[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    std::map<int, SavedMerc> saved; // task-129: archived class records (excluding the active row)
 };
 
 enum
@@ -221,8 +230,59 @@ void ParseDetail(const std::string &payload)
         else if (k == "eq") sscanf(v.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d",
                                    &g_d.eq[0], &g_d.eq[1], &g_d.eq[2], &g_d.eq[3],
                                    &g_d.eq[4], &g_d.eq[5], &g_d.eq[6], &g_d.eq[7]);
+        else if (k == "saved")
+        {
+            // task-129: "class,level,exp,equipCount,hp;..." (archived classes).
+            size_t p = 0;
+            while (p < v.size())
+            {
+                size_t semi = v.find(';', p);
+                std::string item = v.substr(p, (semi == std::string::npos) ? std::string::npos : semi - p);
+                p = (semi == std::string::npos) ? v.size() : semi + 1;
+                SavedMerc sm;
+                if (sscanf(item.c_str(), "%d,%d,%d,%d,%d", &sm.cls, &sm.lv, &sm.exp, &sm.eqCount, &sm.hp) == 5
+                    && sm.cls >= 1 && sm.cls <= 4)
+                    g_d.saved[sm.cls] = sm;
+            }
+        }
     }
     g_d.have = !g_d.name.empty() || g_d.cls > 0;
+}
+
+const SavedMerc *SavedOf(int cls)
+{
+    std::map<int, SavedMerc>::const_iterator it = g_d.saved.find(cls);
+    return (it == g_d.saved.end()) ? NULL : &it->second;
+}
+
+int SkillCountForLv(int lv)
+{
+    const int unlock[5] = {20, 40, 60, 80, 100};
+    int n = 0;
+    for (int i = 0; i < 5; ++i) if (lv >= unlock[i]) ++n;
+    return n;
+}
+
+// "Lv.20 · 经验 350 · 技能 1/5 · 装备 1/8" -- saved growth summary.
+std::string SavedDetailText(const SavedMerc &s)
+{
+    char buf[220];
+    snprintf(buf, sizeof(buf), "Lv.%d · 经验 %d · 技能 %d/5 · 装备 %d/8", s.lv, s.exp, SkillCountForLv(s.lv), s.eqCount);
+    return buf;
+}
+
+std::string SavedAllSummary()
+{
+    std::string out;
+    for (std::map<int, SavedMerc>::const_iterator it = g_d.saved.begin(); it != g_d.saved.end(); ++it)
+    {
+        const SavedMerc &s = it->second;
+        if (s.cls < 1 || s.cls > 4) continue;
+        char buf[80];
+        snprintf(buf, sizeof(buf), "%s%s Lv.%d", out.empty() ? "" : " · ", kClasses[s.cls].cn, s.lv);
+        out += buf;
+    }
+    return out;
 }
 
 std::string LocalizeMercErr(const std::string &raw);
@@ -280,7 +340,9 @@ std::string LocalizeMercErr(const std::string &raw)
     if (raw.find("too far from hospital NPC") != std::string::npos)
         return "距离医院太远：请走近医院治疗师（#79）后再治疗或复活。";
     if (raw.find("already hired") != std::string::npos)
-        return "每名角色同时只能拥有 1 名佣兵；如需更换职业请先解雇。";
+        return "该职业已是当前出战佣兵；直接选择其他职业即可自动替换（旧进度保留）。";
+    if (raw.find("multi-class migration") != std::string::npos)
+        return "数据库尚未执行佣兵多职业归档迁移：当前佣兵未改动，请联系管理员执行 mercenary-schema.sql。";
     if (raw.find("is dead; /merc revive") != std::string::npos || raw.find("is dead; use revive") != std::string::npos)
         return "佣兵已阵亡：请先到医院复活（等级/经验/技能/装备都会保留）。";
     if (raw.find("is not dead") != std::string::npos)
@@ -308,6 +370,12 @@ std::string LocalizeMercOk(const std::string &raw)
 {
     if (raw.compare(0, 6, "hired ") == 0)
         return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+    if (raw.compare(0, 9, "replaced ") == 0)
+        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度已完整归档保留，重雇旧职业会自动恢复。";
+    if (raw.compare(0, 9, "restored ") == 0)
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留。";
+    if (raw.compare(0, 15, "already active ") == 0)
+        return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
     if (raw.compare(0, 8, "revived ") == 0)
         return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
     if (raw.compare(0, 7, "healed ") == 0)
@@ -362,7 +430,16 @@ void BuildButtons(std::vector<Button> &out)
     out.push_back(b);
 
     b = Button(); b.x = kLeftX; b.y = 620; b.w = 236; b.h = 34; b.act = A_HIRE; b.active = true;
-    b.label = std::string("雇佣所选职业：") + kClasses[g_selectedClass].cn + "（GM·无距离）";
+    {
+        const int sc = g_selectedClass;
+        const SavedMerc *sv = (g_d.have && g_d.cls == sc) ? NULL : SavedOf(sc);
+        if (g_d.have && g_d.state == "dead") { b.label = "阵亡中：先复活或解雇"; b.disabled = true; }
+        else if (g_d.have && g_d.cls == sc) { b.label = std::string("当前已出战：") + kClasses[sc].cn + "（进度保留）"; b.disabled = true; }
+        else if (g_d.have && sv) b.label = std::string("替换恢复：") + kClasses[sc].cn + " Lv." + std::to_string(sv->lv) + "（GM）";
+        else if (g_d.have) b.label = std::string("替换雇佣：") + kClasses[sc].cn + "（GM·无距离）";
+        else if (sv) b.label = std::string("恢复雇佣：") + kClasses[sc].cn + " Lv." + std::to_string(sv->lv) + "（GM）";
+        else b.label = std::string("雇佣所选职业：") + kClasses[sc].cn + "（GM·无距离）";
+    }
     out.push_back(b);
 
     if (g_d.have)
@@ -681,9 +758,13 @@ void BuildClassButtons(std::vector<Button> &out)
     const ClassUi &c = kClasses[cls];
     Button b = Button();
     b.x = kCwX + 34; b.y = kCwY + 486; b.w = 330; b.h = 42; b.act = A_HIRE; b.primary = true;
+    const bool isCurClass = g_d.have && g_d.cls == cls;
+    const SavedMerc *sv = isCurClass ? NULL : SavedOf(cls);
     if (g_d.have && g_d.state == "dead") { b.label = "佣兵阵亡：请先到医院复活"; b.disabled = true; }
-    else if (g_d.have && g_d.cls == cls && g_d.state == "active") { b.label = std::string("已雇佣 ") + c.cn + " 佣兵"; b.disabled = true; }
-    else if (g_d.have) { b.label = "已有佣兵（每角色限 1 名）"; b.disabled = true; }
+    else if (isCurClass && g_d.state == "active") { b.label = std::string("已雇佣 ") + c.cn + " 佣兵（当前出战）"; b.disabled = true; }
+    else if (g_d.have && sv) { b.label = std::string("替换当前佣兵 · 恢复 ") + c.cn + " Lv." + std::to_string(sv->lv); }
+    else if (g_d.have) { b.label = std::string("替换当前佣兵 · 新雇 ") + c.cn; }
+    else if (sv) { b.label = std::string("重新雇佣 ") + c.cn + "（恢复 Lv." + std::to_string(sv->lv) + "）"; }
     else { b.label = std::string("雇佣 ") + c.cn + " 佣兵（免费）"; }
     out.push_back(b);
     b = Button(); b.x = kCwX + kCwW - 166; b.y = kCwY + 486; b.w = 132; b.h = 42; b.act = A_CLOSE; b.label = "关闭";
@@ -734,7 +815,17 @@ void RenderClass()
     // identity block
     DrawMedallionL(hdc, view, x + 76, y + 108, 42, kEmblems[cls]);
     TextFontL(hdc, view, x + 136, y + 72, std::string(c.cn) + "佣兵", cGold, g_fontTitle);
-    TextFontL(hdc, view, x + 138, y + 106, std::string("职业定位：") + c.role + "  ·  初始 Lv.1", cText, g_fontBold);
+    const SavedMerc *sv = SavedOf(cls);
+    {
+        char ibuf[260];
+        if (g_d.have && g_d.cls == cls)
+            snprintf(ibuf, sizeof(ibuf), "职业定位：%s  ·  当前出战 Lv.%d", c.role, g_d.lv);
+        else if (sv)
+            snprintf(ibuf, sizeof(ibuf), "职业定位：%s  ·  已保存 Lv.%d（重雇恢复）", c.role, sv->lv);
+        else
+            snprintf(ibuf, sizeof(ibuf), "职业定位：%s  ·  初始 Lv.1", c.role);
+        TextFontL(hdc, view, x + 138, y + 106, ibuf, cText, g_fontBold);
+    }
     TextFontL(hdc, view, x + 138, y + 128, "独酌酒吧 · 佣兵契约  ·  雇佣费用 0 金币", cMuted, g_fontSmall);
     TextFontL(hdc, view, x + 36, y + 174, kBardesc[cls], cText, g_fontNormal);
     DividerL(view, x + 34, y + 204, w - 68);
@@ -757,8 +848,20 @@ void RenderClass()
     if (!g_d.have)
     {
         TextFontL(hdc, view, x + 40, y + 420, "尚未雇佣佣兵。", cText, g_fontBold);
-        TextFontL(hdc, view, x + 40, y + 444, "点击下方「雇佣」即可签约；站在酒吧附近才能雇佣成功。", cMuted, g_fontNormal);
-        TextFontL(hdc, view, x + 40, y + 466, "每名角色同时只能拥有 1 名佣兵；曾雇佣同职业时，重雇将恢复原有等级/经验/技能/装备。", cMuted, g_fontSmall);
+        if (sv)
+        {
+            TextFontL(hdc, view, x + 40, y + 444, "该职业已保存进度：" + SavedDetailText(*sv), cGold, g_fontBold);
+            TextFontL(hdc, view, x + 40, y + 466, "重雇将恢复此前等级/经验/技能/装备；站在酒吧附近点击下方「重新雇佣」即可。", cMuted, g_fontSmall);
+        }
+        else
+        {
+            TextFontL(hdc, view, x + 40, y + 444, "点击下方「雇佣」即可签约；站在酒吧附近才能雇佣成功。", cMuted, g_fontNormal);
+            const std::string other = SavedAllSummary();
+            if (!other.empty())
+                TextFontL(hdc, view, x + 40, y + 466, "已保存其他职业：" + other, cMuted, g_fontSmall);
+            else
+                TextFontL(hdc, view, x + 40, y + 466, "每名角色同时只能拥有 1 名佣兵；重雇旧职业将恢复其等级/经验/技能/装备。", cMuted, g_fontSmall);
+        }
     }
     else
     {
@@ -770,13 +873,29 @@ void RenderClass()
         snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
         TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
         if (g_d.have && g_d.cls == cls && g_d.state == "active")
+        {
             TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手」间切换。", cGreen, g_fontSmall);
+            const std::string other = SavedAllSummary();
+            if (!other.empty())
+                TextFontL(hdc, view, x + 40, y + 490, "已保存其他职业：" + other + "（重雇自动恢复）", cMuted, g_fontSmall);
+            else
+                TextFontL(hdc, view, x + 40, y + 490, "切换其他职业会自动替换当前佣兵；旧佣兵进度完整保留，可随时重雇恢复。", cMuted, g_fontSmall);
+        }
         else if (g_d.state == "dead")
-            TextFontL(hdc, view, x + 40, y + 470, "佣兵已阵亡：请到医院（#79）复活；或解雇后重新雇佣。", cRed, g_fontSmall);
+        {
+            TextFontL(hdc, view, x + 40, y + 470, "佣兵已阵亡：请到医院（#79）复活；复活后即可切换其他职业。", cRed, g_fontSmall);
+            TextFontL(hdc, view, x + 40, y + 490, "阵亡期间不能自动替换；也可在 GM 面板解雇（档案保留）后再雇佣。", cMuted, g_fontSmall);
+        }
         else
-            TextFontL(hdc, view, x + 40, y + 470, "你当前拥有其他职业的佣兵；每名角色同时只能拥有 1 名。", cMuted, g_fontSmall);
-        if (g_d.cls != cls)
-            TextFontL(hdc, view, x + 40, y + 490, "更换职业会重置新佣兵的等级/成长；如需保留请先解雇再重雇同职业。", cMuted, g_fontSmall);
+        {
+            snprintf(buf, sizeof(buf), "雇佣将自动替换当前佣兵（%s Lv.%d）；其等级/经验/技能/装备/HP 完整保留。",
+                     kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
+            TextFontL(hdc, view, x + 40, y + 470, buf, cGold, g_fontSmall);
+            if (sv)
+                TextFontL(hdc, view, x + 40, y + 490, "该职业已保存 " + SavedDetailText(*sv) + "，重雇自动恢复。", cGreen, g_fontSmall);
+            else
+                TextFontL(hdc, view, x + 40, y + 490, "该职业尚未雇佣：将新建 Lv.1 佣兵；已保存的其他职业档案不受影响。", cMuted, g_fontSmall);
+        }
     }
 
     // status + buttons
@@ -945,7 +1064,19 @@ void Render()
             TextL(hdc, view, kLeftX + 12, y + 80, std::string("当前佣兵：") + c.cn + "  Lv." + std::to_string(g_d.lv) +
                    (g_d.state == "dead" ? "（已阵亡）" : "（存活）"), cGreen, false);
         else
-            TextL(hdc, view, kLeftX + 12, y + 80, "点击此卡选择职业", cMuted, false);
+        {
+            const SavedMerc *sv = SavedOf(i);
+            if (sv)
+            {
+                snprintf(sbuf, sizeof(sbuf), "已保存 Lv.%d · 经验%d · 技能%d/5 · 装备%d/8（重雇恢复）",
+                         sv->lv, sv->exp, SkillCountForLv(sv->lv), sv->eqCount);
+                TextL(hdc, view, kLeftX + 12, y + 80, sbuf, cGreen, false);
+            }
+            else
+            {
+                TextL(hdc, view, kLeftX + 12, y + 80, "点击此卡选择职业（尚无保存进度）", cMuted, false);
+            }
+        }
     }
 
     // ---------- right: mercenary panel + hospital ----------
@@ -953,11 +1084,20 @@ void Render()
     if (!g_d.have)
     {
         TextL(hdc, view, kRightX, 108, "尚未雇佣佣兵。", cText, true);
-        TextL(hdc, view, kRightX, 136, "① 在左侧点选职业，再点「雇佣所选职业」；需站在酒吧 NPC 附近。", cText, false);
-        TextL(hdc, view, kRightX, 160, "② 每角色同时只能有 1 个佣兵；已阵亡未复活也占名额。", cText, false);
+        TextL(hdc, view, kRightX, 136, "① 在左侧点选职业，再点「雇佣」；需站在酒吧 NPC 附近。", cText, false);
+        TextL(hdc, view, kRightX, 160, "② 每角色同时只能有 1 个出战佣兵；雇佣其他职业会自动替换并完整保留旧档案。", cText, false);
         TextL(hdc, view, kRightX, 184, "③ 阵亡后到医院 NPC（#79）附近，在本面板复活。", cText, false);
-        TextL(hdc, view, kRightX, 208, "聊天命令：/merc hire|status|dismiss|revive|follow|hold|stop", cMuted, false);
-        TextL(hdc, view, kRightX, 232, "本面板只读展示；所有操作由服务端校验后生效。", cMuted, false);
+        const std::string svAll = SavedAllSummary();
+        if (!svAll.empty())
+        {
+            TextL(hdc, view, kRightX, 208, "已保存档案：" + svAll + "（选择对应职业后点「雇佣」即可恢复）", cGreen, false);
+            TextL(hdc, view, kRightX, 232, "恢复会带回该职业的 Lv / 经验 / 技能 / 装备；其他已保存职业继续保留。", cMuted, false);
+        }
+        else
+        {
+            TextL(hdc, view, kRightX, 208, "聊天命令：/merc hire|status|dismiss|revive|follow|hold|stop", cMuted, false);
+            TextL(hdc, view, kRightX, 232, "本面板只读展示；所有操作由服务端校验后生效。", cMuted, false);
+        }
     }
     else
     {
@@ -1023,8 +1163,12 @@ void Render()
     else if (g_d.have)
     {
         TextL(hdc, view, kRightX, 508, "佣兵存活，无需复活。", cText, false);
-        TextL(hdc, view, kRightX, 530, "阵亡后在此复活；阵亡期间仍占用唯一名额。", cMuted, false);
-        TextL(hdc, view, kRightX, 552, "M1 说明：精力每秒 +5；冷却/消耗/效果见技能行与 [Merc] 提示。", cMuted, false);
+        TextL(hdc, view, kRightX, 530, "切换职业：左侧选卡→点「替换恢复/替换雇佣」；当前佣兵自动归档保留。", cMuted, false);
+        const std::string svAll = SavedAllSummary();
+        if (!svAll.empty())
+            TextL(hdc, view, kRightX, 552, "已保存其他职业：" + svAll + "（重雇自动恢复等级/经验/技能/装备）", cGreen, false);
+        else
+            TextL(hdc, view, kRightX, 552, "M1 说明：精力每秒 +5；冷却/消耗/效果见技能行与 [Merc] 提示。", cMuted, false);
     }
     else
     {
@@ -1068,9 +1212,10 @@ void GmDevMercOpen()
     Refresh(false);
     RefreshPlayer(false);
     if (g_d.have)
-        SetStatus("GM 面板：%s Lv.%d；可切换模式/解雇；阵亡请到医院复活（GM 操作无距离限制）。", kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
+        SetStatus("GM 面板：当前 %s Lv.%d；左侧选其他职业点「替换雇佣」会自动替换并保留旧档案，重雇即恢复。",
+                  kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
     else
-        SetStatus("GM 面板：选择职业后「雇佣」走 force，无距离限制；普通玩家请点击酒吧的独酌佣兵。");
+        SetStatus("GM 面板：选择职业后「雇佣」走 force，无距离限制；已有保存进度会直接恢复。");
     g_lastRefresh = timeGetTime();
 }
 
@@ -1090,7 +1235,17 @@ void GmDevMercOpenClass(int cls)
     EnsureFonts(720);
     Refresh(false);
     RefreshPlayer(false);
-    SetStatus("与「独酌·%s」对饮：查看职业特长并雇佣（需在酒吧附近）。", kClasses[cls].cn);
+    if (g_d.have && g_d.cls == cls)
+        SetStatus("「独酌·%s」：该职业佣兵当前正在出战（Lv.%d，进度保留）。", kClasses[cls].cn, g_d.lv);
+    else if (g_d.have && g_d.state == "dead")
+        SetStatus("「独酌·%s」：当前佣兵已阵亡，请先到医院（#79）复活后再切换职业。", kClasses[cls].cn);
+    else if (g_d.have)
+        SetStatus("与「独酌·%s」对饮：雇佣将自动替换当前佣兵（%s Lv.%d），旧佣兵进度完整保留。", kClasses[cls].cn,
+                  kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
+    else if (SavedOf(cls))
+        SetStatus("「独酌·%s」：已保存 Lv.%d 进度，点击「重新雇佣」恢复等级/经验/技能/装备。", kClasses[cls].cn, SavedOf(cls)->lv);
+    else
+        SetStatus("与「独酌·%s」对饮：查看职业特长并雇佣（需在酒吧附近）。", kClasses[cls].cn);
     g_lastRefresh = timeGetTime();
 }
 
@@ -1288,7 +1443,16 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
                 if (InRect(lx, ly, kLeftX, y, kLeftW, kCardH))
                 {
                     g_selectedClass = i;
-                    SetStatus("已选择 %s（%s）。站到酒吧 NPC 附近后点击「雇佣所选职业」。", kClasses[i].cn, kClasses[i].role);
+                    const SavedMerc *sv = (g_d.have && g_d.cls == i) ? NULL : SavedOf(i);
+                    if (g_d.have && g_d.cls != i && g_d.state == "active")
+                    {
+                        const std::string extra = sv ? ("；该职业将恢复已保存 Lv." + std::to_string(sv->lv)) : "";
+                        SetStatus("已选择 %s：点击「替换雇佣」将自动替换当前佣兵并保留其进度%s。", kClasses[i].cn, extra.c_str());
+                    }
+                    else if (sv)
+                        SetStatus("已选择 %s：已保存 Lv.%d 进度，点击雇佣将恢复等级/经验/技能/装备。", kClasses[i].cn, sv->lv);
+                    else
+                        SetStatus("已选择 %s（%s）。站到酒吧 NPC 附近后点击「雇佣所选职业」。", kClasses[i].cn, kClasses[i].role);
                     return true;
                 }
             }

@@ -1,4 +1,4 @@
-// MercenaryManager.cpp -- task-79 first vertical slice.
+﻿// MercenaryManager.cpp -- task-79 first vertical slice.
 // Server-only, isolated-DB oriented.  See MercenaryManager.h header comment.
 #include "..\stdafx.h"
 #include "MercenaryManager.h"
