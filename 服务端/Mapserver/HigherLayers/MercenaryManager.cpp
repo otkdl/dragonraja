@@ -1207,6 +1207,27 @@ std::string MercenaryAdminCommand(const char *args)
         killCharacter(NULL, n);
         return "OK killed npc=" + std::to_string(st->npcId) + " (test death path)";
     }
+    if (cmd == "testhp")
+    {
+        // task-118: admin test helper for deterministic M1 verification.  Sets the
+        // live mercenary entity HP (clamped to the level-derived HpMax) so the
+        // Lv.20 Heal threshold (<70% of the NEW cap) can be tested without waiting
+        // for hundreds of weak monster hits.  Loopback admin-token only; never
+        // reachable from player commands; does not change any production rule.
+        long long hp = 0; iss >> hp;
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE || st->npcId < 0) return "ERR no active mercenary entity";
+        CHARLIST *n = &NPCList[st->npcId];
+        if (!MercenaryIsEntity(n) || n->bAlive != ALIVE_) return "ERR merc entity not alive";
+        const int maxhp = MaxHpFor(st->row);
+        if (hp < 1) hp = 1;
+        if (hp > maxhp) hp = maxhp;
+        n->HpMax = maxhp;
+        n->Hp = (int)hp;
+        st->row.hp = n->Hp;
+        st->dirty = true;
+        Log("test helper: set hp owner=%s npc=%d hp=%d/%d", st->ownerName.c_str(), st->npcId, n->Hp, n->HpMax);
+        return "OK hp=" + std::to_string(n->Hp) + "/" + std::to_string(n->HpMax);
+    }
     if (cmd == "exp")
     {
         long long amt = 0; iss >> amt;
