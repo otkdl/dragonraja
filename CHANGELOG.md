@@ -1,5 +1,23 @@
 # 更新记录
 
+## 2026-12-26（佣兵 V7：V4–V7 累积 — 影子贴脚当前帧 / idle 收敛 / 和平战斗随玩家 / 模板重绘 / 顶栏·F9·自动替换）
+
+- **合并 / 推送**：`feature/merc-art-mirror` **`927adb1`**（含 V4–V7 累积，45 提交 / 253 文件 / +45,039 −5,845）以 `--no-ff` 合并入 `main`，合并提交 **`c7c128a`**（父 `a6264de` × `927adb1`；合并树与 `927adb1` 一致、无冲突）；随后仅追加 docs/配图提交并已推 `otkdl/dragonraja` `main`，GitHub Release `merc-v7`。用户 ODBC 3 脏文件与 `artifacts/` 未提交/未覆盖；未提交构建产物/运行时 raw；未改代码/未部署/未动 DB。备份分支 `backup/main-pre-v7-a6264de`（本地）。
+- **验证口径**：**部分通过（PASS with gaps），无 V7 阻断、不回滚；不是“完整回归通过”**（`D:\BuildTools\qa-batch\REPORT-merc-v7-final.md`）。V7 核心三项 + 顶栏传送首点→F9 跨图/快捷 143,45 + 真实点击 `A→B` 替换/归档 + `die→REVIVE` 实机通过；`B→A`、医院 #79、普通端、run/hurt/bar 新影、follow/按钮审计、Priest/Mage 窗口与 4/4 bust 本轮未验/未复拍。
+- **V7（`927adb1`）**：影子按当前帧原生轮廓绘制、固定右下、贴脚 +24,+10（V6 旧 +38,+33）、50% 暗化；12 个 idle raw 重制（4 职业 × idle1/2/3），原生 `1,2,3,2` 节奏、267ms/姿态、36 帧/5.183s 整体/腿/影位移 0、发顶恒定（无上下弹），胸/臂局部形变 ~1px（部署口径）～±2.4px（QA 口径），观感待看 GIF，`DR_MERC_IDLE_ANIM=0` 可完全静止；和平↔战斗↔PK↔回和平随玩家（`Hero->peacests` 镜像）。
+- **V6**：默认男女素体模板一次重绘（8 方向 × 6 状态，655 PASS）+ ext run/hurt/die1–4（32 raw）；die 修复 `139e84a`（保留尸体、`CON_DEATH`、`MON1_DIE→ST_DIE1..4`、躺地保持至 REVIVE/DISMISS）；2001 风 4 职业 bust（V6 实机 4/4）、bar 2 帧、坐站同尺度。
+- **V5 / V4**：4 职业按男女基底重生成 28 raw（世界身量 76px、酒吧固定单帧）；顶栏 `GM | 传送 | 地图编辑 | 佣兵`；F9 地图传送/跨图重握手/快捷 143,45；动态跟随（按玩家节奏、远离瞬移侧边、不叠）、攻击模式按钮；自动替换/归档保留进度、玩家协议、严格 8 格治疗（#79）。
+- **未验 / 残余**：`B→A` 真实点击未执行（QA 脚本失步；DB Rogue active 为 SQL 环境恢复，非 B→A 验证）；医院 #79、普通客户端实机、run/hurt/bar 新影、follow/不叠/按钮审计、F10/Santa/悬停本轮未验；ext 103/256 格武器/披风侧边截断；战斗行走无独立美术；GM 观察态下佣兵不跟随；重登卡启动 logo（环境，未定位、不归因 `927adb1`，现无客户端）。
+- 完整图文发布说明：[docs/RELEASE-V7.md](docs/RELEASE-V7.md)（16 张实机图/拼图 + 2 个 GIF，逐张注来源与有效性）。
+
+![V6 旧影分离 vs V7 贴脚新影（3× 对照）](docs/images/merc-v7/02-v7-shadow-V6-before-vs-V7-after-3x.png)
+
+![和平→战斗→PK→回和平 4 态（3× 拼图）](docs/images/merc-v7/03-v7-mode-4state-peace-battle-pk-peace-3x.png)
+
+![idle 原生 267ms 节奏 A/B GIF（1:1 裁剪；观感以此为准）](docs/images/merc-v7/17-v7-idle-native-rhythm-A-B-267ms.gif)
+
+![真实点击 A→B 替换后：Warrior 当前出战、Rogue 归档保留进度（V7 QA 实机）](docs/images/merc-v7/15-qa-hire-replace-A-after-warrior-active.png)
+
 ## 2026-12-26（佣兵系统 M1：三合一面板 / 四职业 Lv20 技能 / D1·D2 修复 / DB 迁移）
 
 - **合并/发布**：`release/merc-m1` HEAD **`8f44211`**（= `ae18733` 佣兵 M1 + D1/D2 修复 × main `d2cc8c8` 地图 V3 + 文档，21 提交 / 31 文件 +4054/−21）以 `git merge --ff-only` **fast-forward** 合入 `main`（`d2cc8c8` → `8f44211`，无冲突、未手改代码）；随后仅追加文档收尾 commit，最终 `main` HEAD 见 Handoff §8；已推 `otkdl/dragonraja`，`git ls-remote` 核对一致。用户脏文件（ODBC 3 文件）与 `artifacts/` 未提交/未覆盖/未丢。
