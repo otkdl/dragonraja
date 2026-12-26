@@ -1,0 +1,150 @@
+{
+  "_assets": {
+    "template_male": "1b81e5ac151b40f0b7ca9d3700b0974d",
+    "template_female": "b06368012bb14aa29e913c573f8b122e",
+    "ref_warrior": "d57e31d187f541fca672dd3d52e526d5",
+    "ref_mage": "41accaf323c64cdd9361df0c989056e0",
+    "ref_priest": "c64c61c8d9ff4ad99c1d0f02ff3fde4c",
+    "ref_rogue": "843bd15bd10549b289677cc8690cbb85"
+  },
+  "warrior": {
+    "task_id": "agent_1fc1e272120e40099066e2d8624d527e",
+    "status": "succeeded",
+    "prompt": "You are redrawing ONE complete character sprite template in a single pass (one image).\nImage 1 is an 8-column x 6-row BODY & POSE TEMPLATE made from the game's default character mannequin (neutral grey body). KEEP ITS GRID EXACTLY: 8 columns = the 8 facing directions in this order: front (d0), front-right (d1), right (d2), back-right (d3), back (d4), back-left (d5), left (d6), front-left (d7). 6 rows from top to bottom = (row 1) standing idle, (row 2) walking mid-stride, (row 3) battle-ready stance, (row 4) attack windup, (row 5) attack strike, (row 6) sitting relaxed on a tavern stool. Redraw EVERY ONE of the 48 cells of Image 1: preserve each cell's body placement, facing direction, pose, limb positions, proportions, body scale, ground baseline and spacing as closely as possible; the new character must overlay the mannequin. Do not move, add, remove, mirror, crop or reorder cells. No grid lines, no borders, no text, no labels, no watermark.\nTurn the mannequin into THIS class: a young adult male sellsword with short tousled golden-brown hair and a handsome determined mature face, wearing heavy dark steel plate armour with aged bronze pauldrons and trim, a dark crimson sash and tattered dark-red half-cape, armoured forearms, and a wide steel greatsword with a bronze crossguard held in his hand; steel grey + aged bronze + dark crimson palette. The SAME character in all 48 cells: identical face, hairstyle, armour/costume, colours and weapon in every cell; keep the costume design consistent across all rows and directions. In row 6 the character sits on a simple round three-legged wooden tavern stool (the stool is part of the drawing), both boots visible, holding the class weapon or resting hands naturally, and the seated body keeps the same body scale as the standing rows.\nArt style: match Image 2 (classic 2001 Dragon Raja key art) - beautiful semi-realistic dark-fantasy digital painting, refined handsome/beautiful pretty-realism adult faces, finely detailed armour plates / leather grain / woven cloth, warm ember-orange rim light and cool steel-blue shadows, rich saturated colours, crisp readable silhouette at small size. NOT chibi, NOT cartoon, NOT anime.\nImage 3 is ONLY a costume / character identity reference for this class (same face, hair, costume, colours, weapon); do NOT copy its grid, layout, poses or background - the grid, body, poses and proportions come ONLY from Image 1.\nBackground: flat solid pure chroma green #00FF00 in every cell, completely empty, no gradient, no scenery, no ground shadow, no cast shadow. Each character fully inside its own cell, no overlapping between cells.",
+    "params": {
+      "metadata.resolution": "1k",
+      "size": "1:1"
+    },
+    "inputs": [
+      {
+        "asset_id": "1b81e5ac151b40f0b7ca9d3700b0974d",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "89b5bc003718427999a1f14ccff1c8e5",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "d57e31d187f541fca672dd3d52e526d5",
+        "kind": "image",
+        "role": "reference"
+      }
+    ],
+    "created": 1798281060,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\warrior_once.png",
+    "url": "https://media.seedance.nz/images/1b8a5be043b9449691786696b598b7ba.png",
+    "sha256": "bed63dc154974e10bb5f0684f73bb5adec638fff42cc422f6c4d3f07fc3220e1",
+    "cost": {
+      "display": "¥0.09",
+      "quota": 47250
+    }
+  },
+  "mage": {
+    "task_id": "agent_adbf8b90d1234cd9a5285eb5cebd019a",
+    "status": "succeeded",
+    "prompt": "You are redrawing ONE complete character sprite template in a single pass (one image).\nImage 1 is an 8-column x 6-row BODY & POSE TEMPLATE made from the game's default character mannequin (neutral grey body). KEEP ITS GRID EXACTLY: 8 columns = the 8 facing directions in this order: front (d0), front-right (d1), right (d2), back-right (d3), back (d4), back-left (d5), left (d6), front-left (d7). 6 rows from top to bottom = (row 1) standing idle, (row 2) walking mid-stride, (row 3) battle-ready stance, (row 4) attack windup, (row 5) attack strike, (row 6) sitting relaxed on a tavern stool. Redraw EVERY ONE of the 48 cells of Image 1: preserve each cell's body placement, facing direction, pose, limb positions, proportions, body scale, ground baseline and spacing as closely as possible; the new character must overlay the mannequin. Do not move, add, remove, mirror, crop or reorder cells. No grid lines, no borders, no text, no labels, no watermark.\nTurn the mannequin into THIS class: a tall elegant elven-featured male battle-mage with long flowing silver-white hair and a sharp handsome mature face, wearing earth-bronze scale mail under a weathered bronze-and-olive high-collared travelling robe/cloak with dull gold clasps, an ornate bronze staff crowned with a jagged glowing cold-cyan crystal held in his hand, a faint cold blue arcane glow around the free hand; bronze + earthy olive + cold cyan palette. The SAME character in all 48 cells: identical face, hairstyle, armour/costume, colours and weapon in every cell; keep the costume design consistent across all rows and directions. In row 6 the character sits on a simple round three-legged wooden tavern stool (the stool is part of the drawing), both boots visible, holding the class weapon or resting hands naturally, and the seated body keeps the same body scale as the standing rows.\nArt style: match Image 2 (classic 2001 Dragon Raja key art) - beautiful semi-realistic dark-fantasy digital painting, refined handsome/beautiful pretty-realism adult faces, finely detailed armour plates / leather grain / woven cloth, warm ember-orange rim light and cool steel-blue shadows, rich saturated colours, crisp readable silhouette at small size. NOT chibi, NOT cartoon, NOT anime.\nImage 3 is ONLY a costume / character identity reference for this class (same face, hair, costume, colours, weapon); do NOT copy its grid, layout, poses or background - the grid, body, poses and proportions come ONLY from Image 1.\nBackground: flat solid pure chroma green #00FF00 in every cell, completely empty, no gradient, no scenery, no ground shadow, no cast shadow. Each character fully inside its own cell, no overlapping between cells.",
+    "params": {
+      "metadata.resolution": "1k",
+      "size": "1:1"
+    },
+    "inputs": [
+      {
+        "asset_id": "1b81e5ac151b40f0b7ca9d3700b0974d",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "89b5bc003718427999a1f14ccff1c8e5",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "41accaf323c64cdd9361df0c989056e0",
+        "kind": "image",
+        "role": "reference"
+      }
+    ],
+    "created": 1798281063,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\mage_once.png",
+    "url": "https://media.seedance.nz/images/49a6d573bee6438498acb3bc062f126e.png",
+    "sha256": "0a2481d6fe3b04b74f9def14e74ed8922f2cfdfdf28e7ba01d638228a4ee6877",
+    "cost": {
+      "display": "¥0.09",
+      "quota": 47250
+    }
+  },
+  "priest": {
+    "task_id": "agent_e7fdfa2a185a4ed5aab09ac712a8cc45",
+    "status": "succeeded",
+    "prompt": "You are redrawing ONE complete character sprite template in a single pass (one image).\nImage 1 is an 8-column x 6-row BODY & POSE TEMPLATE made from the game's default character mannequin (neutral grey body). KEEP ITS GRID EXACTLY: 8 columns = the 8 facing directions in this order: front (d0), front-right (d1), right (d2), back-right (d3), back (d4), back-left (d5), left (d6), front-left (d7). 6 rows from top to bottom = (row 1) standing idle, (row 2) walking mid-stride, (row 3) battle-ready stance, (row 4) attack windup, (row 5) attack strike, (row 6) sitting relaxed on a tavern stool. Redraw EVERY ONE of the 48 cells of Image 1: preserve each cell's body placement, facing direction, pose, limb positions, proportions, body scale, ground baseline and spacing as closely as possible; the new character must overlay the mannequin. Do not move, add, remove, mirror, crop or reorder cells. No grid lines, no borders, no text, no labels, no watermark.\nTurn the mannequin into THIS class: a serene adult human priestess with dark brown hair under a deep forest-green hood, a gentle beautiful mature face, wearing a flowing ivory-white linen robe with olive-green and antique-gold embroidery, a moss-green hooded mantle over her shoulders, a dull gold pectoral pendant and a leather belt, holding a slender bronze holy staff crowned with a pale-gold lotus lantern in her hand (no halo, no wings); ivory + forest olive + pale antique gold palette. The SAME character in all 48 cells: identical face, hairstyle, armour/costume, colours and weapon in every cell; keep the costume design consistent across all rows and directions. In row 6 the character sits on a simple round three-legged wooden tavern stool (the stool is part of the drawing), both boots visible, holding the class weapon or resting hands naturally, and the seated body keeps the same body scale as the standing rows.\nArt style: match Image 2 (classic 2001 Dragon Raja key art) - beautiful semi-realistic dark-fantasy digital painting, refined handsome/beautiful pretty-realism adult faces, finely detailed armour plates / leather grain / woven cloth, warm ember-orange rim light and cool steel-blue shadows, rich saturated colours, crisp readable silhouette at small size. NOT chibi, NOT cartoon, NOT anime.\nImage 3 is ONLY a costume / character identity reference for this class (same face, hair, costume, colours, weapon); do NOT copy its grid, layout, poses or background - the grid, body, poses and proportions come ONLY from Image 1.\nBackground: flat solid pure chroma green #00FF00 in every cell, completely empty, no gradient, no scenery, no ground shadow, no cast shadow. Each character fully inside its own cell, no overlapping between cells.",
+    "params": {
+      "metadata.resolution": "1k",
+      "size": "1:1"
+    },
+    "inputs": [
+      {
+        "asset_id": "b06368012bb14aa29e913c573f8b122e",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "89b5bc003718427999a1f14ccff1c8e5",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "c64c61c8d9ff4ad99c1d0f02ff3fde4c",
+        "kind": "image",
+        "role": "reference"
+      }
+    ],
+    "created": 1798281066,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\priest_once.png",
+    "url": "https://media.seedance.nz/images/b436ef8dfb0d4ea3bec4019d73da8436.png",
+    "sha256": "3c29a802e91a5ba971e3247984d1d1ace6ec1bc438f75a82aeb9f7c5bb19fcbb",
+    "cost": {
+      "display": "¥0.09",
+      "quota": 47250
+    }
+  },
+  "rogue": {
+    "task_id": "agent_68f59480f50e404ea8cf594ca679fc80",
+    "status": "succeeded",
+    "prompt": "You are redrawing ONE complete character sprite template in a single pass (one image).\nImage 1 is an 8-column x 6-row BODY & POSE TEMPLATE made from the game's default character mannequin (neutral grey body). KEEP ITS GRID EXACTLY: 8 columns = the 8 facing directions in this order: front (d0), front-right (d1), right (d2), back-right (d3), back (d4), back-left (d5), left (d6), front-left (d7). 6 rows from top to bottom = (row 1) standing idle, (row 2) walking mid-stride, (row 3) battle-ready stance, (row 4) attack windup, (row 5) attack strike, (row 6) sitting relaxed on a tavern stool. Redraw EVERY ONE of the 48 cells of Image 1: preserve each cell's body placement, facing direction, pose, limb positions, proportions, body scale, ground baseline and spacing as closely as possible; the new character must overlay the mannequin. Do not move, add, remove, mirror, crop or reorder cells. No grid lines, no borders, no text, no labels, no watermark.\nTurn the mannequin into THIS class: a slender adult female thief with long straight silver-white hair and a cool beautiful mature face, wearing a fitted black leather corset and black leather trousers with straps, an open burnt-orange suede short jacket with rolled sleeves, black leather gloves and high boots, a dark leather hood/cowl at her back, and a pair of narrow curved steel daggers (one in each hand); black leather + burnt ember-orange + silver steel palette. The SAME character in all 48 cells: identical face, hairstyle, armour/costume, colours and weapon in every cell; keep the costume design consistent across all rows and directions. In row 6 the character sits on a simple round three-legged wooden tavern stool (the stool is part of the drawing), both boots visible, holding the class weapon or resting hands naturally, and the seated body keeps the same body scale as the standing rows.\nArt style: match Image 2 (classic 2001 Dragon Raja key art) - beautiful semi-realistic dark-fantasy digital painting, refined handsome/beautiful pretty-realism adult faces, finely detailed armour plates / leather grain / woven cloth, warm ember-orange rim light and cool steel-blue shadows, rich saturated colours, crisp readable silhouette at small size. NOT chibi, NOT cartoon, NOT anime.\nImage 3 is ONLY a costume / character identity reference for this class (same face, hair, costume, colours, weapon); do NOT copy its grid, layout, poses or background - the grid, body, poses and proportions come ONLY from Image 1.\nBackground: flat solid pure chroma green #00FF00 in every cell, completely empty, no gradient, no scenery, no ground shadow, no cast shadow. Each character fully inside its own cell, no overlapping between cells.",
+    "params": {
+      "metadata.resolution": "1k",
+      "size": "1:1"
+    },
+    "inputs": [
+      {
+        "asset_id": "b06368012bb14aa29e913c573f8b122e",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "89b5bc003718427999a1f14ccff1c8e5",
+        "kind": "image",
+        "role": "reference"
+      },
+      {
+        "asset_id": "843bd15bd10549b289677cc8690cbb85",
+        "kind": "image",
+        "role": "reference"
+      }
+    ],
+    "created": 1798281068,
+    "done": true,
+    "file": "D:\\BuildTools\\merc-art-template-assets\\seeds\\rogue_once.png",
+    "url": "https://media.seedance.nz/images/3491c814db5e49fba941696ca1c1b527.png",
+    "sha256": "a32f7b09ef4f55775ded05d8a4fe1aca54c318e1c1bb956bf7ce612b025aec9a",
+    "cost": {
+      "display": "¥0.09",
+      "quota": 47250
+    }
+  }
+}

@@ -1,0 +1,1386 @@
+{
+ "pass": 571,
+ "fail": 0,
+ "fails": [],
+ "edge_max": {
+  "idle": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "walk": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "battle": {
+   "L": 23,
+   "R": 69,
+   "T": 0,
+   "B": 0
+  },
+  "attack1": {
+   "L": 55,
+   "R": 44,
+   "T": 0,
+   "B": 0
+  },
+  "attack2": {
+   "L": 45,
+   "R": 73,
+   "T": 0,
+   "B": 0
+  },
+  "bar": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "bardrink": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "idle1": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "idle2": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "idle3": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  },
+  "bar2": {
+   "L": 0,
+   "R": 0,
+   "T": 0,
+   "B": 0
+  }
+ },
+ "idle": {
+  "warrior": [
+   {
+    "d": 0,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.55
+   },
+   {
+    "d": 1,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.87
+   },
+   {
+    "d": 2,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.47
+   },
+   {
+    "d": 3,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.61
+   },
+   {
+    "d": 4,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.14
+   },
+   {
+    "d": 5,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.63
+   },
+   {
+    "d": 6,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.05
+   },
+   {
+    "d": 7,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.96
+   }
+  ],
+  "mage": [
+   {
+    "d": 0,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.89
+   },
+   {
+    "d": 1,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.15
+   },
+   {
+    "d": 2,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.82
+   },
+   {
+    "d": 3,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.3
+   },
+   {
+    "d": 4,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.27
+   },
+   {
+    "d": 5,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.85
+   },
+   {
+    "d": 6,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.22
+   },
+   {
+    "d": 7,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.74
+   }
+  ],
+  "priest": [
+   {
+    "d": 0,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.63
+   },
+   {
+    "d": 1,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.69
+   },
+   {
+    "d": 2,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.21
+   },
+   {
+    "d": 3,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.98
+   },
+   {
+    "d": 4,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.12
+   },
+   {
+    "d": 5,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.76
+   },
+   {
+    "d": 6,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.25
+   },
+   {
+    "d": 7,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.02
+   }
+  ],
+  "rogue": [
+   {
+    "d": 0,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.5
+   },
+   {
+    "d": 1,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.79
+   },
+   {
+    "d": 2,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.15
+   },
+   {
+    "d": 3,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.7
+   },
+   {
+    "d": 4,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.55
+   },
+   {
+    "d": 5,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.81
+   },
+   {
+    "d": 6,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 95.87
+   },
+   {
+    "d": 7,
+    "lift": [
+     0,
+     3,
+     6,
+     3
+    ],
+    "bottom": 362,
+    "anchorCx": 96.29
+   }
+  ]
+ },
+ "bar": {
+  "warrior": [
+   {
+    "d": 0,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 99.242
+   },
+   {
+    "d": 1,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 92.256
+   },
+   {
+    "d": 2,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 84.506
+   },
+   {
+    "d": 3,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 90.775
+   },
+   {
+    "d": 4,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 93.413
+   },
+   {
+    "d": 5,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 97.595
+   },
+   {
+    "d": 6,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 102.364
+   },
+   {
+    "d": 7,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 101.703
+   }
+  ],
+  "mage": [
+   {
+    "d": 0,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 99.551
+   },
+   {
+    "d": 1,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 67.245
+   },
+   {
+    "d": 2,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 78.282
+   },
+   {
+    "d": 3,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 97.682
+   },
+   {
+    "d": 4,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 95.822
+   },
+   {
+    "d": 5,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 96.457
+   },
+   {
+    "d": 6,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 108.731
+   },
+   {
+    "d": 7,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 124.98
+   }
+  ],
+  "priest": [
+   {
+    "d": 0,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 99.412
+   },
+   {
+    "d": 1,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 79.583
+   },
+   {
+    "d": 2,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 85.338
+   },
+   {
+    "d": 3,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 94.973
+   },
+   {
+    "d": 4,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 95.617
+   },
+   {
+    "d": 5,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 93.266
+   },
+   {
+    "d": 6,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 104.998
+   },
+   {
+    "d": 7,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 113.502
+   }
+  ],
+  "rogue": [
+   {
+    "d": 0,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 100.032
+   },
+   {
+    "d": 1,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 84.51
+   },
+   {
+    "d": 2,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 83.882
+   },
+   {
+    "d": 3,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 97.233
+   },
+   {
+    "d": 4,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 92.003
+   },
+   {
+    "d": 5,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 94.023
+   },
+   {
+    "d": 6,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 105.828
+   },
+   {
+    "d": 7,
+    "lift": 5,
+    "bottom": 362,
+    "bandCx": 108.82
+   }
+  ]
+ },
+ "stand_sit": {
+  "after": {
+   "warrior": {
+    "idle": {
+     "h": 250,
+     "head_w": 106.0,
+     "shoulder_w": 120.0,
+     "head_h": 55,
+     "area": 18316,
+     "mean_rgb": [
+      77.0,
+      59.2,
+      50.5
+     ],
+     "sat": 0.4053,
+     "bboxH": 250
+    },
+    "bar": {
+     "h": 252,
+     "head_w": 118.0,
+     "shoulder_w": 136.0,
+     "head_h": 55,
+     "area": 20462,
+     "mean_rgb": [
+      84.8,
+      66.9,
+      56.0
+     ],
+     "sat": 0.3969,
+     "bboxH": 252
+    },
+    "ratios": {
+     "h": 1.008,
+     "head_w": 1.113,
+     "shoulder_w": 1.133,
+     "head_h": 1.0
+    }
+   },
+   "mage": {
+    "idle": {
+     "h": 250,
+     "head_w": 111.0,
+     "shoulder_w": 138.0,
+     "head_h": 55,
+     "area": 22359,
+     "mean_rgb": [
+      77.3,
+      64.8,
+      51.8
+     ],
+     "sat": 0.4338,
+     "bboxH": 250
+    },
+    "bar": {
+     "h": 245,
+     "head_w": 110.0,
+     "shoulder_w": 130.0,
+     "head_h": 54,
+     "area": 20044,
+     "mean_rgb": [
+      86.3,
+      68.1,
+      52.3
+     ],
+     "sat": 0.4562,
+     "bboxH": 245
+    },
+    "ratios": {
+     "h": 0.98,
+     "head_w": 0.991,
+     "shoulder_w": 0.942,
+     "head_h": 0.982
+    }
+   },
+   "priest": {
+    "idle": {
+     "h": 250,
+     "head_w": 69.0,
+     "shoulder_w": 99.0,
+     "head_h": 55,
+     "area": 17426,
+     "mean_rgb": [
+      138.6,
+      122.9,
+      98.0
+     ],
+     "sat": 0.3602,
+     "bboxH": 250
+    },
+    "bar": {
+     "h": 262,
+     "head_w": 69.0,
+     "shoulder_w": 82.0,
+     "head_h": 58,
+     "area": 15892,
+     "mean_rgb": [
+      140.1,
+      124.3,
+      100.2
+     ],
+     "sat": 0.3503,
+     "bboxH": 262
+    },
+    "ratios": {
+     "h": 1.048,
+     "head_w": 1.0,
+     "shoulder_w": 0.828,
+     "head_h": 1.055
+    }
+   },
+   "rogue": {
+    "idle": {
+     "h": 250,
+     "head_w": 64.0,
+     "shoulder_w": 91.0,
+     "head_h": 55,
+     "area": 11928,
+     "mean_rgb": [
+      76.9,
+      61.4,
+      52.2
+     ],
+     "sat": 0.3818,
+     "bboxH": 250
+    },
+    "bar": {
+     "h": 260,
+     "head_w": 69.0,
+     "shoulder_w": 79.0,
+     "head_h": 57,
+     "area": 14400,
+     "mean_rgb": [
+      85.2,
+      68.4,
+      56.9
+     ],
+     "sat": 0.3636,
+     "bboxH": 260
+    },
+    "ratios": {
+     "h": 1.04,
+     "head_w": 1.078,
+     "shoulder_w": 0.868,
+     "head_h": 1.036
+    }
+   }
+  },
+  "before": {
+   "warrior": {
+    "idle": {
+     "h": 249,
+     "head_w": 125.0,
+     "shoulder_w": 135.0,
+     "head_h": 55,
+     "area": 21100,
+     "mean_rgb": [
+      88.3,
+      70.0,
+      65.8
+     ],
+     "sat": 0.3729,
+     "bboxH": 249
+    },
+    "bar": {
+     "h": 240,
+     "head_w": 82.0,
+     "shoulder_w": 90.0,
+     "head_h": 53,
+     "area": 15126,
+     "mean_rgb": [
+      80.3,
+      59.7,
+      49.2
+     ],
+     "sat": 0.4746,
+     "bboxH": 240
+    },
+    "ratios": {
+     "h": 0.964,
+     "head_w": 0.656,
+     "shoulder_w": 0.667,
+     "head_h": 0.964
+    }
+   },
+   "mage": {
+    "idle": {
+     "h": 227,
+     "head_w": 131.0,
+     "shoulder_w": 142.0,
+     "head_h": 50,
+     "area": 22807,
+     "mean_rgb": [
+      111.1,
+      84.4,
+      57.4
+     ],
+     "sat": 0.6103,
+     "bboxH": 227
+    },
+    "bar": {
+     "h": 241,
+     "head_w": 79.0,
+     "shoulder_w": 99.0,
+     "head_h": 53,
+     "area": 17155,
+     "mean_rgb": [
+      73.9,
+      56.7,
+      42.1
+     ],
+     "sat": 0.5193,
+     "bboxH": 242
+    },
+    "ratios": {
+     "h": 1.062,
+     "head_w": 0.603,
+     "shoulder_w": 0.697,
+     "head_h": 1.06
+    }
+   },
+   "priest": {
+    "idle": {
+     "h": 236,
+     "head_w": 56.0,
+     "shoulder_w": 91.0,
+     "head_h": 106,
+     "area": 14729,
+     "mean_rgb": [
+      140.6,
+      125.6,
+      93.9
+     ],
+     "sat": 0.4237,
+     "bboxH": 236
+    },
+    "bar": {
+     "h": 241,
+     "head_w": 61.0,
+     "shoulder_w": 86.0,
+     "head_h": 53,
+     "area": 15177,
+     "mean_rgb": [
+      130.2,
+      111.9,
+      86.3
+     ],
+     "sat": 0.4287,
+     "bboxH": 241
+    },
+    "ratios": {
+     "h": 1.021,
+     "head_w": 1.089,
+     "shoulder_w": 0.945,
+     "head_h": 0.5
+    }
+   },
+   "rogue": {
+    "idle": {
+     "h": 250,
+     "head_w": 87.0,
+     "shoulder_w": 110.0,
+     "head_h": 55,
+     "area": 14147,
+     "mean_rgb": [
+      76.5,
+      61.2,
+      55.6
+     ],
+     "sat": 0.3632,
+     "bboxH": 250
+    },
+    "bar": {
+     "h": 237,
+     "head_w": 58.0,
+     "shoulder_w": 80.0,
+     "head_h": 52,
+     "area": 11080,
+     "mean_rgb": [
+      77.0,
+      57.0,
+      46.1
+     ],
+     "sat": 0.4583,
+     "bboxH": 238
+    },
+    "ratios": {
+     "h": 0.948,
+     "head_w": 0.667,
+     "shoulder_w": 0.727,
+     "head_h": 0.945
+    }
+   }
+  }
+ },
+ "consistency": {
+  "after": {
+   "idle": {
+    "warrior": {
+     "bboxH_cv": 0.04,
+     "head_w_cv": 0.234,
+     "shoulder_w_cv": 0.199,
+     "head_h_cv": 0.039,
+     "sat_cv": 0.059,
+     "bboxH_range": 1.129
+    },
+    "mage": {
+     "bboxH_cv": 0.034,
+     "head_w_cv": 0.222,
+     "shoulder_w_cv": 0.267,
+     "head_h_cv": 0.171,
+     "sat_cv": 0.069,
+     "bboxH_range": 1.125
+    },
+    "priest": {
+     "bboxH_cv": 0.029,
+     "head_w_cv": 0.066,
+     "shoulder_w_cv": 0.174,
+     "head_h_cv": 0.239,
+     "sat_cv": 0.041,
+     "bboxH_range": 1.107
+    },
+    "rogue": {
+     "bboxH_cv": 0.034,
+     "head_w_cv": 0.147,
+     "shoulder_w_cv": 0.202,
+     "head_h_cv": 0.037,
+     "sat_cv": 0.057,
+     "bboxH_range": 1.108
+    }
+   },
+   "walk": {
+    "warrior": {
+     "bboxH_cv": 0.038,
+     "head_w_cv": 0.213,
+     "shoulder_w_cv": 0.17,
+     "head_h_cv": 0.336,
+     "sat_cv": 0.054,
+     "bboxH_range": 1.122
+    },
+    "mage": {
+     "bboxH_cv": 0.052,
+     "head_w_cv": 0.225,
+     "shoulder_w_cv": 0.142,
+     "head_h_cv": 0.358,
+     "sat_cv": 0.057,
+     "bboxH_range": 1.176
+    },
+    "priest": {
+     "bboxH_cv": 0.027,
+     "head_w_cv": 0.071,
+     "shoulder_w_cv": 0.169,
+     "head_h_cv": 0.029,
+     "sat_cv": 0.04,
+     "bboxH_range": 1.071
+    },
+    "rogue": {
+     "bboxH_cv": 0.028,
+     "head_w_cv": 0.162,
+     "shoulder_w_cv": 0.182,
+     "head_h_cv": 0.03,
+     "sat_cv": 0.031,
+     "bboxH_range": 1.08
+    }
+   },
+   "bar": {
+    "warrior": {
+     "bboxH_cv": 0.133,
+     "head_w_cv": 0.135,
+     "shoulder_w_cv": 0.071,
+     "head_h_cv": 0.104,
+     "sat_cv": 0.06,
+     "bboxH_range": 1.482
+    },
+    "mage": {
+     "bboxH_cv": 0.127,
+     "head_w_cv": 0.122,
+     "shoulder_w_cv": 0.073,
+     "head_h_cv": 0.127,
+     "sat_cv": 0.047,
+     "bboxH_range": 1.5
+    },
+    "priest": {
+     "bboxH_cv": 0.147,
+     "head_w_cv": 0.221,
+     "shoulder_w_cv": 0.085,
+     "head_h_cv": 0.382,
+     "sat_cv": 0.043,
+     "bboxH_range": 1.532
+    },
+    "rogue": {
+     "bboxH_cv": 0.155,
+     "head_w_cv": 0.246,
+     "shoulder_w_cv": 0.094,
+     "head_h_cv": 0.338,
+     "sat_cv": 0.039,
+     "bboxH_range": 1.566
+    }
+   }
+  },
+  "before": {
+   "idle": {
+    "warrior": {
+     "bboxH_cv": 0.017,
+     "head_w_cv": 0.259,
+     "shoulder_w_cv": 0.238,
+     "head_h_cv": 0.015,
+     "sat_cv": 0.099,
+     "bboxH_range": 1.053
+    },
+    "mage": {
+     "bboxH_cv": 0.069,
+     "head_w_cv": 0.402,
+     "shoulder_w_cv": 0.195,
+     "head_h_cv": 0.294,
+     "sat_cv": 0.067,
+     "bboxH_range": 1.207
+    },
+    "priest": {
+     "bboxH_cv": 0.037,
+     "head_w_cv": 0.142,
+     "shoulder_w_cv": 0.194,
+     "head_h_cv": 0.274,
+     "sat_cv": 0.081,
+     "bboxH_range": 1.123
+    },
+    "rogue": {
+     "bboxH_cv": 0.007,
+     "head_w_cv": 0.164,
+     "shoulder_w_cv": 0.22,
+     "head_h_cv": 0.008,
+     "sat_cv": 0.02,
+     "bboxH_range": 1.02
+    }
+   },
+   "walk": {
+    "warrior": {
+     "bboxH_cv": 0.014,
+     "head_w_cv": 0.195,
+     "shoulder_w_cv": 0.113,
+     "head_h_cv": 0.328,
+     "sat_cv": 0.084,
+     "bboxH_range": 1.037
+    },
+    "mage": {
+     "bboxH_cv": 0.021,
+     "head_w_cv": 0.138,
+     "shoulder_w_cv": 0.143,
+     "head_h_cv": 0.022,
+     "sat_cv": 0.071,
+     "bboxH_range": 1.069
+    },
+    "priest": {
+     "bboxH_cv": 0.013,
+     "head_w_cv": 0.046,
+     "shoulder_w_cv": 0.096,
+     "head_h_cv": 0.282,
+     "sat_cv": 0.052,
+     "bboxH_range": 1.045
+    },
+    "rogue": {
+     "bboxH_cv": 0.008,
+     "head_w_cv": 0.126,
+     "shoulder_w_cv": 0.189,
+     "head_h_cv": 0.009,
+     "sat_cv": 0.032,
+     "bboxH_range": 1.024
+    }
+   },
+   "bar": {
+    "warrior": {
+     "bboxH_cv": 0.004,
+     "head_w_cv": 0.202,
+     "shoulder_w_cv": 0.055,
+     "head_h_cv": 0.104,
+     "sat_cv": 0.083,
+     "bboxH_range": 1.013
+    },
+    "mage": {
+     "bboxH_cv": 0.016,
+     "head_w_cv": 0.138,
+     "shoulder_w_cv": 0.079,
+     "head_h_cv": 0.44,
+     "sat_cv": 0.062,
+     "bboxH_range": 1.055
+    },
+    "priest": {
+     "bboxH_cv": 0.015,
+     "head_w_cv": 0.04,
+     "shoulder_w_cv": 0.126,
+     "head_h_cv": 0.016,
+     "sat_cv": 0.07,
+     "bboxH_range": 1.052
+    },
+    "rogue": {
+     "bboxH_cv": 0.007,
+     "head_w_cv": 0.137,
+     "shoulder_w_cv": 0.061,
+     "head_h_cv": 0.337,
+     "sat_cv": 0.04,
+     "bboxH_range": 1.017
+    }
+   }
+  },
+  "mean": {
+   "idle": {
+    "bboxH_cv_before": 0.033,
+    "bboxH_cv_after": 0.034,
+    "sat_cv_before": 0.067,
+    "sat_cv_after": 0.057
+   },
+   "walk": {
+    "bboxH_cv_before": 0.014,
+    "bboxH_cv_after": 0.036,
+    "sat_cv_before": 0.06,
+    "sat_cv_after": 0.045
+   },
+   "bar": {
+    "bboxH_cv_before": 0.011,
+    "bboxH_cv_after": 0.141,
+    "sat_cv_before": 0.064,
+    "sat_cv_after": 0.047
+   }
+  }
+ },
+ "click": {
+  "idle": {
+   "L": 27.36,
+   "R": 27.97,
+   "T": 79.34,
+   "B": 0.91,
+   "worst": "rogue d7"
+  },
+  "walk": {
+   "L": 28.58,
+   "R": 28.27,
+   "T": 79.34,
+   "B": 2.74,
+   "worst": "mage d5"
+  },
+  "battle": {
+   "L": 29.18,
+   "R": 29.18,
+   "T": 83.6,
+   "B": 2.13,
+   "worst": "mage d4"
+  },
+  "attack1": {
+   "L": 29.18,
+   "R": 29.18,
+   "T": 85.12,
+   "B": 0.91,
+   "worst": "priest d0"
+  },
+  "attack2": {
+   "L": 29.18,
+   "R": 29.18,
+   "T": 83.6,
+   "B": 0.91,
+   "worst": "warrior d5"
+  },
+  "bar": {
+   "L": 22.8,
+   "R": 23.1,
+   "T": 79.65,
+   "B": 1.22,
+   "worst": "priest d0"
+  },
+  "bardrink": {
+   "L": 22.8,
+   "R": 23.1,
+   "T": 79.65,
+   "B": 1.22,
+   "worst": "priest d0"
+  },
+  "idle1": {
+   "L": 27.36,
+   "R": 27.97,
+   "T": 80.26,
+   "B": 0.91,
+   "worst": "rogue d7"
+  },
+  "idle2": {
+   "L": 27.36,
+   "R": 27.97,
+   "T": 81.17,
+   "B": 0.91,
+   "worst": "rogue d7"
+  },
+  "idle3": {
+   "L": 27.36,
+   "R": 27.97,
+   "T": 80.26,
+   "B": 0.91,
+   "worst": "rogue d7"
+  },
+  "bar2": {
+   "L": 22.8,
+   "R": 23.1,
+   "T": 81.17,
+   "B": 1.22,
+   "worst": "priest d0"
+  }
+ },
+ "sit_law": {
+  "warrior": {
+   "bar_over_idle_h": [
+    1.008,
+    0.992,
+    0.888,
+    0.814,
+    0.756,
+    0.828,
+    0.868,
+    0.98
+   ],
+   "native_sit_over_idle_x_boost": [
+    1.038,
+    0.974,
+    0.867,
+    0.76,
+    0.706,
+    0.76,
+    0.877,
+    0.995
+   ],
+   "max_abs_diff": 0.068
+  },
+  "mage": {
+   "bar_over_idle_h": [
+    0.98,
+    0.954,
+    0.874,
+    0.814,
+    0.683,
+    0.81,
+    0.866,
+    0.911
+   ],
+   "native_sit_over_idle_x_boost": [
+    1.038,
+    0.974,
+    0.867,
+    0.76,
+    0.706,
+    0.76,
+    0.877,
+    0.995
+   ],
+   "max_abs_diff": 0.084
+  },
+  "priest": {
+   "bar_over_idle_h": [
+    1.048,
+    0.988,
+    0.855,
+    0.734,
+    0.71,
+    0.755,
+    0.876,
+    0.992
+   ],
+   "native_sit_over_idle_x_boost": [
+    1.016,
+    0.974,
+    0.845,
+    0.706,
+    0.653,
+    0.696,
+    0.835,
+    0.974
+   ],
+   "max_abs_diff": 0.059
+  },
+  "rogue": {
+   "bar_over_idle_h": [
+    1.04,
+    0.981,
+    0.831,
+    0.764,
+    0.716,
+    0.767,
+    0.835,
+    0.965
+   ],
+   "native_sit_over_idle_x_boost": [
+    1.016,
+    0.974,
+    0.845,
+    0.706,
+    0.653,
+    0.696,
+    0.835,
+    0.974
+   ],
+   "max_abs_diff": 0.071
+  }
+ },
+ "shadow_formula": {
+  "native": "PutCmprsImgNOTClipingShadow565: x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1 (~50% darken, silhouette)",
+  "pc_call": "PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, sp) -> shift (+yl/2-1, +yl/2-3)",
+  "npc_call": "PutCompressedImageShadow(x, y-5, sp) -> shift (+yl/2, +yl/2-5) relative to body",
+  "merc": "hired merc + bar NPC both go through h_DisplayNPC -> NPC rule: half=kWorldH/2=38 -> (+38,+33); factor=1-0.5*coverage; early shadow pass; base sheet only"
+ },
+ "raw_sha256": {
+  "warrior_idle": "1230788fbcf7ea54f687fc2fb0b84c457285a5be70b8f74809ffc95b35875ae9",
+  "warrior_walk": "f334485ab5437820797a060ffa0c77aeef492840de49f17fe170965b770db6d5",
+  "warrior_battle": "6d50b741f3800676f6f2e3916badeab8e654272bc928ef995dec1bca9f9f830c",
+  "warrior_attack1": "7ff8fb07194106434b54f87af854ac7a6f342f4c1339827d9bed845b596732cb",
+  "warrior_attack2": "298e9e4c3eafc9deddcc7840682f401c04cd56f31db18abd7766ac45e0e2dd47",
+  "warrior_bar": "7895530af41b8d1d3868f61cfde2b9b33c4ad477bfda8099c60b887eb686ac9a",
+  "warrior_bardrink": "7895530af41b8d1d3868f61cfde2b9b33c4ad477bfda8099c60b887eb686ac9a",
+  "warrior_idle1": "69bb3b6ea09cdd2062cf8c351e09b6e2aadaab64ede4ac3e2f5f359946aef197",
+  "warrior_idle2": "1aba0d4df4e9ee5e687714bd8862bb46fb6734471cd2f5ffad46739221239d81",
+  "warrior_idle3": "69bb3b6ea09cdd2062cf8c351e09b6e2aadaab64ede4ac3e2f5f359946aef197",
+  "warrior_bar2": "4114c20b369e11984450ab33e97f145fd0ff222a097d2a33b15845b3683595a2",
+  "mage_idle": "297a4cd5f3a19f7d684b1e81602435fee107ef3d0a9479020176eb526719efb2",
+  "mage_walk": "82c2463a14d1ce24f6bdc653f58fbe638b7230c02efaf725fed91941ec6b33ec",
+  "mage_battle": "1411ac199da3f8c61b6cdcaf4fc3fcd8618611d2e684ca5e6853b6e0ece06452",
+  "mage_attack1": "74ae3fad1dee16587ad2305d322662ba39e5c6a6f306c239a30e04ea9d9ffd02",
+  "mage_attack2": "1cc6836e44830908184e4144d81d4f1e043fa6cef081dadb240e0cc03d1e8646",
+  "mage_bar": "b77a207fa32d12191b77cfa53ace1e765340a3846c60a7b03a02873590cebeb1",
+  "mage_bardrink": "b77a207fa32d12191b77cfa53ace1e765340a3846c60a7b03a02873590cebeb1",
+  "mage_idle1": "155f2ae3bb638e3a7ad370db0c5bbd86db393538b98293ce4494d4f404595b6c",
+  "mage_idle2": "66dbf1c03fd8c9e0f72da2432dd13c9b1c67345e9c21e270929f1be55498fe70",
+  "mage_idle3": "155f2ae3bb638e3a7ad370db0c5bbd86db393538b98293ce4494d4f404595b6c",
+  "mage_bar2": "0c72fd13d9d77247594ab778cc52c1814b3f11d145bfbde9c333c76e90438203",
+  "priest_idle": "24b62ed2a068245b017f3ae07cd5f1b7ee124982ef96f33063bc20dbb4ded86c",
+  "priest_walk": "09cd2599f2be1f6f8f98f7583a94666823e0cb28b54d147319efc3f4a4984c3b",
+  "priest_battle": "2fef7d31d704128410ffd90845582e2248c706277f329ad08b6c0670a246f2b1",
+  "priest_attack1": "d0932cd3125eae7a26baa675f84b4acf1b0b3e9507f5ef95d86b5de6d70f9e9e",
+  "priest_attack2": "32b80c5c309159e8db5b2b2dd740e4b2f978097ff5a81446d58bf43ac606266f",
+  "priest_bar": "eb1182875f0137a2c96b517df7e42a1fcc1fb7aeb8e33d51105224a95aa38a50",
+  "priest_bardrink": "eb1182875f0137a2c96b517df7e42a1fcc1fb7aeb8e33d51105224a95aa38a50",
+  "priest_idle1": "117f483e7594f843e7316c01397c9bb57318eac0cd38c209497412883f5e6d0b",
+  "priest_idle2": "b2cedcb1929e243b37b733b5c8ca906b3059388c11a08f55a5528ea57ad366fe",
+  "priest_idle3": "117f483e7594f843e7316c01397c9bb57318eac0cd38c209497412883f5e6d0b",
+  "priest_bar2": "69d9803fdc6fc3185ecaaf7769e3638b4a03d7625ea3701f3dad1c3a802949c7",
+  "rogue_idle": "f4ae0e11d9eda2dce42e74347b49bfc29a05f51730967cbfe466e6ecd3a8f7d3",
+  "rogue_walk": "58cbb712255a9474fce14ad4361fed7bf56ebc0210a78b6938b8612413bbef6a",
+  "rogue_battle": "dc58fd295581e422160dc5aacc7ccc5e8f82024ddb387089435f060480c5ed93",
+  "rogue_attack1": "e39786fcfc44270e3874c21088ffce2d73eb9ed00b18e1deedb1545de09f1c74",
+  "rogue_attack2": "05d10f794c7cb2840a16329ca74b839f2400b2a84c09f8570f73907f4920f5b3",
+  "rogue_bar": "ed56b2ed2f55cfb6df216a6fafa87c1824ab201b98bdc1abb90ce745b744f45b",
+  "rogue_bardrink": "ed56b2ed2f55cfb6df216a6fafa87c1824ab201b98bdc1abb90ce745b744f45b",
+  "rogue_idle1": "a955e66522f31b2f922ce74e7cf51cef4d82d8d0944ad16d3eea80914c601f26",
+  "rogue_idle2": "835a1b7b308bc27e2b02835be520b307c70fd275d146674ee78f071f474305ce",
+  "rogue_idle3": "a955e66522f31b2f922ce74e7cf51cef4d82d8d0944ad16d3eea80914c601f26",
+  "rogue_bar2": "da90eced70b647bb0781df7fb4021e6a2326f8b8e582145c36abed908b20462c"
+ }
+}
