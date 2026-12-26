@@ -30,12 +30,13 @@ param(
     [ValidateSet('status','setup','rollback')]
     [string]$Action = 'status',
     [string]$EnvRoot = 'D:\BuildTools\quick8-test-env',
-    # task-113 M1: ODBC-enabled MapServer candidate built from feature/merc-m1
-    # (map-editor-v3 2695263 + batch-mercenary; map-odbc-dsn.patch applied ONLY to
-    # the build copy and reverted afterwards).  clean build -> use -AllowOtherHash.
-    [string]$MercExe = 'D:\BuildTools\merc-m1-server-build\out\MapServer.exe',
+    # task-118 FIX: ODBC-enabled MapServer candidate rebuilt from feature/merc-m1
+    # with the D1/D2 fixes (+ admin TESTHP test helper).  map-odbc-dsn.patch is
+    # applied ONLY for the build and reverted afterwards.  For the clean build use
+    # D:\BuildTools\merc-m1-fix-server-clean\out\MapServer.exe + -AllowOtherHash.
+    [string]$MercExe = 'D:\BuildTools\merc-m1-fix-server-odbc\out\MapServer.exe',
     [string]$MercDb = 'merc_tmp_20261226',
-    [string]$ExpectedHash = '8074E76FC73E623F4EED04F6116968D88EC30F0E8172D504B2BC92D23BE4FB11',
+    [string]$ExpectedHash = 'FE6185FC832BE430DFACCCA7EEC723B1715118CDFC711529828D167460359D04',
     # task-118: V3-line quick8 baseline that rollback must restore.  Pass
     # -ExpectedBaselineHash '' together with -BaselineExe for a future baseline.
     [string]$ExpectedBaselineHash = 'A4AE967B6C87957C80C5F59F2D5392A54995A13D03AC0B98B1410AFBE98977C8',

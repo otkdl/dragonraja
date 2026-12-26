@@ -1,3 +1,5 @@
+﻿> **M1-FIX（task-118，2026-12-26）**：D1 升级后实体 HpMax/Hp 同步（`SyncEntityStats`：`HpMax=MaxHpFor(row)`、`Hp += 新上限-旧上限` 并 clamp；Heal 随之为 Lv20 `<504` 触发、`+85`、CD 6s）；D2 `/merc ui`/`/merc panel` 一次 Esc（本地入口按正常发送结束聊天模式 + 聊天 EDIT 的 WM_KEYDOWN 路由到 `GmDevMercOnKeyDown`，顺序 Map→Merc→GM）；rollback 基线固化在 `<quick8>\baseline\`（exe `A4AE967B…` / ini `7F4CEDB8…`），绝不再用 C4D1 `MapServer.pre-merc-20261225.exe`，回滚后校验 hash/移除 mercenary.ini/DROP 记录临时库/确认无 `Mercenary: enabled` 行。新候选：客户端 `0CEB21CC…`（4,615,680 B）、clean 服务端 `674A05F3…`（1,862,656 B）、ODBC 服务端 `FE6185FC…`（1,862,656 B）；`setup` 默认已切到新 ODBC。新增 admin-only 测试辅助 `merc-admin.ps1 -Action TESTHP -Owner Rei -Amount 503`。详见 `docs\mercenary\M1-FIX-report.md` / `D:\DragonRajaGM\docs\MERC-M1-FIX报告.md`。
+
 # task-79 佣兵第一切片 · 隔离实机 Runbook（可直接执行）
 
 状态：**代码/构建/SQL 已完成；实机运行尚未验证**。task-79 保持 in_progress，等 QA 在隔离窗口执行本 runbook。  > **2026-12-25 03:10 更新（QA task-81 已通过 + 脚本/构建修正）**
