@@ -1,4 +1,4 @@
-// MercenaryManager.cpp -- task-79 first vertical slice.
+﻿// MercenaryManager.cpp -- task-79 first vertical slice.
 // Server-only, isolated-DB oriented.  See MercenaryManager.h header comment.
 #include "..\stdafx.h"
 #include "MercenaryManager.h"
@@ -27,6 +27,7 @@ extern HDBC hDBC;
 extern void SendModifyPositionNPC(t_connection c[], int npc);
 extern void killCharacter(CHARLIST *a, CHARLIST *d);
 extern void SendCharacterCondition(CHARLIST *lpChar, int change_HP);
+extern char MapName[MAX_PATH];
 
 namespace {
 
@@ -110,6 +111,17 @@ const int kClassNpcIndex[5] = {1, 381, 384, 385, 383};
 const int kClassHpBonus[5] = {0, 40, -10, 0, 0};
 const int kClassAtkBase[5] = {0, 9, 6, 5, 10};
 const int kClassDefBonus[5] = {0, 4, 0, 1, 0};
+
+// task-123: four seated mercenary-bar NPCs in SCHOLIUM2, inside the bar room next to
+// NPC #76 (Master of store, tile 148,44).  Class index == i+1; the NPC uses the class
+// sprite/template and a chair pose (ChairNum 1/2, client side sit pose + chair sprite).
+const int kBarNpcCount = 4;
+const int kBarNpcTileX[4] = {142, 143, 144, 145};
+const int kBarNpcTileY[4] = {43, 43, 43, 43};
+const char *kBarNpcNames[5] = {"", "独酌·战士", "独酌·法师", "独酌·祭司", "独酌·盗贼"};
+const char *kBarNpcHostName = "佣兵酒吧";
+int g_barNpcSlots[4] = {-1, -1, -1, -1};
+DWORD g_lastBarSpawnTry = 0;
 
 const char *kSkillNames[5][5] = {
     {"", "", "", "", ""},
@@ -921,6 +933,165 @@ bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg)
     return true;
 }
 
+// task-123: hospital services.  HEAL restores a living mercenary's HP to the
+// class/level cap; REVIVE (existing) restores a dead one.  Both require proximity
+// to HospitalNpcNo (#79) unless a GM/admin caller passes force.
+bool ComputeHeal(OwnerState &st, bool forceNpc, std::string &msg)
+{
+    if (!st.row.exists || st.row.state == MERC_STATE_NONE) { msg = "no mercenary hired"; return false; }
+    if (st.row.state == MERC_STATE_DEAD) { msg = "mercenary is dead; use revive at the hospital"; return false; }
+    if (!forceNpc)
+    {
+        bool any = false;
+        bool nearNpc = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
+        if (any && !nearNpc) { msg = "too far from hospital NPC; go to the healer first"; return false; }
+    }
+    const int maxhp = MaxHpFor(st.row);
+    const int before = st.row.hp;
+    st.row.hp = maxhp;
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && NPCList[st.npcId].bAlive == ALIVE_ && MercenaryIsEntity(&NPCList[st.npcId]))
+    {
+        CHARLIST *n = &NPCList[st.npcId];
+        n->HpMax = maxhp;
+        n->Hp = maxhp;
+        SendCharacterCondition(n, n->Hp);
+    }
+    st.dirty = true;
+    DbSaveRow(st.ownerName, st.row);
+    Audit("HEAL", st.ownerName, "name=" + st.row.name + " hp=" + std::to_string(before) + "->" + std::to_string(maxhp) + " fee=0");
+    msg = std::string("healed ") + st.row.name + " HP " + std::to_string(before) + " -> " + std::to_string(maxhp) + " (fee 0)";
+    return true;
+}
+
+// task-123: keep the player's original heal/revive paths untouched; the hospital
+// window also offers a real player treatment via the existing character-condition
+// packet (restores HP to max).  Dead players keep using the original revive flow.
+bool ComputeHealPlayer(OwnerState &st, bool forceNpc, std::string &msg)
+{
+    CHARLIST *owner = OwnerChar(st);
+    if (!owner) { msg = "owner not online"; return false; }
+    if (!forceNpc)
+    {
+        bool any = false;
+        bool nearNpc = NearNpc(st.ownerCn, g_cfg.hospitalNpcNo, g_cfg.interactRangeTiles, any);
+        if (any && !nearNpc) { msg = "too far from hospital NPC; go to the healer first"; return false; }
+    }
+    if (owner->Hp <= 0) { msg = "player is dead; use the original revive flow"; return false; }
+    const int before = owner->Hp;
+    if (owner->Hp < owner->HpMax) owner->Hp = owner->HpMax;
+    SendCharacterCondition(owner, owner->Hp);
+    Audit("HEALPLAYER", st.ownerName, "hp=" + std::to_string(before) + "->" + std::to_string(owner->Hp) + " fee=0");
+    msg = std::string("healed player HP ") + std::to_string(before) + " -> " + std::to_string(owner->Hp) + " (fee 0)";
+    return true;
+}
+
+// ---- task-123: seated mercenary-bar NPC helpers --------------------------------
+int BarNpcClassFromSlot(int npcId)
+{
+    if (npcId < 0 || npcId >= MAX_NPC_LIST) return 0;
+    for (int i = 0; i < kBarNpcCount; ++i)
+        if (g_barNpcSlots[i] == npcId) return i + 1;
+    return 0;
+}
+
+bool BarNpcsAlive()
+{
+    for (int i = 0; i < kBarNpcCount; ++i)
+    {
+        const int s = g_barNpcSlots[i];
+        if (s < 0 || s >= MAX_NPC_LIST) return false;
+        if (NPCList[s].bAlive != ALIVE_ || NPCList[s].generationtype != GT_MERC_BAR) return false;
+    }
+    return true;
+}
+
+void SendBarNpcName(int cn, int npcId)
+{
+    const int cls = BarNpcClassFromSlot(npcId);
+    if (!cls) return;
+    t_packet p;
+    memset(&p, 0, sizeof(p));
+    p.h.header.type = CMD_TAME_NAME_CHANGE;
+    p.h.header.size = sizeof(t_tame_name_change);
+    p.u.tame_name_change.id = (short)(npcId + 10000);
+    strncpy(p.u.tame_name_change.name, kBarNpcNames[cls], NM_LENGTH - 1);
+    QueuePacket(connections, cn, &p, 1);
+    t_packet h;
+    memset(&h, 0, sizeof(h));
+    h.h.header.type = CMD_TAME_HOST_NAME;
+    h.h.header.size = sizeof(t_tame_host_name);
+    h.u.tame_host_name.id = (short)(npcId + 10000);
+    strncpy(h.u.tame_host_name.hostname, kBarNpcHostName, NM_LENGTH - 1);
+    QueuePacket(connections, cn, &h, 1);
+}
+
+void BroadcastBarNpcName(int npcId)
+{
+    const int cls = BarNpcClassFromSlot(npcId);
+    if (!cls) return;
+    t_packet p;
+    memset(&p, 0, sizeof(p));
+    p.h.header.type = CMD_TAME_NAME_CHANGE;
+    p.h.header.size = sizeof(t_tame_name_change);
+    p.u.tame_name_change.id = (short)(npcId + 10000);
+    strncpy(p.u.tame_name_change.name, kBarNpcNames[cls], NM_LENGTH - 1);
+    CastNPC2Other(npcId, &p);
+    t_packet h;
+    memset(&h, 0, sizeof(h));
+    h.h.header.type = CMD_TAME_HOST_NAME;
+    h.h.header.size = sizeof(t_tame_host_name);
+    h.u.tame_host_name.id = (short)(npcId + 10000);
+    strncpy(h.u.tame_host_name.hostname, kBarNpcHostName, NM_LENGTH - 1);
+    CastNPC2Other(npcId, &h);
+}
+
+// Spawn the four bar NPCs once per SCHOLIUM2 map process.  Idempotent; retries at
+// most every 2s if a slot is missing.  Other maps never spawn them.
+void EnsureBarNpcs()
+{
+    if (!g_cfg.enabled) return;
+    if (_stricmp(MapName, "SCHOLIUM2") != 0) return;
+    if (BarNpcsAlive()) return;
+    const DWORD now = timeGetTime();
+    if (g_lastBarSpawnTry && now - g_lastBarSpawnTry < 2000) return;
+    g_lastBarSpawnTry = now;
+    for (int i = 0; i < kBarNpcCount; ++i)
+    {
+        const int cls = i + 1;
+        int slot = g_barNpcSlots[i];
+        if (slot >= 0 && slot < MAX_NPC_LIST && NPCList[slot].bAlive == ALIVE_ && NPCList[slot].generationtype == GT_MERC_BAR)
+            continue;
+        slot = -1;
+        for (int s = NPC_LIST_START; s < MAX_NPC_LIST; ++s)
+            if (NPCList[s].bAlive == REMOVE_) { slot = s; break; }
+        if (slot < 0) { Log("bar: no free NPC slot for class=%d", cls); return; }
+        int x = kBarNpcTileX[i], y = kBarNpcTileY[i];
+        NPC_AdjustPosition(1, &x, &y);
+        if (x < 0 || y < 0) { x = kBarNpcTileX[i]; y = kBarNpcTileY[i]; }
+        if (!NPC_Create(slot, kClassNpcIndex[cls], x, y, -1, i, GT_MERC_BAR, 0, 0))
+        {
+            Log("bar: NPC_Create failed class=%d slot=%d", cls, slot);
+            continue;
+        }
+        CHARLIST *n = &NPCList[slot];
+        memset(n->Name, 0, sizeof(n->Name));
+        strncpy(n->Name, kBarNpcNames[cls], NM_LENGTH - 1);
+        memset(n->HostName, 0, sizeof(n->HostName));
+        strncpy(n->HostName, kBarNpcHostName, NM_LENGTH - 1);
+        n->namenumber = 0;
+        n->eventno = -1;
+        n->generationtype = GT_MERC_BAR;
+        n->patterntype = NPC_PATTERN_NO_MOVE_;
+        n->oldpatterntype = NPC_PATTERN_NO_MOVE_;
+        n->ChairNum = 1 + (i & 1);
+        n->Race = HUMAN;
+        n->bAlive = ALIVE_;
+        g_barNpcSlots[i] = slot;
+        BroadcastBarNpcName(slot);
+        Log("bar npc spawned class=%d npc=%d tile=(%d,%d) spr=%d chair=%d", cls, slot, x, y, n->SprNo, n->ChairNum);
+    }
+}
+
 void EnsureOwnerState(int cn)
 {
     CHARLIST *ch = CheckServerId((WORD)cn);
@@ -1042,7 +1213,22 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
 
 void MercenaryOnEntityAdded(int viewerCn, int npcId)
 {
+    if (npcId >= 0 && npcId < MAX_NPC_LIST && MercenaryIsBarNpc(&NPCList[npcId]))
+    {
+        SendBarNpcName(viewerCn, npcId);
+        return;
+    }
     SendMercName(viewerCn, npcId, true);
+}
+
+// task-123: public predicate used by Area.cpp (new viewer gets the bar NPC name).
+bool MercenaryIsBarNpc(const void *character)
+{
+    const CHARLIST *ch = (const CHARLIST *)character;
+    if (!ch) return false;
+    for (int i = 0; i < kBarNpcCount; ++i)
+        if (g_barNpcSlots[i] >= 0 && ch == &NPCList[g_barNpcSlots[i]]) return true;
+    return false;
 }
 
 bool MercenaryHandleChat(int cn, const char *text)
@@ -1114,7 +1300,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | PLAYER <owner> | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -1155,6 +1341,20 @@ std::string MercenaryAdminCommand(const char *args)
         for (int i = 0; i < 8; ++i) { if (i) os << ","; os << st->row.eq[i]; }
         return os.str();
     }
+    if (cmd == "player")
+    {
+        // task-123: player HP/status for the hospital window.
+        std::string who; iss >> who;
+        if (who.empty()) return "ERR missing owner name";
+        int cn = FindOwnerCnByName(who);
+        if (cn < 0) return "ERR owner not online";
+        CHARLIST *ch = CheckServerId((WORD)cn);
+        if (!ch) return "ERR owner offline";
+        std::ostringstream os;
+        os << "OK name=" << ch->Name << " hp=" << ch->Hp << " maxhp=" << ch->HpMax
+           << " dead=" << ((ch->Hp <= 0) ? 1 : 0) << " money=" << ch->Money;
+        return os.str();
+    }
     if (cmd == "reload")
     {
         LoadConfig();
@@ -1186,6 +1386,18 @@ std::string MercenaryAdminCommand(const char *args)
     {
         std::string force; iss >> force;
         if (ComputeRevive(*st, !force.empty(), msg)) return "OK " + msg;
+        return "ERR " + msg;
+    }
+    if (cmd == "heal")
+    {
+        std::string force; iss >> force;
+        if (ComputeHeal(*st, !force.empty(), msg)) return "OK " + msg;
+        return "ERR " + msg;
+    }
+    if (cmd == "healplayer")
+    {
+        std::string force; iss >> force;
+        if (ComputeHealPlayer(*st, !force.empty(), msg)) return "OK " + msg;
         return "ERR " + msg;
     }
     if (cmd == "mode")
@@ -1391,6 +1603,7 @@ void MercenaryTick(void)
 {
     EnsureInitialized();
     if (!g_cfg.enabled) return;
+    EnsureBarNpcs();
     DWORD now = timeGetTime();
     if (g_lastInitTick == 0) g_lastInitTick = now;
 

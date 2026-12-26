@@ -101,6 +101,7 @@
 #define GT_HUNT_MONSTER		7 // CSD-030408 : hunt monster
 #define GT_TREASUER_GUARD	8	// 보물 지킴이	// 040105 YGI 보물
 #define GT_MERCENARY		9	// task-79: player-owned persistent mercenary entity
+#define GT_MERC_BAR		10	// task-123: seated mercenary-bar NPC (SCHOLIUM2)
 
 // 원천적인 속성을 의미한다
 #define	ELEMENT_FIRE					1
