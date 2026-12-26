@@ -1,0 +1,1566 @@
+PASS warrior_idle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_idle: hash differs from every task-128 baseline raw
+PASS warrior_idle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=25.32
+PASS warrior_idle d0: non-empty cell (15462 px) :: bbox=[32, 111, 148, 362]
+PASS warrior_idle d0: footCx=95.50 ~= 96 +-1 :: bbox=[32, 111, 148, 362]
+PASS warrior_idle d0: bottom=362 ~= 362 +-1
+PASS warrior_idle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d1: non-empty cell (14374 px) :: bbox=[25, 110, 145, 362]
+PASS warrior_idle d1: footCx=96.50 ~= 96 +-1 :: bbox=[25, 110, 145, 362]
+PASS warrior_idle d1: bottom=362 ~= 362 +-1
+PASS warrior_idle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d2: non-empty cell (10924 px) :: bbox=[41, 111, 166, 362]
+PASS warrior_idle d2: footCx=95.50 ~= 96 +-1 :: bbox=[41, 111, 166, 362]
+PASS warrior_idle d2: bottom=362 ~= 362 +-1
+PASS warrior_idle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d3: non-empty cell (14005 px) :: bbox=[39, 113, 168, 362]
+PASS warrior_idle d3: footCx=96.00 ~= 96 +-1 :: bbox=[39, 113, 168, 362]
+PASS warrior_idle d3: bottom=362 ~= 362 +-1
+PASS warrior_idle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d4: non-empty cell (14942 px) :: bbox=[46, 113, 167, 362]
+PASS warrior_idle d4: footCx=96.00 ~= 96 +-1 :: bbox=[46, 113, 167, 362]
+PASS warrior_idle d4: bottom=362 ~= 362 +-1
+PASS warrior_idle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d5: non-empty cell (13719 px) :: bbox=[44, 113, 154, 362]
+PASS warrior_idle d5: footCx=96.00 ~= 96 +-1 :: bbox=[44, 113, 154, 362]
+PASS warrior_idle d5: bottom=362 ~= 362 +-1
+PASS warrior_idle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d6: non-empty cell (10611 px) :: bbox=[26, 113, 144, 362]
+PASS warrior_idle d6: footCx=95.50 ~= 96 +-1 :: bbox=[26, 113, 144, 362]
+PASS warrior_idle d6: bottom=362 ~= 362 +-1
+PASS warrior_idle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d7: non-empty cell (14989 px) :: bbox=[25, 111, 156, 363]
+PASS warrior_idle d7: footCx=96.00 ~= 96 +-1 :: bbox=[25, 111, 156, 363]
+PASS warrior_idle d7: bottom=362 ~= 362 +-1
+PASS warrior_idle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_idle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS warrior_idle: 8-dir bottom range <= 1px :: range=0
+PASS warrior_walk: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_walk: hash differs from every task-128 baseline raw
+PASS warrior_walk: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=27.28
+PASS warrior_walk d0: non-empty cell (15285 px) :: bbox=[22, 110, 141, 363]
+PASS warrior_walk d0: footCx=96.00 ~= 96 +-1 :: bbox=[22, 110, 141, 363]
+PASS warrior_walk d0: bottom=362 ~= 362 +-1
+PASS warrior_walk d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d1: non-empty cell (13693 px) :: bbox=[43, 110, 163, 362]
+PASS warrior_walk d1: footCx=95.50 ~= 96 +-1 :: bbox=[43, 110, 163, 362]
+PASS warrior_walk d1: bottom=362 ~= 362 +-1
+PASS warrior_walk d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d2: non-empty cell (12271 px) :: bbox=[43, 118, 173, 362]
+PASS warrior_walk d2: footCx=96.00 ~= 96 +-1 :: bbox=[43, 118, 173, 362]
+PASS warrior_walk d2: bottom=362 ~= 362 +-1
+PASS warrior_walk d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d3: non-empty cell (14199 px) :: bbox=[41, 117, 173, 362]
+PASS warrior_walk d3: footCx=96.00 ~= 96 +-1 :: bbox=[41, 117, 173, 362]
+PASS warrior_walk d3: bottom=362 ~= 362 +-1
+PASS warrior_walk d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d4: non-empty cell (14602 px) :: bbox=[45, 111, 166, 362]
+PASS warrior_walk d4: footCx=96.00 ~= 96 +-1 :: bbox=[45, 111, 166, 362]
+PASS warrior_walk d4: bottom=362 ~= 362 +-1
+PASS warrior_walk d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d5: non-empty cell (13214 px) :: bbox=[39, 112, 149, 362]
+PASS warrior_walk d5: footCx=96.00 ~= 96 +-1 :: bbox=[39, 112, 149, 362]
+PASS warrior_walk d5: bottom=362 ~= 362 +-1
+PASS warrior_walk d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d6: non-empty cell (12000 px) :: bbox=[23, 117, 150, 362]
+PASS warrior_walk d6: footCx=95.50 ~= 96 +-1 :: bbox=[23, 117, 150, 362]
+PASS warrior_walk d6: bottom=362 ~= 362 +-1
+PASS warrior_walk d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d7: non-empty cell (14299 px) :: bbox=[21, 110, 155, 362]
+PASS warrior_walk d7: footCx=96.50 ~= 96 +-1 :: bbox=[21, 110, 155, 362]
+PASS warrior_walk d7: bottom=362 ~= 362 +-1
+PASS warrior_walk d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_walk: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS warrior_walk: 8-dir bottom range <= 1px :: range=0
+PASS warrior_battle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_battle: hash differs from every task-128 baseline raw
+PASS warrior_battle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=26.30
+PASS warrior_battle d0: non-empty cell (15832 px) :: bbox=[28, 121, 163, 362]
+PASS warrior_battle d0: footCx=96.50 ~= 96 +-1 :: bbox=[28, 121, 163, 362]
+PASS warrior_battle d0: bottom=362 ~= 362 +-1
+PASS warrior_battle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d1: non-empty cell (14955 px) :: bbox=[36, 120, 165, 362]
+PASS warrior_battle d1: footCx=96.00 ~= 96 +-1 :: bbox=[36, 120, 165, 362]
+PASS warrior_battle d1: bottom=362 ~= 362 +-1
+PASS warrior_battle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d2: non-empty cell (13956 px) :: bbox=[34, 122, 171, 363]
+PASS warrior_battle d2: footCx=96.00 ~= 96 +-1 :: bbox=[34, 122, 171, 363]
+PASS warrior_battle d2: bottom=362 ~= 362 +-1
+PASS warrior_battle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d3: non-empty cell (14503 px) :: bbox=[28, 123, 168, 362]
+PASS warrior_battle d3: footCx=96.00 ~= 96 +-1 :: bbox=[28, 123, 168, 362]
+PASS warrior_battle d3: bottom=362 ~= 362 +-1
+PASS warrior_battle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d4: non-empty cell (14860 px) :: bbox=[34, 125, 159, 363]
+PASS warrior_battle d4: footCx=95.50 ~= 96 +-1 :: bbox=[34, 125, 159, 363]
+PASS warrior_battle d4: bottom=362 ~= 362 +-1
+PASS warrior_battle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d5: non-empty cell (13772 px) :: bbox=[28, 125, 151, 362]
+PASS warrior_battle d5: footCx=95.50 ~= 96 +-1 :: bbox=[28, 125, 151, 362]
+PASS warrior_battle d5: bottom=362 ~= 362 +-1
+PASS warrior_battle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d6: non-empty cell (13178 px) :: bbox=[21, 121, 157, 362]
+PASS warrior_battle d6: footCx=96.00 ~= 96 +-1 :: bbox=[21, 121, 157, 362]
+PASS warrior_battle d6: bottom=362 ~= 362 +-1
+PASS warrior_battle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d7: non-empty cell (14972 px) :: bbox=[30, 122, 163, 363]
+PASS warrior_battle d7: footCx=96.00 ~= 96 +-1 :: bbox=[30, 122, 163, 363]
+PASS warrior_battle d7: bottom=362 ~= 362 +-1
+PASS warrior_battle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_battle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS warrior_battle: 8-dir bottom range <= 1px :: range=0
+INFO warrior_battle: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS warrior_attack1: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_attack1: hash differs from every task-128 baseline raw
+PASS warrior_attack1: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=26.99
+PASS warrior_attack1 d0: non-empty cell (13364 px) :: bbox=[43, 99, 159, 362]
+PASS warrior_attack1 d0: footCx=96.00 ~= 96 +-1 :: bbox=[43, 99, 159, 362]
+PASS warrior_attack1 d0: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d1: non-empty cell (13624 px) :: bbox=[31, 101, 145, 362]
+PASS warrior_attack1 d1: footCx=95.50 ~= 96 +-1 :: bbox=[31, 101, 145, 362]
+PASS warrior_attack1 d1: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d2: non-empty cell (12397 px) :: bbox=[33, 103, 160, 362]
+PASS warrior_attack1 d2: footCx=95.50 ~= 96 +-1 :: bbox=[33, 103, 160, 362]
+PASS warrior_attack1 d2: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d3: non-empty cell (12889 px) :: bbox=[31, 102, 152, 363]
+PASS warrior_attack1 d3: footCx=96.00 ~= 96 +-1 :: bbox=[31, 102, 152, 363]
+PASS warrior_attack1 d3: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d4: non-empty cell (12764 px) :: bbox=[39, 100, 147, 362]
+PASS warrior_attack1 d4: footCx=96.50 ~= 96 +-1 :: bbox=[39, 100, 147, 362]
+PASS warrior_attack1 d4: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d5: non-empty cell (12555 px) :: bbox=[47, 102, 160, 362]
+PASS warrior_attack1 d5: footCx=96.50 ~= 96 +-1 :: bbox=[47, 102, 160, 362]
+PASS warrior_attack1 d5: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d6: non-empty cell (12212 px) :: bbox=[37, 100, 162, 362]
+PASS warrior_attack1 d6: footCx=96.50 ~= 96 +-1 :: bbox=[37, 100, 162, 362]
+PASS warrior_attack1 d6: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d7: non-empty cell (13301 px) :: bbox=[40, 102, 159, 363]
+PASS warrior_attack1 d7: footCx=96.00 ~= 96 +-1 :: bbox=[40, 102, 159, 363]
+PASS warrior_attack1 d7: bottom=362 ~= 362 +-1
+PASS warrior_attack1 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack1: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS warrior_attack1: 8-dir bottom range <= 1px :: range=0
+INFO warrior_attack1: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS warrior_attack2: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_attack2: hash differs from every task-128 baseline raw
+PASS warrior_attack2: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=26.99
+PASS warrior_attack2 d0: non-empty cell (14806 px) :: bbox=[29, 116, 154, 362]
+PASS warrior_attack2 d0: footCx=96.50 ~= 96 +-1 :: bbox=[29, 116, 154, 362]
+PASS warrior_attack2 d0: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d1: non-empty cell (14944 px) :: bbox=[26, 117, 147, 363]
+PASS warrior_attack2 d1: footCx=95.50 ~= 96 +-1 :: bbox=[26, 117, 147, 363]
+PASS warrior_attack2 d1: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d2: non-empty cell (15018 px) :: bbox=[29, 121, 171, 362]
+PASS warrior_attack2 d2: footCx=96.00 ~= 96 +-1 :: bbox=[29, 121, 171, 362]
+PASS warrior_attack2 d2: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d3: non-empty cell (15055 px) :: bbox=[27, 127, 169, 362]
+PASS warrior_attack2 d3: footCx=96.50 ~= 96 +-1 :: bbox=[27, 127, 169, 362]
+PASS warrior_attack2 d3: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d4: non-empty cell (14500 px) :: bbox=[25, 119, 167, 362]
+PASS warrior_attack2 d4: footCx=96.00 ~= 96 +-1 :: bbox=[25, 119, 167, 362]
+PASS warrior_attack2 d4: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d5: non-empty cell (15208 px) :: bbox=[16, 117, 158, 362]
+PASS warrior_attack2 d5: footCx=96.00 ~= 96 +-1 :: bbox=[16, 117, 158, 362]
+PASS warrior_attack2 d5: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d6: non-empty cell (15651 px) :: bbox=[24, 117, 166, 362]
+PASS warrior_attack2 d6: footCx=96.50 ~= 96 +-1 :: bbox=[24, 117, 166, 362]
+PASS warrior_attack2 d6: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d7: non-empty cell (15794 px) :: bbox=[24, 116, 155, 362]
+PASS warrior_attack2 d7: footCx=95.50 ~= 96 +-1 :: bbox=[24, 116, 155, 362]
+PASS warrior_attack2 d7: bottom=362 ~= 362 +-1
+PASS warrior_attack2 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_attack2: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS warrior_attack2: 8-dir bottom range <= 1px :: range=0
+INFO warrior_attack2: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS warrior_bar: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_bar: hash differs from every task-128 baseline raw
+PASS warrior_bar: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=22.73
+PASS warrior_bar d0: non-empty cell (15728 px) :: bbox=[38, 122, 151, 362]
+PASS warrior_bar d0: footCx=96.50 ~= 96 +-1 :: bbox=[38, 122, 151, 362]
+PASS warrior_bar d0: bottom=362 ~= 362 +-1
+PASS warrior_bar d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d1: non-empty cell (15348 px) :: bbox=[34, 122, 149, 363]
+PASS warrior_bar d1: footCx=96.00 ~= 96 +-1 :: bbox=[34, 122, 149, 363]
+PASS warrior_bar d1: bottom=362 ~= 362 +-1
+PASS warrior_bar d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d2: non-empty cell (13217 px) :: bbox=[35, 124, 155, 362]
+PASS warrior_bar d2: footCx=96.00 ~= 96 +-1 :: bbox=[35, 124, 155, 362]
+PASS warrior_bar d2: bottom=362 ~= 362 +-1
+PASS warrior_bar d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d3: non-empty cell (14555 px) :: bbox=[36, 123, 159, 363]
+PASS warrior_bar d3: footCx=96.00 ~= 96 +-1 :: bbox=[36, 123, 159, 363]
+PASS warrior_bar d3: bottom=362 ~= 362 +-1
+PASS warrior_bar d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d4: non-empty cell (14682 px) :: bbox=[50, 123, 164, 362]
+PASS warrior_bar d4: footCx=96.00 ~= 96 +-1 :: bbox=[50, 123, 164, 362]
+PASS warrior_bar d4: bottom=362 ~= 362 +-1
+PASS warrior_bar d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d5: non-empty cell (14778 px) :: bbox=[44, 123, 159, 363]
+PASS warrior_bar d5: footCx=96.00 ~= 96 +-1 :: bbox=[44, 123, 159, 363]
+PASS warrior_bar d5: bottom=362 ~= 362 +-1
+PASS warrior_bar d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d6: non-empty cell (12691 px) :: bbox=[38, 123, 150, 362]
+PASS warrior_bar d6: footCx=96.50 ~= 96 +-1 :: bbox=[38, 123, 150, 362]
+PASS warrior_bar d6: bottom=362 ~= 362 +-1
+PASS warrior_bar d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d7: non-empty cell (16108 px) :: bbox=[38, 122, 163, 363]
+PASS warrior_bar d7: footCx=96.50 ~= 96 +-1 :: bbox=[38, 122, 163, 363]
+PASS warrior_bar d7: bottom=362 ~= 362 +-1
+PASS warrior_bar d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bar: 8-dir footCx range <= 1px :: range=0.50 [96.00,96.50]
+PASS warrior_bar: 8-dir bottom range <= 1px :: range=0
+PASS warrior_bardrink: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS warrior_bardrink: hash differs from every task-128 baseline raw
+PASS warrior_bardrink: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=21.86
+PASS warrior_bardrink d0: non-empty cell (18305 px) :: bbox=[42, 126, 161, 362]
+PASS warrior_bardrink d0: footCx=96.00 ~= 96 +-1 :: bbox=[42, 126, 161, 362]
+PASS warrior_bardrink d0: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d1: non-empty cell (17192 px) :: bbox=[31, 123, 153, 362]
+PASS warrior_bardrink d1: footCx=96.00 ~= 96 +-1 :: bbox=[31, 123, 153, 362]
+PASS warrior_bardrink d1: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d2: non-empty cell (15845 px) :: bbox=[27, 128, 150, 362]
+PASS warrior_bardrink d2: footCx=96.50 ~= 96 +-1 :: bbox=[27, 128, 150, 362]
+PASS warrior_bardrink d2: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d3: non-empty cell (16803 px) :: bbox=[28, 126, 151, 363]
+PASS warrior_bardrink d3: footCx=96.00 ~= 96 +-1 :: bbox=[28, 126, 151, 363]
+PASS warrior_bardrink d3: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d4: non-empty cell (16794 px) :: bbox=[38, 128, 152, 362]
+PASS warrior_bardrink d4: footCx=95.50 ~= 96 +-1 :: bbox=[38, 128, 152, 362]
+PASS warrior_bardrink d4: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d5: non-empty cell (15838 px) :: bbox=[40, 128, 154, 363]
+PASS warrior_bardrink d5: footCx=96.00 ~= 96 +-1 :: bbox=[40, 128, 154, 363]
+PASS warrior_bardrink d5: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d6: non-empty cell (15417 px) :: bbox=[44, 127, 165, 362]
+PASS warrior_bardrink d6: footCx=96.50 ~= 96 +-1 :: bbox=[44, 127, 165, 362]
+PASS warrior_bardrink d6: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d7: non-empty cell (18411 px) :: bbox=[40, 122, 169, 363]
+PASS warrior_bardrink d7: footCx=96.50 ~= 96 +-1 :: bbox=[40, 122, 169, 363]
+PASS warrior_bardrink d7: bottom=362 ~= 362 +-1
+PASS warrior_bardrink d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS warrior_bardrink: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS warrior_bardrink: 8-dir bottom range <= 1px :: range=0
+INFO warrior: idleH_med=451.0 -> composed idle height ~250.0px, stand scale=0.55432, bar scale=0.52922
+PASS mage_idle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_idle: hash differs from every task-128 baseline raw
+PASS mage_idle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=23.71
+PASS mage_idle d0: non-empty cell (19279 px) :: bbox=[36, 110, 155, 362]
+PASS mage_idle d0: footCx=95.50 ~= 96 +-1 :: bbox=[36, 110, 155, 362]
+PASS mage_idle d0: bottom=362 ~= 362 +-1
+PASS mage_idle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d1: non-empty cell (18588 px) :: bbox=[27, 110, 155, 363]
+PASS mage_idle d1: footCx=96.50 ~= 96 +-1 :: bbox=[27, 110, 155, 363]
+PASS mage_idle d1: bottom=362 ~= 362 +-1
+PASS mage_idle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d2: non-empty cell (13642 px) :: bbox=[36, 113, 138, 363]
+PASS mage_idle d2: footCx=96.50 ~= 96 +-1 :: bbox=[36, 113, 138, 363]
+PASS mage_idle d2: bottom=362 ~= 362 +-1
+PASS mage_idle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d3: non-empty cell (15673 px) :: bbox=[43, 114, 144, 362]
+PASS mage_idle d3: footCx=96.00 ~= 96 +-1 :: bbox=[43, 114, 144, 362]
+PASS mage_idle d3: bottom=362 ~= 362 +-1
+PASS mage_idle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d4: non-empty cell (18436 px) :: bbox=[45, 114, 157, 362]
+PASS mage_idle d4: footCx=96.50 ~= 96 +-1 :: bbox=[45, 114, 157, 362]
+PASS mage_idle d4: bottom=362 ~= 362 +-1
+PASS mage_idle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d5: non-empty cell (16757 px) :: bbox=[43, 112, 170, 363]
+PASS mage_idle d5: footCx=96.00 ~= 96 +-1 :: bbox=[43, 112, 170, 363]
+PASS mage_idle d5: bottom=362 ~= 362 +-1
+PASS mage_idle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d6: non-empty cell (13367 px) :: bbox=[55, 114, 157, 362]
+PASS mage_idle d6: footCx=96.00 ~= 96 +-1 :: bbox=[55, 114, 157, 362]
+PASS mage_idle d6: bottom=362 ~= 362 +-1
+PASS mage_idle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d7: non-empty cell (17222 px) :: bbox=[42, 107, 150, 365]
+PASS mage_idle d7: footCx=96.00 ~= 96 +-1 :: bbox=[42, 107, 150, 365]
+PASS mage_idle d7: bottom=362 ~= 362 +-1
+PASS mage_idle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_idle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS mage_idle: 8-dir bottom range <= 1px :: range=0
+PASS mage_walk: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_walk: hash differs from every task-128 baseline raw
+PASS mage_walk: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=23.84
+PASS mage_walk d0: non-empty cell (18928 px) :: bbox=[36, 111, 155, 363]
+PASS mage_walk d0: footCx=96.00 ~= 96 +-1 :: bbox=[36, 111, 155, 363]
+PASS mage_walk d0: bottom=362 ~= 362 +-1
+PASS mage_walk d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d1: non-empty cell (18317 px) :: bbox=[27, 119, 155, 362]
+PASS mage_walk d1: footCx=96.00 ~= 96 +-1 :: bbox=[27, 119, 155, 362]
+PASS mage_walk d1: bottom=362 ~= 362 +-1
+PASS mage_walk d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d2: non-empty cell (14668 px) :: bbox=[37, 121, 155, 362]
+PASS mage_walk d2: footCx=96.00 ~= 96 +-1 :: bbox=[37, 121, 155, 362]
+PASS mage_walk d2: bottom=362 ~= 362 +-1
+PASS mage_walk d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d3: non-empty cell (15811 px) :: bbox=[39, 118, 145, 362]
+PASS mage_walk d3: footCx=96.00 ~= 96 +-1 :: bbox=[39, 118, 145, 362]
+PASS mage_walk d3: bottom=362 ~= 362 +-1
+PASS mage_walk d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d4: non-empty cell (18238 px) :: bbox=[45, 113, 157, 362]
+PASS mage_walk d4: footCx=96.50 ~= 96 +-1 :: bbox=[45, 113, 157, 362]
+PASS mage_walk d4: bottom=362 ~= 362 +-1
+PASS mage_walk d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d5: non-empty cell (16855 px) :: bbox=[49, 114, 180, 362]
+PASS mage_walk d5: footCx=96.50 ~= 96 +-1 :: bbox=[49, 114, 180, 362]
+PASS mage_walk d5: bottom=362 ~= 362 +-1
+PASS mage_walk d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d6: non-empty cell (14659 px) :: bbox=[39, 119, 154, 363]
+PASS mage_walk d6: footCx=96.50 ~= 96 +-1 :: bbox=[39, 119, 154, 363]
+PASS mage_walk d6: bottom=362 ~= 362 +-1
+PASS mage_walk d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d7: non-empty cell (17237 px) :: bbox=[42, 107, 150, 365]
+PASS mage_walk d7: footCx=96.00 ~= 96 +-1 :: bbox=[42, 107, 150, 365]
+PASS mage_walk d7: bottom=362 ~= 362 +-1
+PASS mage_walk d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_walk: 8-dir footCx range <= 1px :: range=0.50 [96.00,96.50]
+PASS mage_walk: 8-dir bottom range <= 1px :: range=0
+PASS mage_battle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_battle: hash differs from every task-128 baseline raw
+PASS mage_battle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=26.71
+PASS mage_battle d0: non-empty cell (15225 px) :: bbox=[29, 162, 163, 362]
+PASS mage_battle d0: footCx=96.00 ~= 96 +-1 :: bbox=[29, 162, 163, 362]
+PASS mage_battle d0: bottom=362 ~= 362 +-1
+PASS mage_battle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d1: non-empty cell (14347 px) :: bbox=[31, 161, 162, 363]
+PASS mage_battle d1: footCx=96.00 ~= 96 +-1 :: bbox=[31, 161, 162, 363]
+PASS mage_battle d1: bottom=362 ~= 362 +-1
+PASS mage_battle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d2: non-empty cell (12684 px) :: bbox=[36, 161, 171, 363]
+PASS mage_battle d2: footCx=96.00 ~= 96 +-1 :: bbox=[36, 161, 171, 363]
+PASS mage_battle d2: bottom=362 ~= 362 +-1
+PASS mage_battle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d3: non-empty cell (13171 px) :: bbox=[33, 163, 167, 362]
+PASS mage_battle d3: footCx=96.00 ~= 96 +-1 :: bbox=[33, 163, 167, 362]
+PASS mage_battle d3: bottom=362 ~= 362 +-1
+PASS mage_battle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d4: non-empty cell (14988 px) :: bbox=[30, 164, 162, 363]
+PASS mage_battle d4: footCx=95.50 ~= 96 +-1 :: bbox=[30, 164, 162, 363]
+PASS mage_battle d4: bottom=362 ~= 362 +-1
+PASS mage_battle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d5: non-empty cell (13247 px) :: bbox=[30, 162, 159, 362]
+PASS mage_battle d5: footCx=96.00 ~= 96 +-1 :: bbox=[30, 162, 159, 362]
+PASS mage_battle d5: bottom=362 ~= 362 +-1
+PASS mage_battle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d6: non-empty cell (12397 px) :: bbox=[20, 157, 155, 363]
+PASS mage_battle d6: footCx=96.00 ~= 96 +-1 :: bbox=[20, 157, 155, 363]
+PASS mage_battle d6: bottom=362 ~= 362 +-1
+PASS mage_battle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d7: non-empty cell (14542 px) :: bbox=[30, 158, 162, 363]
+PASS mage_battle d7: footCx=96.00 ~= 96 +-1 :: bbox=[30, 158, 162, 363]
+PASS mage_battle d7: bottom=362 ~= 362 +-1
+PASS mage_battle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_battle: 8-dir footCx range <= 1px :: range=0.50 [95.50,96.00]
+PASS mage_battle: 8-dir bottom range <= 1px :: range=0
+INFO mage_battle: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS mage_attack1: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_attack1: hash differs from every task-128 baseline raw
+PASS mage_attack1: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=24.46
+PASS mage_attack1 d0: non-empty cell (17119 px) :: bbox=[31, 108, 163, 362]
+PASS mage_attack1 d0: footCx=96.50 ~= 96 +-1 :: bbox=[31, 108, 163, 362]
+PASS mage_attack1 d0: bottom=362 ~= 362 +-1
+PASS mage_attack1 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d1: non-empty cell (15628 px) :: bbox=[25, 106, 157, 363]
+PASS mage_attack1 d1: footCx=96.00 ~= 96 +-1 :: bbox=[25, 106, 157, 363]
+PASS mage_attack1 d1: bottom=362 ~= 362 +-1
+PASS mage_attack1 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d2: non-empty cell (13011 px) :: bbox=[10, 105, 141, 362]
+PASS mage_attack1 d2: footCx=95.50 ~= 96 +-1 :: bbox=[10, 105, 141, 362]
+PASS mage_attack1 d2: bottom=362 ~= 362 +-1
+PASS mage_attack1 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d3: non-empty cell (14827 px) :: bbox=[19, 106, 152, 363]
+PASS mage_attack1 d3: footCx=96.50 ~= 96 +-1 :: bbox=[19, 106, 152, 363]
+PASS mage_attack1 d3: bottom=362 ~= 362 +-1
+PASS mage_attack1 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d4: non-empty cell (16145 px) :: bbox=[34, 105, 158, 362]
+PASS mage_attack1 d4: footCx=96.50 ~= 96 +-1 :: bbox=[34, 105, 158, 362]
+PASS mage_attack1 d4: bottom=362 ~= 362 +-1
+PASS mage_attack1 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d5: non-empty cell (14613 px) :: bbox=[42, 105, 177, 362]
+PASS mage_attack1 d5: footCx=95.50 ~= 96 +-1 :: bbox=[42, 105, 177, 362]
+PASS mage_attack1 d5: bottom=362 ~= 362 +-1
+PASS mage_attack1 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d6: non-empty cell (12529 px) :: bbox=[53, 104, 180, 362]
+PASS mage_attack1 d6: footCx=96.00 ~= 96 +-1 :: bbox=[53, 104, 180, 362]
+PASS mage_attack1 d6: bottom=362 ~= 362 +-1
+PASS mage_attack1 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d7: non-empty cell (16201 px) :: bbox=[33, 103, 166, 362]
+PASS mage_attack1 d7: footCx=95.50 ~= 96 +-1 :: bbox=[33, 103, 166, 362]
+PASS mage_attack1 d7: bottom=362 ~= 362 +-1
+PASS mage_attack1 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack1: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS mage_attack1: 8-dir bottom range <= 1px :: range=0
+INFO mage_attack1: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS mage_attack2: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_attack2: hash differs from every task-128 baseline raw
+PASS mage_attack2: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.10
+PASS mage_attack2 d0: non-empty cell (13802 px) :: bbox=[25, 166, 162, 363]
+PASS mage_attack2 d0: footCx=96.00 ~= 96 +-1 :: bbox=[25, 166, 162, 363]
+PASS mage_attack2 d0: bottom=362 ~= 362 +-1
+PASS mage_attack2 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d1: non-empty cell (12933 px) :: bbox=[26, 169, 161, 363]
+PASS mage_attack2 d1: footCx=96.50 ~= 96 +-1 :: bbox=[26, 169, 161, 363]
+PASS mage_attack2 d1: bottom=362 ~= 362 +-1
+PASS mage_attack2 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d2: non-empty cell (12329 px) :: bbox=[31, 173, 173, 363]
+PASS mage_attack2 d2: footCx=96.00 ~= 96 +-1 :: bbox=[31, 173, 173, 363]
+PASS mage_attack2 d2: bottom=362 ~= 362 +-1
+PASS mage_attack2 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d3: non-empty cell (12648 px) :: bbox=[21, 175, 161, 362]
+PASS mage_attack2 d3: footCx=96.00 ~= 96 +-1 :: bbox=[21, 175, 161, 362]
+PASS mage_attack2 d3: bottom=362 ~= 362 +-1
+PASS mage_attack2 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d4: non-empty cell (13266 px) :: bbox=[27, 166, 163, 362]
+PASS mage_attack2 d4: footCx=95.50 ~= 96 +-1 :: bbox=[27, 166, 163, 362]
+PASS mage_attack2 d4: bottom=362 ~= 362 +-1
+PASS mage_attack2 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d5: non-empty cell (12929 px) :: bbox=[32, 166, 174, 362]
+PASS mage_attack2 d5: footCx=96.00 ~= 96 +-1 :: bbox=[32, 166, 174, 362]
+PASS mage_attack2 d5: bottom=362 ~= 362 +-1
+PASS mage_attack2 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d6: non-empty cell (13031 px) :: bbox=[35, 166, 177, 362]
+PASS mage_attack2 d6: footCx=96.00 ~= 96 +-1 :: bbox=[35, 166, 177, 362]
+PASS mage_attack2 d6: bottom=362 ~= 362 +-1
+PASS mage_attack2 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d7: non-empty cell (13295 px) :: bbox=[24, 165, 162, 363]
+PASS mage_attack2 d7: footCx=96.50 ~= 96 +-1 :: bbox=[24, 165, 162, 363]
+PASS mage_attack2 d7: bottom=362 ~= 362 +-1
+PASS mage_attack2 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_attack2: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS mage_attack2: 8-dir bottom range <= 1px :: range=0
+INFO mage_attack2: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS mage_bar: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_bar: hash differs from every task-128 baseline raw
+PASS mage_bar: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=22.56
+PASS mage_bar d0: non-empty cell (17718 px) :: bbox=[38, 122, 153, 363]
+PASS mage_bar d0: footCx=96.00 ~= 96 +-1 :: bbox=[38, 122, 153, 363]
+PASS mage_bar d0: bottom=362 ~= 362 +-1
+PASS mage_bar d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d1: non-empty cell (18103 px) :: bbox=[29, 122, 152, 363]
+PASS mage_bar d1: footCx=95.50 ~= 96 +-1 :: bbox=[29, 122, 152, 363]
+PASS mage_bar d1: bottom=362 ~= 362 +-1
+PASS mage_bar d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d2: non-empty cell (14282 px) :: bbox=[33, 126, 140, 362]
+PASS mage_bar d2: footCx=96.00 ~= 96 +-1 :: bbox=[33, 126, 140, 362]
+PASS mage_bar d2: bottom=362 ~= 362 +-1
+PASS mage_bar d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d3: non-empty cell (16153 px) :: bbox=[32, 125, 145, 364]
+PASS mage_bar d3: footCx=96.50 ~= 96 +-1 :: bbox=[32, 125, 145, 364]
+PASS mage_bar d3: bottom=362 ~= 362 +-1
+PASS mage_bar d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d4: non-empty cell (16999 px) :: bbox=[46, 123, 154, 362]
+PASS mage_bar d4: footCx=96.00 ~= 96 +-1 :: bbox=[46, 123, 154, 362]
+PASS mage_bar d4: bottom=362 ~= 362 +-1
+PASS mage_bar d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d5: non-empty cell (17290 px) :: bbox=[44, 120, 167, 363]
+PASS mage_bar d5: footCx=95.50 ~= 96 +-1 :: bbox=[44, 120, 167, 363]
+PASS mage_bar d5: bottom=362 ~= 362 +-1
+PASS mage_bar d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d6: non-empty cell (14264 px) :: bbox=[54, 125, 160, 362]
+PASS mage_bar d6: footCx=96.50 ~= 96 +-1 :: bbox=[54, 125, 160, 362]
+PASS mage_bar d6: bottom=362 ~= 362 +-1
+PASS mage_bar d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d7: non-empty cell (17374 px) :: bbox=[43, 116, 157, 365]
+PASS mage_bar d7: footCx=95.50 ~= 96 +-1 :: bbox=[43, 116, 157, 365]
+PASS mage_bar d7: bottom=362 ~= 362 +-1
+PASS mage_bar d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bar: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS mage_bar: 8-dir bottom range <= 1px :: range=0
+PASS mage_bardrink: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS mage_bardrink: hash differs from every task-128 baseline raw
+PASS mage_bardrink: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=23.34
+PASS mage_bardrink d0: non-empty cell (18371 px) :: bbox=[38, 119, 153, 362]
+PASS mage_bardrink d0: footCx=96.00 ~= 96 +-1 :: bbox=[38, 119, 153, 362]
+PASS mage_bardrink d0: bottom=362 ~= 362 +-1
+PASS mage_bardrink d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d1: non-empty cell (18934 px) :: bbox=[29, 117, 155, 363]
+PASS mage_bardrink d1: footCx=96.00 ~= 96 +-1 :: bbox=[29, 117, 155, 363]
+PASS mage_bardrink d1: bottom=362 ~= 362 +-1
+PASS mage_bardrink d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d2: non-empty cell (16337 px) :: bbox=[37, 123, 154, 362]
+PASS mage_bardrink d2: footCx=95.50 ~= 96 +-1 :: bbox=[37, 123, 154, 362]
+PASS mage_bardrink d2: bottom=362 ~= 362 +-1
+PASS mage_bardrink d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d3: non-empty cell (17052 px) :: bbox=[34, 123, 148, 364]
+PASS mage_bardrink d3: footCx=96.50 ~= 96 +-1 :: bbox=[34, 123, 148, 364]
+PASS mage_bardrink d3: bottom=362 ~= 362 +-1
+PASS mage_bardrink d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d4: non-empty cell (16393 px) :: bbox=[42, 123, 154, 362]
+PASS mage_bardrink d4: footCx=96.00 ~= 96 +-1 :: bbox=[42, 123, 154, 362]
+PASS mage_bardrink d4: bottom=362 ~= 362 +-1
+PASS mage_bardrink d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d5: non-empty cell (17608 px) :: bbox=[45, 119, 168, 363]
+PASS mage_bardrink d5: footCx=96.00 ~= 96 +-1 :: bbox=[45, 119, 168, 363]
+PASS mage_bardrink d5: bottom=362 ~= 362 +-1
+PASS mage_bardrink d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d6: non-empty cell (15795 px) :: bbox=[40, 124, 152, 362]
+PASS mage_bardrink d6: footCx=96.00 ~= 96 +-1 :: bbox=[40, 124, 152, 362]
+PASS mage_bardrink d6: bottom=362 ~= 362 +-1
+PASS mage_bardrink d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d7: non-empty cell (18629 px) :: bbox=[41, 112, 161, 362]
+PASS mage_bardrink d7: footCx=96.50 ~= 96 +-1 :: bbox=[41, 112, 161, 362]
+PASS mage_bardrink d7: bottom=362 ~= 362 +-1
+PASS mage_bardrink d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS mage_bardrink: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS mage_bardrink: 8-dir bottom range <= 1px :: range=0
+INFO mage: idleH_med=452.0 -> composed idle height ~250.0px, stand scale=0.5531, bar scale=0.53452
+PASS priest_idle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_idle: hash differs from every task-128 baseline raw
+PASS priest_idle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.55
+PASS priest_idle d0: non-empty cell (17005 px) :: bbox=[35, 112, 145, 362]
+PASS priest_idle d0: footCx=96.50 ~= 96 +-1 :: bbox=[35, 112, 145, 362]
+PASS priest_idle d0: bottom=362 ~= 362 +-1
+PASS priest_idle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d1: non-empty cell (16596 px) :: bbox=[28, 112, 142, 363]
+PASS priest_idle d1: footCx=96.00 ~= 96 +-1 :: bbox=[28, 112, 142, 363]
+PASS priest_idle d1: bottom=362 ~= 362 +-1
+PASS priest_idle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d2: non-empty cell (12917 px) :: bbox=[41, 114, 133, 362]
+PASS priest_idle d2: footCx=96.50 ~= 96 +-1 :: bbox=[41, 114, 133, 362]
+PASS priest_idle d2: bottom=362 ~= 362 +-1
+PASS priest_idle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d3: non-empty cell (16060 px) :: bbox=[52, 112, 162, 362]
+PASS priest_idle d3: footCx=95.50 ~= 96 +-1 :: bbox=[52, 112, 162, 362]
+PASS priest_idle d3: bottom=362 ~= 362 +-1
+PASS priest_idle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d4: non-empty cell (17114 px) :: bbox=[50, 115, 157, 362]
+PASS priest_idle d4: footCx=96.00 ~= 96 +-1 :: bbox=[50, 115, 157, 362]
+PASS priest_idle d4: bottom=362 ~= 362 +-1
+PASS priest_idle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d5: non-empty cell (15987 px) :: bbox=[52, 113, 163, 363]
+PASS priest_idle d5: footCx=96.00 ~= 96 +-1 :: bbox=[52, 113, 163, 363]
+PASS priest_idle d5: bottom=362 ~= 362 +-1
+PASS priest_idle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d6: non-empty cell (12981 px) :: bbox=[60, 111, 153, 363]
+PASS priest_idle d6: footCx=96.00 ~= 96 +-1 :: bbox=[60, 111, 153, 363]
+PASS priest_idle d6: bottom=362 ~= 362 +-1
+PASS priest_idle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d7: non-empty cell (15440 px) :: bbox=[54, 110, 140, 365]
+PASS priest_idle d7: footCx=96.50 ~= 96 +-1 :: bbox=[54, 110, 140, 365]
+PASS priest_idle d7: bottom=362 ~= 362 +-1
+PASS priest_idle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_idle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS priest_idle: 8-dir bottom range <= 1px :: range=0
+PASS priest_walk: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_walk: hash differs from every task-128 baseline raw
+PASS priest_walk: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=29.24
+PASS priest_walk d0: non-empty cell (18214 px) :: bbox=[32, 110, 160, 363]
+PASS priest_walk d0: footCx=96.00 ~= 96 +-1 :: bbox=[32, 110, 160, 363]
+PASS priest_walk d0: bottom=362 ~= 362 +-1
+PASS priest_walk d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d1: non-empty cell (18358 px) :: bbox=[24, 111, 160, 362]
+PASS priest_walk d1: footCx=96.50 ~= 96 +-1 :: bbox=[24, 111, 160, 362]
+PASS priest_walk d1: bottom=362 ~= 362 +-1
+PASS priest_walk d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d2: non-empty cell (17059 px) :: bbox=[21, 118, 162, 362]
+PASS priest_walk d2: footCx=95.50 ~= 96 +-1 :: bbox=[21, 118, 162, 362]
+PASS priest_walk d2: bottom=362 ~= 362 +-1
+PASS priest_walk d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d3: non-empty cell (17045 px) :: bbox=[44, 114, 171, 363]
+PASS priest_walk d3: footCx=96.00 ~= 96 +-1 :: bbox=[44, 114, 171, 363]
+PASS priest_walk d3: bottom=362 ~= 362 +-1
+PASS priest_walk d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d4: non-empty cell (17240 px) :: bbox=[47, 113, 157, 362]
+PASS priest_walk d4: footCx=96.00 ~= 96 +-1 :: bbox=[47, 113, 157, 362]
+PASS priest_walk d4: bottom=362 ~= 362 +-1
+PASS priest_walk d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d5: non-empty cell (17929 px) :: bbox=[39, 113, 172, 362]
+PASS priest_walk d5: footCx=96.00 ~= 96 +-1 :: bbox=[39, 113, 172, 362]
+PASS priest_walk d5: bottom=362 ~= 362 +-1
+PASS priest_walk d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d6: non-empty cell (16959 px) :: bbox=[32, 112, 156, 364]
+PASS priest_walk d6: footCx=96.00 ~= 96 +-1 :: bbox=[32, 112, 156, 364]
+PASS priest_walk d6: bottom=362 ~= 362 +-1
+PASS priest_walk d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d7: non-empty cell (17715 px) :: bbox=[34, 109, 152, 365]
+PASS priest_walk d7: footCx=96.00 ~= 96 +-1 :: bbox=[34, 109, 152, 365]
+PASS priest_walk d7: bottom=362 ~= 362 +-1
+PASS priest_walk d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_walk: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS priest_walk: 8-dir bottom range <= 1px :: range=0
+PASS priest_battle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_battle: hash differs from every task-128 baseline raw
+PASS priest_battle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=30.45
+PASS priest_battle d0: non-empty cell (18963 px) :: bbox=[25, 123, 159, 362]
+PASS priest_battle d0: footCx=95.50 ~= 96 +-1 :: bbox=[25, 123, 159, 362]
+PASS priest_battle d0: bottom=362 ~= 362 +-1
+PASS priest_battle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d1: non-empty cell (18591 px) :: bbox=[26, 123, 159, 363]
+PASS priest_battle d1: footCx=95.50 ~= 96 +-1 :: bbox=[26, 123, 159, 363]
+PASS priest_battle d1: bottom=362 ~= 362 +-1
+PASS priest_battle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d2: non-empty cell (18321 px) :: bbox=[30, 123, 166, 363]
+PASS priest_battle d2: footCx=96.50 ~= 96 +-1 :: bbox=[30, 123, 166, 363]
+PASS priest_battle d2: bottom=362 ~= 362 +-1
+PASS priest_battle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d3: non-empty cell (17168 px) :: bbox=[34, 124, 169, 362]
+PASS priest_battle d3: footCx=96.50 ~= 96 +-1 :: bbox=[34, 124, 169, 362]
+PASS priest_battle d3: bottom=362 ~= 362 +-1
+PASS priest_battle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d4: non-empty cell (18964 px) :: bbox=[32, 126, 165, 362]
+PASS priest_battle d4: footCx=96.00 ~= 96 +-1 :: bbox=[32, 126, 165, 362]
+PASS priest_battle d4: bottom=362 ~= 362 +-1
+PASS priest_battle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d5: non-empty cell (18242 px) :: bbox=[29, 124, 160, 363]
+PASS priest_battle d5: footCx=96.50 ~= 96 +-1 :: bbox=[29, 124, 160, 363]
+PASS priest_battle d5: bottom=362 ~= 362 +-1
+PASS priest_battle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d6: non-empty cell (18041 px) :: bbox=[25, 122, 157, 363]
+PASS priest_battle d6: footCx=96.00 ~= 96 +-1 :: bbox=[25, 122, 157, 363]
+PASS priest_battle d6: bottom=362 ~= 362 +-1
+PASS priest_battle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d7: non-empty cell (18417 px) :: bbox=[27, 121, 163, 362]
+PASS priest_battle d7: footCx=96.00 ~= 96 +-1 :: bbox=[27, 121, 163, 362]
+PASS priest_battle d7: bottom=362 ~= 362 +-1
+PASS priest_battle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_battle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS priest_battle: 8-dir bottom range <= 1px :: range=0
+INFO priest_battle: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS priest_attack1: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_attack1: hash differs from every task-128 baseline raw
+PASS priest_attack1: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.43
+PASS priest_attack1 d0: non-empty cell (18001 px) :: bbox=[30, 95, 149, 362]
+PASS priest_attack1 d0: footCx=96.00 ~= 96 +-1 :: bbox=[30, 95, 149, 362]
+PASS priest_attack1 d0: bottom=362 ~= 362 +-1
+PASS priest_attack1 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d1: non-empty cell (16530 px) :: bbox=[22, 94, 149, 363]
+PASS priest_attack1 d1: footCx=96.50 ~= 96 +-1 :: bbox=[22, 94, 149, 363]
+PASS priest_attack1 d1: bottom=362 ~= 362 +-1
+PASS priest_attack1 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d2: non-empty cell (14747 px) :: bbox=[18, 94, 146, 362]
+PASS priest_attack1 d2: footCx=96.00 ~= 96 +-1 :: bbox=[18, 94, 146, 362]
+PASS priest_attack1 d2: bottom=362 ~= 362 +-1
+PASS priest_attack1 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d3: non-empty cell (15984 px) :: bbox=[46, 95, 169, 362]
+PASS priest_attack1 d3: footCx=96.00 ~= 96 +-1 :: bbox=[46, 95, 169, 362]
+PASS priest_attack1 d3: bottom=362 ~= 362 +-1
+PASS priest_attack1 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d4: non-empty cell (17002 px) :: bbox=[45, 97, 151, 362]
+PASS priest_attack1 d4: footCx=96.50 ~= 96 +-1 :: bbox=[45, 97, 151, 362]
+PASS priest_attack1 d4: bottom=362 ~= 362 +-1
+PASS priest_attack1 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d5: non-empty cell (15531 px) :: bbox=[44, 97, 169, 363]
+PASS priest_attack1 d5: footCx=96.00 ~= 96 +-1 :: bbox=[44, 97, 169, 363]
+PASS priest_attack1 d5: bottom=362 ~= 362 +-1
+PASS priest_attack1 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d6: non-empty cell (14257 px) :: bbox=[52, 97, 175, 363]
+PASS priest_attack1 d6: footCx=96.50 ~= 96 +-1 :: bbox=[52, 97, 175, 363]
+PASS priest_attack1 d6: bottom=362 ~= 362 +-1
+PASS priest_attack1 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d7: non-empty cell (17597 px) :: bbox=[31, 94, 146, 362]
+PASS priest_attack1 d7: footCx=96.50 ~= 96 +-1 :: bbox=[31, 94, 146, 362]
+PASS priest_attack1 d7: bottom=362 ~= 362 +-1
+PASS priest_attack1 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack1: 8-dir footCx range <= 1px :: range=0.50 [96.00,96.50]
+PASS priest_attack1: 8-dir bottom range <= 1px :: range=0
+INFO priest_attack1: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS priest_attack2: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_attack2: hash differs from every task-128 baseline raw
+PASS priest_attack2: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=29.27
+PASS priest_attack2 d0: non-empty cell (16243 px) :: bbox=[37, 119, 156, 363]
+PASS priest_attack2 d0: footCx=96.00 ~= 96 +-1 :: bbox=[37, 119, 156, 363]
+PASS priest_attack2 d0: bottom=362 ~= 362 +-1
+PASS priest_attack2 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d1: non-empty cell (16621 px) :: bbox=[17, 121, 153, 363]
+PASS priest_attack2 d1: footCx=96.00 ~= 96 +-1 :: bbox=[17, 121, 153, 363]
+PASS priest_attack2 d1: bottom=362 ~= 362 +-1
+PASS priest_attack2 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d2: non-empty cell (17907 px) :: bbox=[34, 124, 171, 363]
+PASS priest_attack2 d2: footCx=96.00 ~= 96 +-1 :: bbox=[34, 124, 171, 363]
+PASS priest_attack2 d2: bottom=362 ~= 362 +-1
+PASS priest_attack2 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d3: non-empty cell (16197 px) :: bbox=[40, 129, 170, 362]
+PASS priest_attack2 d3: footCx=96.00 ~= 96 +-1 :: bbox=[40, 129, 170, 362]
+PASS priest_attack2 d3: bottom=362 ~= 362 +-1
+PASS priest_attack2 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d4: non-empty cell (16136 px) :: bbox=[41, 120, 171, 362]
+PASS priest_attack2 d4: footCx=96.00 ~= 96 +-1 :: bbox=[41, 120, 171, 362]
+PASS priest_attack2 d4: bottom=362 ~= 362 +-1
+PASS priest_attack2 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d5: non-empty cell (16230 px) :: bbox=[24, 126, 153, 362]
+PASS priest_attack2 d5: footCx=96.50 ~= 96 +-1 :: bbox=[24, 126, 153, 362]
+PASS priest_attack2 d5: bottom=362 ~= 362 +-1
+PASS priest_attack2 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d6: non-empty cell (18269 px) :: bbox=[20, 122, 159, 362]
+PASS priest_attack2 d6: footCx=96.00 ~= 96 +-1 :: bbox=[20, 122, 159, 362]
+PASS priest_attack2 d6: bottom=362 ~= 362 +-1
+PASS priest_attack2 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d7: non-empty cell (16204 px) :: bbox=[31, 121, 153, 362]
+PASS priest_attack2 d7: footCx=96.00 ~= 96 +-1 :: bbox=[31, 121, 153, 362]
+PASS priest_attack2 d7: bottom=362 ~= 362 +-1
+PASS priest_attack2 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_attack2: 8-dir footCx range <= 1px :: range=0.50 [96.00,96.50]
+PASS priest_attack2: 8-dir bottom range <= 1px :: range=0
+INFO priest_attack2: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS priest_bar: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_bar: hash differs from every task-128 baseline raw
+PASS priest_bar: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.44
+PASS priest_bar d0: non-empty cell (15679 px) :: bbox=[37, 121, 143, 362]
+PASS priest_bar d0: footCx=96.00 ~= 96 +-1 :: bbox=[37, 121, 143, 362]
+PASS priest_bar d0: bottom=362 ~= 362 +-1
+PASS priest_bar d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d1: non-empty cell (15977 px) :: bbox=[40, 121, 145, 363]
+PASS priest_bar d1: footCx=96.00 ~= 96 +-1 :: bbox=[40, 121, 145, 363]
+PASS priest_bar d1: bottom=362 ~= 362 +-1
+PASS priest_bar d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d2: non-empty cell (14035 px) :: bbox=[46, 130, 145, 362]
+PASS priest_bar d2: footCx=95.50 ~= 96 +-1 :: bbox=[46, 130, 145, 362]
+PASS priest_bar d2: bottom=362 ~= 362 +-1
+PASS priest_bar d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d3: non-empty cell (15114 px) :: bbox=[49, 124, 151, 363]
+PASS priest_bar d3: footCx=96.00 ~= 96 +-1 :: bbox=[49, 124, 151, 363]
+PASS priest_bar d3: bottom=362 ~= 362 +-1
+PASS priest_bar d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d4: non-empty cell (15023 px) :: bbox=[52, 126, 154, 362]
+PASS priest_bar d4: footCx=96.00 ~= 96 +-1 :: bbox=[52, 126, 154, 362]
+PASS priest_bar d4: bottom=362 ~= 362 +-1
+PASS priest_bar d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d5: non-empty cell (15238 px) :: bbox=[48, 123, 151, 363]
+PASS priest_bar d5: footCx=96.00 ~= 96 +-1 :: bbox=[48, 123, 151, 363]
+PASS priest_bar d5: bottom=362 ~= 362 +-1
+PASS priest_bar d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d6: non-empty cell (14130 px) :: bbox=[46, 126, 146, 366]
+PASS priest_bar d6: footCx=96.00 ~= 96 +-1 :: bbox=[46, 126, 146, 366]
+PASS priest_bar d6: bottom=362 ~= 362 +-1
+PASS priest_bar d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d7: non-empty cell (15863 px) :: bbox=[48, 119, 144, 363]
+PASS priest_bar d7: footCx=96.00 ~= 96 +-1 :: bbox=[48, 119, 144, 363]
+PASS priest_bar d7: bottom=362 ~= 362 +-1
+PASS priest_bar d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bar: 8-dir footCx range <= 1px :: range=0.50 [95.50,96.00]
+PASS priest_bar: 8-dir bottom range <= 1px :: range=0
+PASS priest_bardrink: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS priest_bardrink: hash differs from every task-128 baseline raw
+PASS priest_bardrink: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=29.06
+PASS priest_bardrink d0: non-empty cell (15712 px) :: bbox=[36, 121, 138, 362]
+PASS priest_bardrink d0: footCx=96.00 ~= 96 +-1 :: bbox=[36, 121, 138, 362]
+PASS priest_bardrink d0: bottom=362 ~= 362 +-1
+PASS priest_bardrink d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d1: non-empty cell (17138 px) :: bbox=[38, 121, 148, 363]
+PASS priest_bardrink d1: footCx=95.50 ~= 96 +-1 :: bbox=[38, 121, 148, 363]
+PASS priest_bardrink d1: bottom=362 ~= 362 +-1
+PASS priest_bardrink d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d2: non-empty cell (15020 px) :: bbox=[44, 128, 148, 362]
+PASS priest_bardrink d2: footCx=96.00 ~= 96 +-1 :: bbox=[44, 128, 148, 362]
+PASS priest_bardrink d2: bottom=362 ~= 362 +-1
+PASS priest_bardrink d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d3: non-empty cell (16294 px) :: bbox=[46, 121, 153, 363]
+PASS priest_bardrink d3: footCx=96.50 ~= 96 +-1 :: bbox=[46, 121, 153, 363]
+PASS priest_bardrink d3: bottom=362 ~= 362 +-1
+PASS priest_bardrink d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d4: non-empty cell (15031 px) :: bbox=[49, 127, 154, 362]
+PASS priest_bardrink d4: footCx=95.50 ~= 96 +-1 :: bbox=[49, 127, 154, 362]
+PASS priest_bardrink d4: bottom=362 ~= 362 +-1
+PASS priest_bardrink d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d5: non-empty cell (15871 px) :: bbox=[46, 124, 152, 363]
+PASS priest_bardrink d5: footCx=96.50 ~= 96 +-1 :: bbox=[46, 124, 152, 363]
+PASS priest_bardrink d5: bottom=362 ~= 362 +-1
+PASS priest_bardrink d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d6: non-empty cell (15473 px) :: bbox=[45, 127, 148, 367]
+PASS priest_bardrink d6: footCx=96.00 ~= 96 +-1 :: bbox=[45, 127, 148, 367]
+PASS priest_bardrink d6: bottom=362 ~= 362 +-1
+PASS priest_bardrink d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d7: non-empty cell (16561 px) :: bbox=[45, 120, 146, 363]
+PASS priest_bardrink d7: footCx=95.50 ~= 96 +-1 :: bbox=[45, 120, 146, 363]
+PASS priest_bardrink d7: bottom=362 ~= 362 +-1
+PASS priest_bardrink d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS priest_bardrink: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS priest_bardrink: 8-dir bottom range <= 1px :: range=0
+INFO priest: idleH_med=444.0 -> composed idle height ~250.0px, stand scale=0.56306, bar scale=0.53691
+PASS rogue_idle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_idle: hash differs from every task-128 baseline raw
+PASS rogue_idle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.26
+PASS rogue_idle d0: non-empty cell (11800 px) :: bbox=[45, 111, 169, 363]
+PASS rogue_idle d0: footCx=96.50 ~= 96 +-1 :: bbox=[45, 111, 169, 363]
+PASS rogue_idle d0: bottom=362 ~= 362 +-1
+PASS rogue_idle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d1: non-empty cell (10915 px) :: bbox=[59, 110, 161, 362]
+PASS rogue_idle d1: footCx=96.50 ~= 96 +-1 :: bbox=[59, 110, 161, 362]
+PASS rogue_idle d1: bottom=362 ~= 362 +-1
+PASS rogue_idle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d2: non-empty cell (7848 px) :: bbox=[68, 112, 144, 362]
+PASS rogue_idle d2: footCx=96.50 ~= 96 +-1 :: bbox=[68, 112, 144, 362]
+PASS rogue_idle d2: bottom=362 ~= 362 +-1
+PASS rogue_idle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d3: non-empty cell (10937 px) :: bbox=[60, 112, 158, 362]
+PASS rogue_idle d3: footCx=95.50 ~= 96 +-1 :: bbox=[60, 112, 158, 362]
+PASS rogue_idle d3: bottom=362 ~= 362 +-1
+PASS rogue_idle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d4: non-empty cell (11754 px) :: bbox=[35, 112, 149, 362]
+PASS rogue_idle d4: footCx=95.50 ~= 96 +-1 :: bbox=[35, 112, 149, 362]
+PASS rogue_idle d4: bottom=362 ~= 362 +-1
+PASS rogue_idle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d5: non-empty cell (10857 px) :: bbox=[30, 113, 132, 363]
+PASS rogue_idle d5: footCx=96.50 ~= 96 +-1 :: bbox=[30, 113, 132, 363]
+PASS rogue_idle d5: bottom=362 ~= 362 +-1
+PASS rogue_idle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d6: non-empty cell (7612 px) :: bbox=[45, 112, 125, 362]
+PASS rogue_idle d6: footCx=96.50 ~= 96 +-1 :: bbox=[45, 112, 125, 362]
+PASS rogue_idle d6: bottom=362 ~= 362 +-1
+PASS rogue_idle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d7: non-empty cell (10935 px) :: bbox=[59, 110, 160, 362]
+PASS rogue_idle d7: footCx=95.50 ~= 96 +-1 :: bbox=[59, 110, 160, 362]
+PASS rogue_idle d7: bottom=362 ~= 362 +-1
+PASS rogue_idle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_idle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS rogue_idle: 8-dir bottom range <= 1px :: range=0
+PASS rogue_walk: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_walk: hash differs from every task-128 baseline raw
+PASS rogue_walk: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.13
+PASS rogue_walk d0: non-empty cell (11390 px) :: bbox=[34, 111, 158, 363]
+PASS rogue_walk d0: footCx=96.00 ~= 96 +-1 :: bbox=[34, 111, 158, 363]
+PASS rogue_walk d0: bottom=362 ~= 362 +-1
+PASS rogue_walk d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d1: non-empty cell (10377 px) :: bbox=[60, 112, 162, 363]
+PASS rogue_walk d1: footCx=96.00 ~= 96 +-1 :: bbox=[60, 112, 162, 363]
+PASS rogue_walk d1: bottom=362 ~= 362 +-1
+PASS rogue_walk d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d2: non-empty cell (8883 px) :: bbox=[46, 116, 145, 362]
+PASS rogue_walk d2: footCx=96.00 ~= 96 +-1 :: bbox=[46, 116, 145, 362]
+PASS rogue_walk d2: bottom=362 ~= 362 +-1
+PASS rogue_walk d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d3: non-empty cell (10878 px) :: bbox=[57, 117, 166, 363]
+PASS rogue_walk d3: footCx=95.50 ~= 96 +-1 :: bbox=[57, 117, 166, 363]
+PASS rogue_walk d3: bottom=362 ~= 362 +-1
+PASS rogue_walk d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d4: non-empty cell (11440 px) :: bbox=[39, 113, 154, 362]
+PASS rogue_walk d4: footCx=95.50 ~= 96 +-1 :: bbox=[39, 113, 154, 362]
+PASS rogue_walk d4: bottom=362 ~= 362 +-1
+PASS rogue_walk d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d5: non-empty cell (10154 px) :: bbox=[28, 113, 130, 362]
+PASS rogue_walk d5: footCx=96.50 ~= 96 +-1 :: bbox=[28, 113, 130, 362]
+PASS rogue_walk d5: bottom=362 ~= 362 +-1
+PASS rogue_walk d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d6: non-empty cell (8882 px) :: bbox=[44, 116, 146, 362]
+PASS rogue_walk d6: footCx=96.00 ~= 96 +-1 :: bbox=[44, 116, 146, 362]
+PASS rogue_walk d6: bottom=362 ~= 362 +-1
+PASS rogue_walk d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d7: non-empty cell (10441 px) :: bbox=[59, 112, 161, 362]
+PASS rogue_walk d7: footCx=96.50 ~= 96 +-1 :: bbox=[59, 112, 161, 362]
+PASS rogue_walk d7: bottom=362 ~= 362 +-1
+PASS rogue_walk d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_walk: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS rogue_walk: 8-dir bottom range <= 1px :: range=0
+PASS rogue_battle: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_battle: hash differs from every task-128 baseline raw
+PASS rogue_battle: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=26.88
+PASS rogue_battle d0: non-empty cell (12391 px) :: bbox=[33, 114, 156, 362]
+PASS rogue_battle d0: footCx=96.00 ~= 96 +-1 :: bbox=[33, 114, 156, 362]
+PASS rogue_battle d0: bottom=362 ~= 362 +-1
+PASS rogue_battle d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d1: non-empty cell (12341 px) :: bbox=[44, 114, 160, 363]
+PASS rogue_battle d1: footCx=96.00 ~= 96 +-1 :: bbox=[44, 114, 160, 363]
+PASS rogue_battle d1: bottom=362 ~= 362 +-1
+PASS rogue_battle d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d2: non-empty cell (11678 px) :: bbox=[46, 114, 161, 362]
+PASS rogue_battle d2: footCx=96.50 ~= 96 +-1 :: bbox=[46, 114, 161, 362]
+PASS rogue_battle d2: bottom=362 ~= 362 +-1
+PASS rogue_battle d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d3: non-empty cell (11574 px) :: bbox=[42, 117, 157, 362]
+PASS rogue_battle d3: footCx=95.50 ~= 96 +-1 :: bbox=[42, 117, 157, 362]
+PASS rogue_battle d3: bottom=362 ~= 362 +-1
+PASS rogue_battle d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d4: non-empty cell (12139 px) :: bbox=[40, 117, 158, 363]
+PASS rogue_battle d4: footCx=96.00 ~= 96 +-1 :: bbox=[40, 117, 158, 363]
+PASS rogue_battle d4: bottom=362 ~= 362 +-1
+PASS rogue_battle d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d5: non-empty cell (11962 px) :: bbox=[32, 115, 148, 362]
+PASS rogue_battle d5: footCx=95.50 ~= 96 +-1 :: bbox=[32, 115, 148, 362]
+PASS rogue_battle d5: bottom=362 ~= 362 +-1
+PASS rogue_battle d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d6: non-empty cell (11404 px) :: bbox=[31, 113, 142, 362]
+PASS rogue_battle d6: footCx=95.50 ~= 96 +-1 :: bbox=[31, 113, 142, 362]
+PASS rogue_battle d6: bottom=362 ~= 362 +-1
+PASS rogue_battle d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d7: non-empty cell (11993 px) :: bbox=[43, 112, 162, 362]
+PASS rogue_battle d7: footCx=95.50 ~= 96 +-1 :: bbox=[43, 112, 162, 362]
+PASS rogue_battle d7: bottom=362 ~= 362 +-1
+PASS rogue_battle d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_battle: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS rogue_battle: 8-dir bottom range <= 1px :: range=0
+INFO rogue_battle: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS rogue_attack1: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_attack1: hash differs from every task-128 baseline raw
+PASS rogue_attack1: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=29.82
+PASS rogue_attack1 d0: non-empty cell (11692 px) :: bbox=[51, 105, 162, 363]
+PASS rogue_attack1 d0: footCx=96.50 ~= 96 +-1 :: bbox=[51, 105, 162, 363]
+PASS rogue_attack1 d0: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d1: non-empty cell (11377 px) :: bbox=[40, 104, 157, 362]
+PASS rogue_attack1 d1: footCx=96.00 ~= 96 +-1 :: bbox=[40, 104, 157, 362]
+PASS rogue_attack1 d1: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d2: non-empty cell (7968 px) :: bbox=[39, 105, 117, 362]
+PASS rogue_attack1 d2: footCx=96.50 ~= 96 +-1 :: bbox=[39, 105, 117, 362]
+PASS rogue_attack1 d2: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d3: non-empty cell (11166 px) :: bbox=[47, 107, 157, 362]
+PASS rogue_attack1 d3: footCx=95.50 ~= 96 +-1 :: bbox=[47, 107, 157, 362]
+PASS rogue_attack1 d3: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d4: non-empty cell (11555 px) :: bbox=[38, 109, 148, 362]
+PASS rogue_attack1 d4: footCx=96.50 ~= 96 +-1 :: bbox=[38, 109, 148, 362]
+PASS rogue_attack1 d4: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d5: non-empty cell (11197 px) :: bbox=[33, 108, 155, 363]
+PASS rogue_attack1 d5: footCx=96.50 ~= 96 +-1 :: bbox=[33, 108, 155, 363]
+PASS rogue_attack1 d5: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d6: non-empty cell (8055 px) :: bbox=[76, 108, 158, 362]
+PASS rogue_attack1 d6: footCx=96.50 ~= 96 +-1 :: bbox=[76, 108, 158, 362]
+PASS rogue_attack1 d6: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d7: non-empty cell (11509 px) :: bbox=[39, 105, 161, 362]
+PASS rogue_attack1 d7: footCx=96.50 ~= 96 +-1 :: bbox=[39, 105, 161, 362]
+PASS rogue_attack1 d7: bottom=362 ~= 362 +-1
+PASS rogue_attack1 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack1: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS rogue_attack1: 8-dir bottom range <= 1px :: range=0
+INFO rogue_attack1: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS rogue_attack2: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_attack2: hash differs from every task-128 baseline raw
+PASS rogue_attack2: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=28.19
+PASS rogue_attack2 d0: non-empty cell (10082 px) :: bbox=[38, 136, 157, 362]
+PASS rogue_attack2 d0: footCx=95.50 ~= 96 +-1 :: bbox=[38, 136, 157, 362]
+PASS rogue_attack2 d0: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d0: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d1: non-empty cell (10382 px) :: bbox=[36, 137, 170, 362]
+PASS rogue_attack2 d1: footCx=96.50 ~= 96 +-1 :: bbox=[36, 137, 170, 362]
+PASS rogue_attack2 d1: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d1: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d2: non-empty cell (10306 px) :: bbox=[32, 145, 163, 362]
+PASS rogue_attack2 d2: footCx=95.50 ~= 96 +-1 :: bbox=[32, 145, 163, 362]
+PASS rogue_attack2 d2: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d2: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d3: non-empty cell (10418 px) :: bbox=[35, 145, 162, 362]
+PASS rogue_attack2 d3: footCx=96.00 ~= 96 +-1 :: bbox=[35, 145, 162, 362]
+PASS rogue_attack2 d3: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d3: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d4: non-empty cell (10445 px) :: bbox=[25, 137, 160, 362]
+PASS rogue_attack2 d4: footCx=96.00 ~= 96 +-1 :: bbox=[25, 137, 160, 362]
+PASS rogue_attack2 d4: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d4: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d5: non-empty cell (10150 px) :: bbox=[25, 148, 155, 363]
+PASS rogue_attack2 d5: footCx=95.50 ~= 96 +-1 :: bbox=[25, 148, 155, 363]
+PASS rogue_attack2 d5: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d5: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d6: non-empty cell (10725 px) :: bbox=[27, 150, 158, 363]
+PASS rogue_attack2 d6: footCx=96.00 ~= 96 +-1 :: bbox=[27, 150, 158, 363]
+PASS rogue_attack2 d6: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d6: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d7: non-empty cell (9803 px) :: bbox=[41, 145, 169, 362]
+PASS rogue_attack2 d7: footCx=96.00 ~= 96 +-1 :: bbox=[41, 145, 169, 362]
+PASS rogue_attack2 d7: bottom=362 ~= 362 +-1
+PASS rogue_attack2 d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2 d7: side clip <= 60px (attack weapon reach) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_attack2: 8-dir footCx range <= 1px :: range=1.00 [95.50,96.50]
+PASS rogue_attack2: 8-dir bottom range <= 1px :: range=0
+INFO rogue_attack2: cell-edge alpha max=0 (battle/attack wide weapon may touch the 192px cell side)
+PASS rogue_bar: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_bar: hash differs from every task-128 baseline raw
+PASS rogue_bar: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=27.20
+PASS rogue_bar d0: non-empty cell (11510 px) :: bbox=[56, 125, 152, 362]
+PASS rogue_bar d0: footCx=96.00 ~= 96 +-1 :: bbox=[56, 125, 152, 362]
+PASS rogue_bar d0: bottom=362 ~= 362 +-1
+PASS rogue_bar d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d1: non-empty cell (12269 px) :: bbox=[60, 123, 156, 364]
+PASS rogue_bar d1: footCx=96.00 ~= 96 +-1 :: bbox=[60, 123, 156, 364]
+PASS rogue_bar d1: bottom=362 ~= 362 +-1
+PASS rogue_bar d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d2: non-empty cell (10489 px) :: bbox=[59, 124, 151, 362]
+PASS rogue_bar d2: footCx=96.00 ~= 96 +-1 :: bbox=[59, 124, 151, 362]
+PASS rogue_bar d2: bottom=362 ~= 362 +-1
+PASS rogue_bar d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d3: non-empty cell (11998 px) :: bbox=[54, 122, 155, 363]
+PASS rogue_bar d3: footCx=96.50 ~= 96 +-1 :: bbox=[54, 122, 155, 363]
+PASS rogue_bar d3: bottom=362 ~= 362 +-1
+PASS rogue_bar d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d4: non-empty cell (11055 px) :: bbox=[42, 123, 136, 362]
+PASS rogue_bar d4: footCx=96.50 ~= 96 +-1 :: bbox=[42, 123, 136, 362]
+PASS rogue_bar d4: bottom=362 ~= 362 +-1
+PASS rogue_bar d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d5: non-empty cell (12041 px) :: bbox=[31, 123, 134, 364]
+PASS rogue_bar d5: footCx=96.00 ~= 96 +-1 :: bbox=[31, 123, 134, 364]
+PASS rogue_bar d5: bottom=362 ~= 362 +-1
+PASS rogue_bar d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d6: non-empty cell (10351 px) :: bbox=[38, 125, 132, 362]
+PASS rogue_bar d6: footCx=96.00 ~= 96 +-1 :: bbox=[38, 125, 132, 362]
+PASS rogue_bar d6: bottom=362 ~= 362 +-1
+PASS rogue_bar d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d7: non-empty cell (12295 px) :: bbox=[59, 122, 156, 363]
+PASS rogue_bar d7: footCx=96.00 ~= 96 +-1 :: bbox=[59, 122, 156, 363]
+PASS rogue_bar d7: bottom=362 ~= 362 +-1
+PASS rogue_bar d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bar: 8-dir footCx range <= 1px :: range=0.50 [96.00,96.50]
+PASS rogue_bar: 8-dir bottom range <= 1px :: range=0
+PASS rogue_bardrink: file 768x768 raw RGBA = 2359296 B :: exists=True size=2359296
+PASS rogue_bardrink: hash differs from every task-128 baseline raw
+PASS rogue_bardrink: mean abs pixel diff vs task-128 > 8 (not a mere recolor) :: MAD=25.94
+PASS rogue_bardrink d0: non-empty cell (14106 px) :: bbox=[47, 121, 145, 362]
+PASS rogue_bardrink d0: footCx=96.50 ~= 96 +-1 :: bbox=[47, 121, 145, 362]
+PASS rogue_bardrink d0: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d0: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d0: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d0: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d1: non-empty cell (13688 px) :: bbox=[43, 121, 158, 363]
+PASS rogue_bardrink d1: footCx=96.00 ~= 96 +-1 :: bbox=[43, 121, 158, 363]
+PASS rogue_bardrink d1: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d1: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d1: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d1: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d2: non-empty cell (12700 px) :: bbox=[46, 129, 148, 363]
+PASS rogue_bardrink d2: footCx=96.00 ~= 96 +-1 :: bbox=[46, 129, 148, 363]
+PASS rogue_bardrink d2: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d2: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d2: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d2: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d3: non-empty cell (13712 px) :: bbox=[46, 124, 154, 363]
+PASS rogue_bardrink d3: footCx=96.00 ~= 96 +-1 :: bbox=[46, 124, 154, 363]
+PASS rogue_bardrink d3: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d3: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d3: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d3: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d4: non-empty cell (12454 px) :: bbox=[47, 123, 148, 362]
+PASS rogue_bardrink d4: footCx=96.00 ~= 96 +-1 :: bbox=[47, 123, 148, 362]
+PASS rogue_bardrink d4: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d4: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d4: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d4: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d5: non-empty cell (13258 px) :: bbox=[37, 122, 150, 364]
+PASS rogue_bardrink d5: footCx=96.50 ~= 96 +-1 :: bbox=[37, 122, 150, 364]
+PASS rogue_bardrink d5: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d5: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d5: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d5: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d6: non-empty cell (12220 px) :: bbox=[42, 127, 139, 362]
+PASS rogue_bardrink d6: footCx=96.00 ~= 96 +-1 :: bbox=[42, 127, 139, 362]
+PASS rogue_bardrink d6: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d6: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d6: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d6: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d7: non-empty cell (13783 px) :: bbox=[43, 118, 158, 362]
+PASS rogue_bardrink d7: footCx=96.50 ~= 96 +-1 :: bbox=[43, 118, 158, 362]
+PASS rogue_bardrink d7: bottom=362 ~= 362 +-1
+PASS rogue_bardrink d7: no alpha at bottom cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d7: no alpha at top cell edge :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink d7: side clip <= 12px (non-attack) :: {'left': 0, 'right': 0, 'top': 0, 'bottom': 0}
+PASS rogue_bardrink: 8-dir footCx range <= 1px :: range=0.50 [96.00,96.50]
+PASS rogue_bardrink: 8-dir bottom range <= 1px :: range=0
+INFO rogue: idleH_med=460.5 -> composed idle height ~250.0px, stand scale=0.54289, bar scale=0.51948
+PASS ALL 28 sheets: 224-cell footCx range <= 1px :: range=1.00 (min 95.50, max 96.50)
+PASS ALL 28 sheets: 224-cell bottom range <= 1px :: range=0 (min 362, max 362)
+PASS seed warrior_idle: 2026-12-26 Seedance generation present + succeeded :: task=agent_b5bf14a4de34427ab24aa20bc829a611 bytes=1783381
+PASS seed warrior_idle: style ref = 2001 key visual asset :: inputs=1
+PASS seed warrior_walk: 2026-12-26 Seedance generation present + succeeded :: task=agent_deb130f41eea414086e02e7cebd656ca bytes=1817999
+PASS seed warrior_walk: style ref + class idle character ref :: inputs=2
+PASS seed warrior_battle: 2026-12-26 Seedance generation present + succeeded :: task=agent_d357017bc1514970993fe4126cc92d4b bytes=1925823
+PASS seed warrior_battle: style ref + class idle character ref :: inputs=2
+PASS seed warrior_attack1: 2026-12-26 Seedance generation present + succeeded :: task=agent_60f57fe28c8f4604a3b4bcbc9289cd00 bytes=1783705
+PASS seed warrior_attack1: style ref + class idle character ref :: inputs=2
+PASS seed warrior_attack2: 2026-12-26 Seedance generation present + succeeded :: task=agent_32dec84815c64b17b16444bc8e518206 bytes=1970125
+PASS seed warrior_attack2: style ref + class idle character ref :: inputs=2
+PASS seed warrior_bar: 2026-12-26 Seedance generation present + succeeded :: task=agent_dadd1a8d8774438899a1280fd2079f7b bytes=2046893
+PASS seed warrior_bar: style ref + class idle character ref :: inputs=2
+PASS seed warrior_bardrink: 2026-12-26 Seedance generation present + succeeded :: task=agent_3910b8faf5cd4bdb8c2ad6e962aeff4f bytes=2292964
+PASS seed warrior_bardrink: style ref + class idle character ref :: inputs=2
+PASS seed mage_idle: 2026-12-26 Seedance generation present + succeeded :: task=agent_527420204e09480e96ec9b045a13befa bytes=1880842
+PASS seed mage_idle: style ref = 2001 key visual asset :: inputs=1
+PASS seed mage_walk: 2026-12-26 Seedance generation present + succeeded :: task=agent_6eb5990f86d440e1ad68ca527eb33799 bytes=1941662
+PASS seed mage_walk: style ref + class idle character ref :: inputs=2
+PASS seed mage_battle: 2026-12-26 Seedance generation present + succeeded :: task=agent_38ff243f39b94d50aacf939f5b88295c bytes=1748508
+PASS seed mage_battle: style ref + class idle character ref :: inputs=2
+PASS seed mage_attack1: 2026-12-26 Seedance generation present + succeeded :: task=agent_16052754daf54dc78d5b22bab4c33a79 bytes=1894934
+PASS seed mage_attack1: style ref + class idle character ref :: inputs=2
+PASS seed mage_attack2: 2026-12-26 Seedance generation present + succeeded :: task=agent_62b93a9592c342e2857f7a197e9af919 bytes=1713419
+PASS seed mage_attack2: style ref + class idle character ref :: inputs=2
+PASS seed mage_bar: 2026-12-26 Seedance generation present + succeeded :: task=agent_24c88e44a40e4cfda287287a6bebbb57 bytes=2027860
+PASS seed mage_bar: style ref + class idle character ref :: inputs=2
+PASS seed mage_bardrink: 2026-12-26 Seedance generation present + succeeded :: task=agent_afd10487284a4300aa53031f883ef28b bytes=2127611
+PASS seed mage_bardrink: style ref + class idle character ref :: inputs=2
+PASS seed priest_idle: 2026-12-26 Seedance generation present + succeeded :: task=agent_bc59f84abdf4420cad0385da57640355 bytes=1714168
+PASS seed priest_idle: style ref = 2001 key visual asset :: inputs=1
+PASS seed priest_walk: 2026-12-26 Seedance generation present + succeeded :: task=agent_040679705ec34104a5750f68adf88406 bytes=1991458
+PASS seed priest_walk: style ref + class idle character ref :: inputs=2
+PASS seed priest_battle: 2026-12-26 Seedance generation present + succeeded :: task=agent_97187f5bb80f4dd3a1141baec9c5073e bytes=1990834
+PASS seed priest_battle: style ref + class idle character ref :: inputs=2
+PASS seed priest_attack1: 2026-12-26 Seedance generation present + succeeded :: task=agent_c0d76ff74d5643b189f3470079192b73 bytes=1887839
+PASS seed priest_attack1: style ref + class idle character ref :: inputs=2
+PASS seed priest_attack2: 2026-12-26 Seedance generation present + succeeded :: task=agent_b252ef1c98714b6297215bc43b415f1a bytes=1837123
+PASS seed priest_attack2: style ref + class idle character ref :: inputs=2
+PASS seed priest_bar: 2026-12-26 Seedance generation present + succeeded :: task=agent_13fa711016da4672abf14c32e35a44a1 bytes=1920674
+PASS seed priest_bar: style ref + class idle character ref :: inputs=2
+PASS seed priest_bardrink: 2026-12-26 Seedance generation present + succeeded :: task=agent_37cbfec24db2472584afaf629d7f3250 bytes=2026960
+PASS seed priest_bardrink: style ref + class idle character ref :: inputs=2
+PASS seed rogue_idle: 2026-12-26 Seedance generation present + succeeded :: task=agent_3c8e5d26f1c147899a3fe6b433c2ddb7 bytes=1408455
+PASS seed rogue_idle: style ref = 2001 key visual asset :: inputs=1
+PASS seed rogue_walk: 2026-12-26 Seedance generation present + succeeded :: task=agent_9706795f1a9e4e56873ffbab4022b3f3 bytes=1410374
+PASS seed rogue_walk: style ref + class idle character ref :: inputs=2
+PASS seed rogue_battle: 2026-12-26 Seedance generation present + succeeded :: task=agent_73e7609a7b754dc6b53adafabc90951b bytes=1686315
+PASS seed rogue_battle: style ref + class idle character ref :: inputs=2
+PASS seed rogue_attack1: 2026-12-26 Seedance generation present + succeeded :: task=agent_7e1dac7f1c484e8da5aace2ff4ecdf39 bytes=1465286
+PASS seed rogue_attack1: style ref + class idle character ref :: inputs=2
+PASS seed rogue_attack2: 2026-12-26 Seedance generation present + succeeded :: task=agent_058d6046c3f243f693fb6ff17fd4e371 bytes=1519453
+PASS seed rogue_attack2: style ref + class idle character ref :: inputs=2
+PASS seed rogue_bar: 2026-12-26 Seedance generation present + succeeded :: task=agent_8c3f7865ce934ac4893cb5c720ad08d7 bytes=1628988
+PASS seed rogue_bar: style ref + class idle character ref :: inputs=2
+PASS seed rogue_bardrink: 2026-12-26 Seedance generation present + succeeded :: task=agent_b26658abae864fadb51b34255746c39b bytes=1833311
+PASS seed rogue_bardrink: style ref + class idle character ref :: inputs=2
+PASS 28/28 new Seedance generations succeeded :: tasks=28
+PASS 28 unique seed sha256 :: unique=28
+PASS no output hash equals a task-128 baseline raw hash
+PASS no output hash equals a shared Santa raw hash :: santa=0
+INFO style metric mean_value: before(task-128)=0.464 -> after(2001)=0.380
+INFO style metric mean_saturation: before(task-128)=0.350 -> after(2001)=0.395
+INFO style metric warm_ember_share: before(task-128)=0.282 -> after(2001)=0.190
+INFO style metric dark_share: before(task-128)=0.392 -> after(2001)=0.541

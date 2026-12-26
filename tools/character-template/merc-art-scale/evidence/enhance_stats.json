@@ -1,0 +1,235 @@
+{
+ "params": {
+  "radius": 1.8,
+  "percent": 90,
+  "threshold": 3,
+  "sat": 1.06
+ },
+ "files": {
+  "gm_merc_warrior_idle.rgba": {
+   "src_sha256": "f9a24558c86f129b808058aa720c0b3484af0b1494c9f5a43f5eaf8c7abca604",
+   "out_sha256": "e20d0154e19572ad7dbe74fc6cbede27cf57c1117259bee8ef13cf522ffdab3d",
+   "alpha_identical": true,
+   "edge_px": 11225,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_warrior_walk.rgba": {
+   "src_sha256": "db302508eb59f78b06bf0e6bc799afda0b6025d3eca758499bf369ccf4ceb758",
+   "out_sha256": "14cd9e0b3bec71f76c7d20013802ed3b950674343f728e0b8df696bbfe8a6f8d",
+   "alpha_identical": true,
+   "edge_px": 11122,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_warrior_battle.rgba": {
+   "src_sha256": "df2db180be47d9a6d0aa23005b6b5c54c17a6192ad9507c1cf4eacde34c17fe8",
+   "out_sha256": "a997671e97c5202325040faf4e7b8c42e353da3ce40f67948a2356af314de60d",
+   "alpha_identical": true,
+   "edge_px": 12585,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_warrior_attack1.rgba": {
+   "src_sha256": "5ef79ca4c217388ccc038f583e5cff88234f92a4141d72f6f4933474012e38f9",
+   "out_sha256": "48cd8d0688557109dba5b12c6b9ffdbd4c5b47ecc8b78be57062118a2d4da071",
+   "alpha_identical": true,
+   "edge_px": 12311,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_warrior_attack2.rgba": {
+   "src_sha256": "451c9a29620a05a79706a8cf2289ee0cc15a5237867429bed579aa65c6166d69",
+   "out_sha256": "dfdcdb5a9dae0c22b6512ee986bd4ef7de1e9729d5773828844fa6706df2f870",
+   "alpha_identical": true,
+   "edge_px": 11672,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_warrior_bar.rgba": {
+   "src_sha256": "3101b23faca3fc809db0cab5a5eef1a448cce0afbcc6a699dc936fe6e8054946",
+   "out_sha256": "cfc6d8d413db406d4763f5031c74958fc9baa3ca474379c9deffb42194254b93",
+   "alpha_identical": true,
+   "edge_px": 13219,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_warrior_bardrink.rgba": {
+   "src_sha256": "ee3dffd4ea2632defa278dfb35a1ff487239758cebd93ab4be46319375c5c22b",
+   "out_sha256": "6db7a99fd69e6c5be3c351a6d0c90d9c49e34e693ee2ee681c4ee751ec1147f6",
+   "alpha_identical": true,
+   "edge_px": 13809,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_idle.rgba": {
+   "src_sha256": "3f7c2a0953a486753b29f2cbb3d9ce5f9bd24e57927ffa65bc1a551e65805446",
+   "out_sha256": "cb3be78c3ed44b25c396ddb2ff244622b8a66e838852baf218956644502c56c2",
+   "alpha_identical": true,
+   "edge_px": 12516,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_walk.rgba": {
+   "src_sha256": "38e136cc6cfbe388a5590f29e352e69c4d6bcf5913c642c360b40c0f76ce0396",
+   "out_sha256": "905caf9d717f3a8232933f3b68092bd54af41a9fde4042078061d642b739be45",
+   "alpha_identical": true,
+   "edge_px": 12289,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_battle.rgba": {
+   "src_sha256": "83b944e71fe6b42b18c12b12607a9aa250f77fcd5f306e982db810bbb7de0cdd",
+   "out_sha256": "1ff768b62b2e6098c654d4534824aa83cc468eaea03a3f6878cdf0325c379ab8",
+   "alpha_identical": true,
+   "edge_px": 11231,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_attack1.rgba": {
+   "src_sha256": "84d670c60c489eeab1b48e95883c13e5e6e40bece104741315163fb1622ed95e",
+   "out_sha256": "e6e6e335159aed9e5ee2dd7fa8eef3f45a0094b3f2f493861b5ee4374cc577f3",
+   "alpha_identical": true,
+   "edge_px": 12360,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_attack2.rgba": {
+   "src_sha256": "b0a34d974da4daf03254f969cf7c8fae0500a1173af3bab8f4e01542ce327415",
+   "out_sha256": "40581e3f06d0c9f2f268066392ec91d1ef0b0a026f3ed402fdf9fd2e13d41737",
+   "alpha_identical": true,
+   "edge_px": 11011,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_bar.rgba": {
+   "src_sha256": "0a51912b362f918067c13df34b52cc9d5f2ab02da65b73fe580a50ce2702a20d",
+   "out_sha256": "b7c84537dac8e11894da7b390a6e68ef52e7bf285691ab5480e643858fa7267e",
+   "alpha_identical": true,
+   "edge_px": 12525,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_mage_bardrink.rgba": {
+   "src_sha256": "54bacaf8ea74bbd90c6e13ff5e89e8774cfa48b412ab519c8c393a08b08e883c",
+   "out_sha256": "265e57e30337e830a72f4d05b09ca672a532c61a0945a87aafd76f757d452ee6",
+   "alpha_identical": true,
+   "edge_px": 13421,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_idle.rgba": {
+   "src_sha256": "b26236cc41c0eaa403a455d3ebbd521c6bd3553fe64db7d54e1ca4c4e5314f19",
+   "out_sha256": "25356f67e67aaa8731efed36b3f4b30d0f471569ed83847b19a911a0a78c1edb",
+   "alpha_identical": true,
+   "edge_px": 11583,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_walk.rgba": {
+   "src_sha256": "b729110265164ff82ab8e8f04c040d751ead773e2bef9468a99976b9ab982899",
+   "out_sha256": "0412c7b6f903c336025106fe7c955c3e8b95d90640fcf740a544905aa9d4afd0",
+   "alpha_identical": true,
+   "edge_px": 12006,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_battle.rgba": {
+   "src_sha256": "2d4103f6a49245e415dc31b883edf597ebf65e3555fe8d533a2ce455137636a9",
+   "out_sha256": "98535dff9ef5e79ec01487969720687092e8064bd2393b8601fcb2c1067e6974",
+   "alpha_identical": true,
+   "edge_px": 10958,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_attack1.rgba": {
+   "src_sha256": "8aacebc1aaafeedf0fd6610a639f79cfe5b862fa8c620471b643f717c6c55e21",
+   "out_sha256": "032f7aa4023e32ccd0d7c52733d2526d2e90ef32da87e2cac09e8ab8388e890b",
+   "alpha_identical": true,
+   "edge_px": 11411,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_attack2.rgba": {
+   "src_sha256": "449145a7eecb2f516c604413febef22ca45f87ee71549eac357e3d0ce0eb4443",
+   "out_sha256": "9cf789fcafc9b0a8139daaebb292d5ba318de4c487cde32fdb7a6bbd936da474",
+   "alpha_identical": true,
+   "edge_px": 9370,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_bar.rgba": {
+   "src_sha256": "955906b850d4c7aa854f1c950719d67e2cd2a21aa1fb6c26d21292121c0b1312",
+   "out_sha256": "19dcce7ba167cc40295b8ead6fa48533f276e1ef5845ef120c81c7aa79c54174",
+   "alpha_identical": true,
+   "edge_px": 11626,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_priest_bardrink.rgba": {
+   "src_sha256": "2786b8a9f2b630a71b524d528913dc24801a645f455c5febe6913476039ab535",
+   "out_sha256": "8c9aa5a6de7d1d750879eac413f134b7dcffb34b54d5f67b6319a90dc2af1583",
+   "alpha_identical": true,
+   "edge_px": 12140,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_idle.rgba": {
+   "src_sha256": "3c160c8c04d6b557bffdc0b1cb1b5e2fb1600c9f26a3ceeddee3ff7272634335",
+   "out_sha256": "e3df4f76f30723c890483c908da8c2a758912b96577c8d9869cc1d9d62a802fd",
+   "alpha_identical": true,
+   "edge_px": 10232,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_walk.rgba": {
+   "src_sha256": "9c4a6fb29caab4cc1a30ffe420eb6beb64fa27772f0efa5fd42fe0478e2d0c94",
+   "out_sha256": "f4ed1cb6393961552296541c4a2c3b391fe76e222693baf9b443ac5fee7cd178",
+   "alpha_identical": true,
+   "edge_px": 10472,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_battle.rgba": {
+   "src_sha256": "a9ab58a036e7c6aa596b762d8621649d7ed5f441668e226c1a741a8c546fb081",
+   "out_sha256": "224d9fcbeb65ecb5cac62323cbd89104c6323e2ce031a4079ed667c57bcd009f",
+   "alpha_identical": true,
+   "edge_px": 11589,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_attack1.rgba": {
+   "src_sha256": "dbcbedfb0bdaf98f256688c227d271fff119e7e012572b912f6dda2ff22b2176",
+   "out_sha256": "52f3e81418834ed22605c5f3065b42a5b3df5313624ea149ef79b8df6d64e5f9",
+   "alpha_identical": true,
+   "edge_px": 10958,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_attack2.rgba": {
+   "src_sha256": "855937dd240f3d8bbab8e56a813ddbbfd3dd2a0275cec02569301234fdbaad37",
+   "out_sha256": "2ba7da699028b47d461106a49fc6c0a74292992fd647aa493406ada49b1856f3",
+   "alpha_identical": true,
+   "edge_px": 10729,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_bar.rgba": {
+   "src_sha256": "76c861feb69da9ecdb176828551f2348d77da4dae70e4c16ed06a61ad7211632",
+   "out_sha256": "919c69f6a546b7df293882504dc64f0c2562b979f71df56963f58d4103e57f9f",
+   "alpha_identical": true,
+   "edge_px": 11153,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  },
+  "gm_merc_rogue_bardrink.rgba": {
+   "src_sha256": "b47b874f683c5f8659b29175a1f9e1b77a2dbab82358685b924099f43df4997b",
+   "out_sha256": "14ff2baf052f9c8aa22f7160c886e1e19fb2eb4705ed18fb9ea112e0bd7b27c7",
+   "alpha_identical": true,
+   "edge_px": 11970,
+   "green_edge_px": 0,
+   "opaque_green_px": 0
+  }
+ },
+ "bundle_sha256": "24383d610fe45d9db36dd02dd7ab5067fe0dd01b6007de12984240716dfc4114"
+}

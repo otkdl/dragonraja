@@ -1,0 +1,263 @@
+{
+ "passed": 22,
+ "failed": 0,
+ "before": {
+  "warrior": {
+   "raw_dTop_min": 0,
+   "raw_dTop_max": 5,
+   "raw_dBottom_min": -1,
+   "raw_dBottom_max": 0,
+   "raw_dCx_absmax": 4.6,
+   "screen_dTop_absmax": 1.32,
+   "screen_dCx_absmax": 1.2,
+   "diff_frac_min": 0.686,
+   "diff_frac_max": 0.772,
+   "diff_frac_mean": 0.734,
+   "diff_px_mean": 773
+  },
+  "mage": {
+   "raw_dTop_min": -5,
+   "raw_dTop_max": 0,
+   "raw_dBottom_min": -3,
+   "raw_dBottom_max": 0,
+   "raw_dCx_absmax": 9.3,
+   "screen_dTop_absmax": 1.32,
+   "screen_dCx_absmax": 2.46,
+   "diff_frac_min": 0.194,
+   "diff_frac_max": 0.791,
+   "diff_frac_mean": 0.518,
+   "diff_px_mean": 525
+  },
+  "priest": {
+   "raw_dTop_min": -3,
+   "raw_dTop_max": 1,
+   "raw_dBottom_min": 0,
+   "raw_dBottom_max": 1,
+   "raw_dCx_absmax": 1.8,
+   "screen_dTop_absmax": 0.79,
+   "screen_dCx_absmax": 0.46,
+   "diff_frac_min": 0.355,
+   "diff_frac_max": 0.608,
+   "diff_frac_mean": 0.498,
+   "diff_px_mean": 549
+  },
+  "rogue": {
+   "raw_dTop_min": -4,
+   "raw_dTop_max": 5,
+   "raw_dBottom_min": -1,
+   "raw_dBottom_max": 1,
+   "raw_dCx_absmax": 5.6,
+   "screen_dTop_absmax": 1.32,
+   "screen_dCx_absmax": 1.48,
+   "diff_frac_min": 0.683,
+   "diff_frac_max": 0.905,
+   "diff_frac_mean": 0.77,
+   "diff_px_mean": 636
+  }
+ },
+ "after": {
+  "worst": {
+   "changed": 0,
+   "bbox_disp": 0.0,
+   "foot_disp": 0.0
+  },
+  "per_class_display": {
+   "warrior": {
+    "bar_display_h": 74
+   },
+   "mage": {
+    "bar_display_h": 75
+   },
+   "priest": {
+    "bar_display_h": 75
+   },
+   "rogue": {
+    "bar_display_h": 74
+   }
+  }
+ },
+ "scale": [
+  {
+   "cls": "warrior",
+   "state": "bar",
+   "raw_h": 240,
+   "disp_h": 73.0,
+   "raw_w": 113,
+   "disp_w": 34.4
+  },
+  {
+   "cls": "warrior",
+   "state": "idle",
+   "raw_h": 251,
+   "disp_h": 76.3,
+   "raw_w": 116,
+   "disp_w": 35.3
+  },
+  {
+   "cls": "mage",
+   "state": "bar",
+   "raw_h": 241,
+   "disp_h": 73.3,
+   "raw_w": 115,
+   "disp_w": 35.0
+  },
+  {
+   "cls": "mage",
+   "state": "idle",
+   "raw_h": 252,
+   "disp_h": 76.6,
+   "raw_w": 119,
+   "disp_w": 36.2
+  },
+  {
+   "cls": "priest",
+   "state": "bar",
+   "raw_h": 241,
+   "disp_h": 73.3,
+   "raw_w": 106,
+   "disp_w": 32.2
+  },
+  {
+   "cls": "priest",
+   "state": "idle",
+   "raw_h": 250,
+   "disp_h": 76.0,
+   "raw_w": 110,
+   "disp_w": 33.4
+  },
+  {
+   "cls": "rogue",
+   "state": "bar",
+   "raw_h": 237,
+   "disp_h": 72.0,
+   "raw_w": 96,
+   "disp_w": 29.2
+  },
+  {
+   "cls": "rogue",
+   "state": "idle",
+   "raw_h": 252,
+   "disp_h": 76.6,
+   "raw_w": 124,
+   "disp_w": 37.7
+  }
+ ],
+ "sprite_extent": {
+  "left": 26.144,
+  "right": 25.535999999999998,
+  "top": 81.472,
+  "bottom": 1.52
+ },
+ "checks": [
+  {
+   "ok": true,
+   "name": "BEFORE warrior: two sheets really are different drawings (>30% px changed)",
+   "detail": "73.4%"
+  },
+  {
+   "ok": true,
+   "name": "BEFORE mage: two sheets really are different drawings (>30% px changed)",
+   "detail": "51.8%"
+  },
+  {
+   "ok": true,
+   "name": "BEFORE priest: two sheets really are different drawings (>30% px changed)",
+   "detail": "49.8%"
+  },
+  {
+   "ok": true,
+   "name": "BEFORE rogue: two sheets really are different drawings (>30% px changed)",
+   "detail": "77.0%"
+  },
+  {
+   "ok": true,
+   "name": "AFTER warrior: 16-frame loop (4x650ms rounds) all phases = same gm_merc_warrior_bar base",
+   "detail": "changed_px=0 bbox_disp=0.0"
+  },
+  {
+   "ok": true,
+   "name": "AFTER mage: 16-frame loop (4x650ms rounds) all phases = same gm_merc_mage_bar base",
+   "detail": "changed_px=0 bbox_disp=0.0"
+  },
+  {
+   "ok": true,
+   "name": "AFTER priest: 16-frame loop (4x650ms rounds) all phases = same gm_merc_priest_bar base",
+   "detail": "changed_px=0 bbox_disp=0.0"
+  },
+  {
+   "ok": true,
+   "name": "AFTER rogue: 16-frame loop (4x650ms rounds) all phases = same gm_merc_rogue_bar base",
+   "detail": "changed_px=0 bbox_disp=0.0"
+  },
+  {
+   "ok": true,
+   "name": "AFTER: 0 changed pixels across 16-frame x 4-class x 8-dir loop (stool/feet/body/arm static)",
+   "detail": "max changed=0"
+  },
+  {
+   "ok": true,
+   "name": "AFTER: silhouette bbox + foot row displacement <= 1px",
+   "detail": "bbox=0.0 foot=0.0"
+  },
+  {
+   "ok": true,
+   "name": "source: bar phase unconditionally picks ST_BAR (single fixed base)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "name": "source: old bar<->bardrink loop only behind DR_MERC_BAR_ANIM=1 A/B switch",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "name": "source: kWorldH = 76.0 (was 66.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "name": "source: ST_BARDRINK only inside the DR_MERC_BAR_ANIM gate",
+   "detail": "occurrences_in_draw=1"
+  },
+  {
+   "ok": true,
+   "name": "native default players measured 1:1 (idle dir0): male 64-66px, female 65-67px",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "name": "4 classes idle displayed height spread <= 1.5px",
+   "detail": "76.0..76.6"
+  },
+  {
+   "ok": true,
+   "name": "idle body height 72-77px vs default player 64-67px (same mass, +14-18%, not giant)",
+   "detail": "76.0..76.6"
+  },
+  {
+   "ok": true,
+   "name": "bar incl. stool 70-75px: seated reads at the default player height (old 62-63px)",
+   "detail": "72.0..73.3"
+  },
+  {
+   "ok": true,
+   "name": "bar (clickable NPC) sprite fits click window X +-24",
+   "detail": "L=-20.4 R=21.6"
+  },
+  {
+   "ok": true,
+   "name": "click window Y [-96,+14] covers every state/dir incl. attack windups",
+   "detail": "up=81.5 down=1.5"
+  },
+  {
+   "ok": true,
+   "name": "attack/battle weapon-tip overhang beyond +-24 is <= 4px (those states are never click targets; Merc is not in GmDevMercIsClickableNpc)",
+   "detail": "all-state L=26.1 R=25.5 (old 66px: L=22.7 R=22.2)"
+  },
+  {
+   "ok": true,
+   "name": "ground shadow: rx<=22, ry=4, cy=footY-2; drawn early pass (unchanged logic), wider 30/40px targets",
+   "detail": ""
+  }
+ ]
+}
