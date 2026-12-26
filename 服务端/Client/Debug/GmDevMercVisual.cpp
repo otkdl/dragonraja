@@ -70,11 +70,15 @@
 //     001000.spr male / 000000.spr female, 8 dirs x 6 rows: idle/walk/battle/attack1/
 //     attack2/bar) -> one Seedance repaint per class -> cut/crop with ONE shared class
 //     scale -> 8dir x 6state raw.  No per-direction / per-state generation any more.
-//   * Shadow = native silhouette shadow (50% darkened copy of the same cell, cast to the
-//     lower-right by half the body height; NPC/PC rule (+38,+33) for kWorldH=76).  The
-//     old soft oval ground shadow is gone.
-//   * Idle breathing: 4 frames (idle, idle1, idle2, idle3) derived from the same idle
-//     sheet; rows >= 287 (knees/boots/feet) byte-identical; 267 ms/phase.
+//   * task-145 shadow = the NATIVE rule cloned: silhouette of the CURRENT drawn frame
+//     (current direction; idle/bar/run/hurt/die frames included, never a base frame),
+//     fixed lower-right cast, hard edge, exact native 565 halving ((dst & 0xF7DE) >> 1).
+//     Native cast shift (yl/2, yl/2 with PC -1,-3 / NPC -5) is re-anchored to the foot
+//     line (kShadowDx=24, kShadowDy=10) because the literal (+38,+33) on our 76 px art
+//     leaves a 5-13 px gap and reads as a detached second body.  No separate shadow art.
+//   * task-145 idle = native sequence 1,2,3,2 (267 ms/pose, 1.068 s; idle1==idle3),
+//     natural upper-body sway + chest expansion (no whole-body vertical lift/scaling),
+//     knees/boots rows >= 287 byte-identical.
 //   * Bar: stable 2-frame breathing (bar <-> bar2, rows >= 270 = stool/seat/hips/feet
 //     byte-identical, upper body +5 raw px); the old independently-drawn
 //     bar<->bardrink toggle is removed.  DR_MERC_BAR_ANIM=0 -> static bar.
@@ -109,6 +113,12 @@ const int kAnchorY = 362;        // cell px, lowest boot / stool row
 const double kIdleCellH = 250.0; // composed idle bbox height (cell px)
 const double kWorldH = 76.0;     // task-134: logical screen height of the idle body (was 66)
 const double kWorldScale = kWorldH / kIdleCellH;
+// task-145: fixed lower-right cast, re-anchored to the foot line (see header).  Native PC uses
+// (yl/2-1, yl/2-3) from the sprite top-left = (+32,+30) for the 66 px default hero; at kWorldH=76
+// the literal (+38,+33) leaves the shadow fully clear of the body.  24/10 keeps the same cast
+// direction and ~half-height horizontal reach while overlapping the lower body so it reads attached.
+const int kShadowDx = 24;
+const int kShadowDy = 10;
 
 enum { ST_IDLE = 0, ST_WALK, ST_BATTLE, ST_ATTACK1, ST_ATTACK2, ST_BAR, ST_BARDRINK,
        ST_IDLE1, ST_IDLE2, ST_IDLE3, ST_BAR2, ST_BUST,
@@ -268,24 +278,26 @@ unsigned char *LoadBust(int cls)
     return 0;
 }
 
-// ---- Native-style shadow (task-141) ---------------------------------------
-// The game's own default characters do NOT use a soft oval: h_DisplayPC calls
-//   PutCompressedImageShadow(x - Mapx - 1, y - Mapy - 3, sp)   (NPC: (x, y - 5))
-// which reaches PutCmprsImgNOTClipingShadow565: it darkens the destination to ~50%
-// inside the sprite's OWN silhouette and shifts the silhouette by (+yl/2, +yl/2)
-// (x += yl/2, y += yl/2), i.e. a directionless drop shadow cast to the lower-right
-// by half the sprite frame height.  For the default 64-69 px heroes that is a
-// ~32-34 px right/down silhouette shadow.
-// Our merc sprite cell is 384 raw px tall, which would give a 58 px shift; the
-// semantically equivalent "frame height" for a 76 px world body is kWorldH=76, so
-// the shadow is the same silhouette shifted by (+38, +33) from the body top-left:
-// (+yk/2, +yk/2 - 5) = the NPC-path offset (0,-5), because bar NPCs and hired
-// mercenaries are both drawn through h_DisplayNPC.  The pixel rule is identical:
-// factor = 1 - 0.5*coverage on the destination RGB565 (~ (dst&0xF7DE)>>1).
-// It is drawn in the early shadow pass (shadow==0), from the SAME 768x768 cell as
-// the body, so tiles/roof/front layers occlude it exactly like native shadows.
-// The idle/bar breathing frames deliberately draw the shadow from the BASE sheet,
-// so the shadow never wobbles while the chest breathes.
+// ---- Native-style shadow (task-141; task-145 re-aligned to the native rule) ----
+// Native logic (cloned, NOT invented):
+//   char.cpp h_DisplayPC: ch->sp = &CharSpr[sprno].sp[dir][sprc];
+//                         PutCompressedImageShadow(x - Mapx - 1, y - Mapy - 3, ch->sp)
+//   char.cpp h_DisplayNPC: PutCompressedImageShadow(x, y - 5, ch->sp)
+//   Hong_Sprite.cpp PutCompressedImageShadow -> PutCmprsImgNOTClipingShadow565:
+//     x += yl/2; y += yl/2; dst = (dst & 0xF7DE) >> 1
+// So: every direction / every current action frame derives its OWN shadow from that
+// frame's sprite silhouette; the cast direction is fixed lower-right (never rotated),
+// the shadow sits about half a body height to the right/down (PC -1,-3; NPC -5) and
+// darkens the 565 destination by ~50% with a hard silhouette edge.  There is no
+// separate shadow art, and the shadow always follows the frame actually drawn
+// (idle breathing frame, bar frame 2, run/hurt/die frame) - never a base frame.
+// task-145 calibration: the literal native shift applied to our 76 px, cloak-wide
+// art is (+38,+33), which measured a 5-13 px clear gap and reads as a detached second
+// body (the user-visible "shadow separated").  We keep the native cast direction and
+// pixel rule but re-anchor the shift to the foot line: kShadowDx=24, kShadowDy=10
+// (shadow baseline 10 px below the boots, shadow overlaps the body's lower right in
+// every direction).  Drawn in the early shadow pass (shadow==0) from the SAME cell so
+// tiles/roof/front layers occlude it exactly like native shadows.
 void BlendCellShadow(const unsigned char *sheet, int d, drt::RGB565View &view,
                      double anchorX, double anchorY, double scale, int shiftX, int shiftY)
 {
@@ -299,41 +311,26 @@ void BlendCellShadow(const unsigned char *sheet, int d, drt::RGB565View &view,
     int x1 = (int)(cellX + kCellW * scale) + 1; if (x1 > view.width) x1 = view.width;
     int y1 = (int)(cellY + kCellH * scale) + 1; if (y1 > view.height) y1 = view.height;
     if (x0 >= x1 || y0 >= y1) return;
+    // task-145: clone of the native PutCmprsImgNOTClipingShadow565 pixel rule.
+    //   * silhouette = the sprite's own opaque pixels (hard edge, alpha == 0 is transparent;
+    //     the native compressed sprite has no alpha, so no soft falloff / coverage averaging);
+    //   * darken    = exactly native `dst = (dst & 0xF7DE) >> 1` (per-channel >>1, ~50%);
+    //   * position  = current cell shifted by the fixed lower-right offset (kShadowDx/kShadowDy);
+    //   * layering  = caller's early shadow pass (shadow==0), so tiles/roofs occlude it natively.
     const double inv = 1.0 / scale;
-    const double sub = inv / 3.0;
     const int rowBase = row * kCellH;
     for (int py = y0; py < y1; ++py)
     {
         unsigned short *dstRow = drt::Row565(view, py);
-        double vc = ((double)py + 0.5 - cellY) * inv;
+        int sy = (int)(((double)py + 0.5 - cellY) * inv);
+        if (sy < 0 || sy >= kCellH) continue;
+        const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
         for (int px = x0; px < x1; ++px)
         {
-            double uc = ((double)px + 0.5 - cellX) * inv;
-            int sumA = 0;
-            for (int j = -1; j <= 1; ++j)
-            {
-                int sy = (int)(vc + j * sub);
-                if (sy < 0) sy = 0; else if (sy >= kCellH) sy = kCellH - 1;
-                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
-                for (int i = -1; i <= 1; ++i)
-                {
-                    int sx = (int)(uc + i * sub);
-                    if (sx < 0) sx = 0; else if (sx >= kCellW) sx = kCellW - 1;
-                    sumA += srow[sx * 4 + 3];
-                }
-            }
-            if (sumA <= 0) continue;
-            // coverage 0..1 (sumA/(9*255)); native silhouette pixels are coverage 1 -> x0.5
-            double cov = (double)sumA / (9.0 * 255.0);
-            double f = 1.0 - 0.5 * cov;
-            unsigned short dst = dstRow[px];
-            int dr = ((dst >> 11) & 31) * 255 / 31;
-            int dg = ((dst >> 5) & 63) * 255 / 63;
-            int db = (dst & 31) * 255 / 31;
-            int rr = (int)(dr * f + 0.5);
-            int gg = (int)(dg * f + 0.5);
-            int bb = (int)(db * f + 0.5);
-            dstRow[px] = (unsigned short)(((rr >> 3) << 11) | ((gg >> 2) << 5) | (bb >> 3));
+            int sx = (int)(((double)px + 0.5 - cellX) * inv);
+            if (sx < 0 || sx >= kCellW) continue;
+            if (srow[sx * 4 + 3] == 0) continue;
+            dstRow[px] = (unsigned short)((dstRow[px] & 0xF7DEu) >> 1);
         }
     }
 }
@@ -530,8 +527,23 @@ bool IsAttackAction(int action)
     }
 }
 
+// task-145: owner peace/battle mode.  The local player (Hero) is the mercenary's owner
+// (one merc per owner, server enforced).  The game's own peace/battle state is
+// Hero->peacests: char.cpp SettingBasicAction() sets it from the peace/battle button and
+// SettingBasicActionSub() maps it to the player's basic actions:
+//   peacests == 0 (peace):  basicAction = ACTION_NONE,       basicWalk = ACTION_BASIC_WALK
+//   peacests == 1 (battle): basicAction = ACTION_BATTLE_NONE, basicWalk = ACTION_BATTLE_WALK_*
+// The merc's base stance mirrors that same source of truth (never its own attacked state).
+bool OwnerInBattle()
+{
+    return (Hero != 0 && Hero->peacests != 0);
+}
+
 // Pick the sheet + gait bob for a hired mercenary entity (same mapping rules
-// as the GM Santa layer in GmDevVisual.cpp).
+// as the GM Santa layer in GmDevVisual.cpp).  task-145: the base (idle / walk)
+// stance is selected from the owner's peace/battle mode exactly like the player's
+// basicAction/basicWalk; attack / hurt / die / run keep their own action mapping
+// (native ACTION_RUN is mode independent; ACTION_ATTACKED / ACTION_DIE are one-shots).
 int MercPose(CCharacter *ch, int *bob)
 {
     *bob = 0;
@@ -602,6 +614,14 @@ int MercPose(CCharacter *ch, int *bob)
         int phase = (cf * 4) / cnt;
         if (phase < 0) phase = 0;
         if (phase > 3) phase = 3;
+        if (OwnerInBattle())
+        {
+            // owner battle: armed battle stance (the template has no separate battle-walk
+            // row; native ACTION_BATTLE_WALK_* is approximated by the battle stance) with
+            // the same 2-of-4 gait bob so movement stays readable.
+            *bob = (phase == 0 || phase == 2) ? 1 : 0;
+            return ST_BATTLE;
+        }
         if (phase == 0 || phase == 2) { *bob = 1; return ST_WALK; }
         return ST_IDLE;
     }
@@ -617,11 +637,14 @@ int MercPose(CCharacter *ch, int *bob)
         if (cf < 0) cf = 0;
         if (cf >= cnt) cf = cnt - 1;
         if (cf <= 0) return ST_ATTACK1;           // windup
-        if (cf >= cnt - 1) return ST_BATTLE;      // recover / back to guard
+        if (cf >= cnt - 1) return OwnerInBattle() ? ST_BATTLE : ST_IDLE; // recover to the owner-mode base stance
         return ST_ATTACK2;                        // strike
     }
     if (action == ACTION_BATTLE_NONE || action == ACTION_BATTLE_NONE_TWOHAND) return ST_BATTLE;
-    return ST_IDLE;
+    // Base stance = player's basicAction selected by the owner's peace/battle mode.
+    // (MODE=3: the merc's own attack action is handled above; when it is idle again in a
+    //  peace-mode party the stance returns to peace, i.e. the owner's mode wins at rest.)
+    return OwnerInBattle() ? ST_BATTLE : ST_IDLE;
 }
 
 } // namespace
@@ -702,9 +725,11 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
                               action != ACTION_BATTLE_NONE && action != ACTION_BATTLE_NONE_TWOHAND;
         if (state == ST_IDLE && pureIdle && IdleAnimEnabled())
         {
-            // 4-frame breathing loop derived from the same idle sheet: 0,+3,+6,+3 raw px,
-            // 267 ms per phase (1068 ms cycle; native idle = frames 1,2,3,2 @ 4 tick each).  Feet/legs (rows >= 287) are identical in
-            // every frame; only chest/head/arms/weapon above the knee lift slightly.
+            // task-145: native idle loop = AniTable frames 1,2,3,2 x 4 ticks @ 15 fps -> 267 ms per
+            // pose, 1068 ms cycle.  idle1 == idle3 == pose 2; idle2 == pose 3.  Poses are derived
+            // from the same idle base by a gentle upper-body weight sway + chest expansion (no
+            // whole-body vertical lift, no scaling); knees/boots rows >= 287 are byte-identical.
+            // DR_MERC_IDLE_ANIM=0 -> static idle fallback.
             static const int kIdleSeq[4] = {ST_IDLE, ST_IDLE1, ST_IDLE2, ST_IDLE3};
             const int phase = (int)((GetTickCount() / 267) % 4);
             const int cand = kIdleSeq[phase];
@@ -712,21 +737,18 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
         }
     }
 
-    // shadow uses the current pose sheet (run/hurt/die follow the body like native), except that the
-    // breathing frames always use their base sheet so the shadow does not wobble during idle/bar.
-    int shadowState = state;
-    if (state == ST_IDLE1 || state == ST_IDLE2 || state == ST_IDLE3) shadowState = ST_IDLE;
-    if (state == ST_BAR2) shadowState = ST_BAR;
+    // task-145: native rule = the shadow is the silhouette of the frame ACTUALLY drawn,
+    // in the current direction (idle breathing / bar 2nd frame / run / hurt / die included);
+    // never a base sheet.  Fixed lower-right shift + native 50% halving (see BlendCellShadow).
     if (shadow == 0)
     {
-        // Early shadow pass: native-style half-dark silhouette copy of the SAME cell,
-        // cast to the lower-right by half the body height (see BlendCellShadow above).
-        unsigned char *sh = LoadSheet(cls, shadowState);
+        // Early shadow pass: native-style half-dark silhouette of the CURRENT cell,
+        // cast to the fixed lower-right (see BlendCellShadow above).
+        unsigned char *sh = LoadSheet(cls, state);
         if (!sh) sh = LoadSheet(cls, ST_IDLE);
         if (!sh) return;
-        const int half = (int)(kWorldH * 0.5);
         BlendCellShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale,
-                        half, half - 5);
+                        kShadowDx, kShadowDy);
         return;
     }
     unsigned char *sheet = LoadSheet(cls, state);

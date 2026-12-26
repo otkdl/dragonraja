@@ -226,3 +226,43 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$w\tools\gm-client\build-gm
 7. 8 向 “同一人” 属定性+配色/来源保证；bboxH CV idle/walk 未改善（0.033→0.034 / 0.014→0.036），bar CV 变差属坐姿自然规律；不要引用“CV 改善”。
 8. bust 为 2001 preview 卡像素级复刻（正确卡框 MAD 0.75/0.86/0.83/2.04；与 2001 idle 裁切 0.4/1.1/0.9/0.8）；与 V5 iso 裁切 MAD 53–67；priest 轻微绿边。
 9. 构建在 `merc-art-template-build-*`，未部署；`data\` 若不同步会加载旧 raw。
+
+## 10. task-145（MERC-ART-MIRROR）覆盖更新 —— 优先于 §4.1/§5/§6 的旧影子/idle 描述
+
+> 用户最终口径（2026-12-26）：**“就按当前游戏角色的逻辑来做佣兵。”** 影子 = 每当前方向/当前动作帧的 sprite 轮廓实时派生、固定右下方向；不是独立 shadow 资源，也不再用 base 帧画影。idle 用原生姿态序列/节奏，不做整体上下 warp。和平/战斗随玩家（Hero->peacests）。
+
+### 10.1 影子（原生逻辑 + 对 76px 美术的贴脚校正）
+
+- 原生（唯一依据）：`char.cpp h_DisplayPC`（`ch->sp = &CharSpr[sprno].sp[dir][sprc]` → `PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, ch->sp)`）；`h_DisplayNPC` → `PutCompressedImageShadow(x, y-5, ch->sp)`；`Hong_Sprite.cpp PutCompressedImageShadow` → `PutCmprsImgNOTClipingShadow565`：`x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1`。即：**当前帧轮廓**、固定右下（不随 8 向旋转）、约半身高、约 50% 变暗、硬边二值剪影；没有独立影子图集。
+- 本轮实现（`GmDevMercVisual.cpp`）：`BlendCellShadow()`（约 301 行）完全照原生像素规则：当前 cell 的 alpha>0 剪影、`dst=(dst&0xF7DE)>>1`、硬边、early shadow pass（`shadow==0`）；`DrawNpc` 用 **当前实际绘制帧** `LoadSheet(cls, state)`（含 idle1/2/3 呼吸帧、bar/bar2、run/run2、hurt/hurt2、die1..4），方向 `ch->direction`；**不再对 idle/bar 用 base 帧**。
+- 偏移：原生 PC 为 `(yl/2-1, yl/2-3)`（默认 66px 男 = +32,+30；64–69px 约 32–34px）。对佣兵 76px 美术若照搬 (+38,+33)，实测影子 bbox 左缘相对身体右缘 gap = **-20..+13px**（多数方向 +4..+13px 完全脱开）→ 用户“影子分离”。本轮保留“固定右下、约半身高水平reach、50% 暗化、当前帧轮廓”，把偏移**按脚底基准校正**为 `kShadowDx=24, kShadowDy=10`（120–121 行）：影子底线在靴底下方 10px（旧 33px），各状态/方向 gap = **-34..-1px（全部与身体重叠/贴住）**；idle d0 四职业重叠 10–25px。方向永远是右下，不旋转。
+- 校准对照（离线 2.4×）：`evidence-mirror/shadow-offset-variants.png`（旧 +38,+33 vs +28/+12、+24/+10、+22/+8、+26/+16 vs 原生男模 +32,+30）。
+- 实机同屏：`MERC-ART-MIRROR-evidence/shadow/`：10-NEW-peace-idle-shadow-6x（与牛/玩家同屏）、11-NEW-battle-shadow-5x、12-NEW-peace-return-shadow-5x、13-NEW-idle-current-frame-shadow-follow-diff（idle 相邻帧 diff 同时落在身体与影子 → 影子随当前帧轮廓变）、00-V6-before-merc-shadow-6x（旧分离）。
+- 残余：佣兵影子是**整幅重绘美术**（披风/武器）的轮廓，原生 PC 影子只取素体（不含装备层），故比原生略“胖”；为保持“按当前角色逻辑的每帧轮廓”未裁成素体。`die` 躺地/`hurt`/`run` 影子按当前帧同规则跟随（离线逻辑+代码验证；本轮未实机重拍 run/hurt/die，见报告）。
+
+### 10.2 idle（原生 1,2,3,2 节奏；轻微、不晃）
+
+- 原生：`AniTable action 0` = 帧 `1,1,1,1, 2,2,2,2, 3,3,3,3, 2,2,2,2`（4 tick @15fps = 267ms/姿态、1068ms；`idle1==idle3==姿态2`）。实测原生姿态差：逐行质心位移均值 0.1–0.8px、最大 1–3px（66px 素体），轮廓差异 20–212px；**没有整体上下弹**。
+- V6 旧实现：`warp_lift(3/6/3 raw)` = 膝以上整体上移 0.9/1.8/0.9 屏幕像素 → 用户“像上下/失真”。
+- 本轮（`gen_idle_mirror.py`，raw 直接更新：`gm_merc_<cls>_idle{1,2,3}.rgba` ×4 职业）：同一 idle 基帧派生；**膝/靴行 ≥287 逐字节相同**；上部为轻微重心横移（剪切）+ 胸廓扩张 + 0.3px 胸廓上提；**无整体上下平移、无整体缩放**；无边框 alpha。姿态顺序 1,2,3,2（`idle1==idle3`，`idle2` 为姿态 3，pose2 = 60% × pose3）。
+- 最终幅度（用户 20:47 “晃动太大，减小”后收敛）：`SWAY_PEAK=3.8 raw`（头顶 ≈1.15 屏幕px；均值 0.8–2.2 raw = 0.25–0.66 屏幕px；武器尖等极值 ≤~2px）、`RISE=1.0 raw`（0.30px）、`EXPAND=0.022`；相邻相位位移 0.46–0.70 屏幕px。**相比旧 V6 整体 1.8px 上下抬升与 9 raw 试版（2.7px）均显著减小**。节奏仍 267ms/相、1068ms 循环；`DR_MERC_IDLE_ANIM=0` 回退静态。
+- 证据：`evidence-mirror/idle_mirror_<cls>_strip.png`（新/旧 4 姿态对照）、`idle_mirror_<cls>_d0.gif`、`idle_mirror_verify.txt`（96/96 冻结行 PASS）；实机 `MERC-ART-MIRROR-evidence/idle/`：`idle_final_sway3.8_strip.png`、`idle_final_sway3.8_real.gif`、`final_idle_f01_vs_f02_diff.png`（变化仅在身体/影子、草地完全不变=相机静止）；实测相邻可见姿态变化 1725 px>16（旧 9raw 版 2210–2752）且身体质心位移 <0.05px 横向 / 0.44px 纵向（只余边缘 1px 内微动）。
+- 局限：80 raw 每个职业只有 **1 张 idle 美术**（没有 4 张独立重绘姿态），故姿态 2/3 是同一基帧的微形变（非独立重绘）；若要做真正 4 姿态需重绘 idle 行。
+
+### 10.3 和平/战斗镜像（随玩家，不猜“被攻击”）
+
+- 唯一来源：`Hero->peacests`（`char.cpp SettingBasicAction` 5245 / `SettingBasicActionSub` 5196 / `SmallMenu.cpp CheckPeaceBattle` 7863）：和平按钮态=0 → `basicAction=ACTION_NONE`, `basicWalk=ACTION_BASIC_WALK`；战斗(1)/PK(2) → `peacests=1` → `basicAction=ACTION_BATTLE_NONE`, `basicWalk=ACTION_BATTLE_WALK_*`。实机按钮 和平→战斗→PK→和平 与 `peacests 0→1→1→0` 一致。
+- 实现（`GmDevMercVisual.cpp` `OwnerInBattle()` 537 / `MercPose()` 547）：`Hero` 即佣兵 owner（一主一佣，服务端限制）。映射：
+  - 和平 idle → `ST_IDLE` + 原生 4 相位 idle；战斗/PK idle → `ST_BATTLE`；
+  - 和平 walk → `ST_WALK/ST_IDLE`（旧 2 步态）；战斗/PK walk → `ST_BATTLE` + 原 walk 2/4 gait bob（无独立 battle-walk 美术，见残余）；
+  - `ACTION_RUN` → `ST_RUN/ST_RUN2`（原生 run 与模式无关）；`ACTION_ATTACKED`→`ST_HURT/HURT2`；`ACTION_DIE/MON1_DIE`→`ST_DIE1..4`（die 修复保持）；攻击 windup/strike→`ST_ATTACK1/2`，recovery → 按 owner 模式回 `ST_BATTLE`（战斗）或 `ST_IDLE`（和平）；
+  - MODE=3（主人和平、佣兵主动攻击）：攻击动作本身照常 `ST_ATTACK1/2`（战斗态），恢复/待机回到 owner 的和平 idle；**待机/移动基态始终跟随 owner 模式**。
+  - 不根据佣兵自身 attacked 猜模式；bar NPC 仍走各自 bar 分支（不镜像 owner）。
+- 实机（GM 新候选，隔离客户端登录共享服，test01/Rei，Rogue）：`MERC-ART-MIRROR-evidence/mode/` 50-peace-full（按钮 和平，玩家无剑/佣兵 idle 双臂自然下垂）→ 51-battle-full（按钮 战斗，玩家持剑、佣兵战斗姿持剑）→ 52-pk-full（按钮 PK，玩家/佣兵战斗姿）→ 53-peace2-full（再点回 和平，玩家收剑、佣兵回 idle）；wide-*.png 为 5× 裁剪。
+- 残余：80 raw 无“战斗行走”独立行，战斗态行走复用战斗站姿+gait bob（视觉可能略滑步）；原生 `ACTION_BATTLE_WALK_*` 的步态未重绘。run 保持跑步步态（原生 run 同一行）。
+
+### 10.4 构建/验证/交付（task-145）
+
+- 基线 `139e84a`，分支 `feature/merc-art-mirror`（worktree `D:\Dragonraja-worktrees\merc-art-mirror`）；仅客户端 C++ + 12 raw（idle1/2/3 ×4 职业）+ 本模板 + 报告；不改服务端/DB/其它工作树。
+- 候选：普通 `AE2F7CA294541A440B9759CB7862099E89518696DCC7DD7381B495DAA743CD21`（4,485,120B）；GM `CBB524A061C5953C8D139D7508ACF05EA2D8871D6D5E7EF76895A343B1280084`（4,713,984B）；release 包 `D:\BuildTools\merc-art-mirror\release\`（含 exe、build-info、data/12 raw、hashes/SHA256SUMS.txt）→ **未部署共享，交 QA/lead**。
+- 实机已验（GM 候选 + 隔离副本 + 新 12 raw，共享服只读）：影子贴脚/固定右下/随当前帧、idle 轻微不晃、owner 和平↔战斗↔PK↔和平四态切换、移动中影子跟随；未验：run/hurt/die 新影子实机逐帧、bar/bar2 新影子（bar2 帧影子随帧）、4 职业逐一实机、原本的 2001 bust/bar/坐站/die 回归（素材未改，沿用 task-144/V6 证据）。
