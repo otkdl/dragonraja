@@ -92,6 +92,7 @@ unsigned int g_nonce = 0;
 DWORD g_pendingAt = 0;
 DWORD g_okAt = 0;
 DWORD g_closeAt = 0;
+DWORD g_openAt = 0;
 bool g_crossOk = false;
 std::string g_targetMap;
 std::string g_openMap;
@@ -245,6 +246,7 @@ void EnsureVisible(int sel)
 void SelectMapIndex(int idx)
 {
     if (idx < 0 || idx >= MAX_MAP_ || !MapInfo[idx].mapfile[0]) return;
+    Trace("select-map idx=%d file=%s", idx, MapInfo[idx].mapfile);
     g_sel = idx;
     g_dimSel = -1;
     g_confirm = false;
@@ -264,6 +266,7 @@ void SelectMapIndex(int idx)
 
 void MoveSelection(int delta)
 {
+    Trace("move-sel delta=%d", delta);
     std::vector<int> f;
     BuildFilter(f);
     if (f.empty()) return;
@@ -515,6 +518,7 @@ void OnConfirmButton()
 
 void HandleClick(int hit)
 {
+    Trace("click hit=%d focus=%d scroll=%d sel=%d", hit, g_focus, g_scroll, g_sel);
     if (hit == kHitClose || hit == kHitCloseBtn) { GmDevTeleportClose(); return; }
     if (hit == kHitSearch) { SetFocus(kFocusSearch); return; }
     if (hit == kHitX) { SetFocus(kFocusX); return; }
@@ -695,6 +699,7 @@ int TextWidthPx(HDC hdc, const std::string &s)
 int DrawWrapped(HDC hdc, const drt::RGB565View &v, int lx, int ly, int maxLogicalW,
                 int maxLines, const std::string &text, COLORREF color)
 {
+    HFONT oldFont = g_fontNormal ? (HFONT)SelectObject(hdc, g_fontNormal) : NULL;
     std::vector<std::string> units;
     SplitUnits(text, units);
     std::string line;
@@ -731,6 +736,7 @@ int DrawWrapped(HDC hdc, const drt::RGB565View &v, int lx, int ly, int maxLogica
         lineY += 18;
         ++lines;
     }
+    if (oldFont) SelectObject(hdc, oldFont);
     return lineY;
 }
 
@@ -760,6 +766,7 @@ void GmDevTeleportOpen()
     g_hover = kHitNone;
     g_openMap = MapName;
     g_targetMap.clear();
+    g_openAt = GetTickCount();
     g_dimSel = -1;
     int sel = (MapNumber >= 0 && MapNumber < MAX_MAP_ && MapInfo[MapNumber].mapfile[0]) ? MapNumber : 0;
     g_sel = sel;
@@ -795,6 +802,16 @@ bool GmDevTeleportMouse(UINT message, int lx, int ly)
 {
     if (!g_open) return false;
     if (!Hero || !Hero->name[0]) { GmDevTeleportClose(); return false; }
+    // The click that opened the overlay (F9 panel button) must not also hit a
+    // list row / button in the overlay.  Swallow mouse input for a short guard
+    // window after opening (covers both the direct click and any duplicated
+    // mouse-up the game's polling path can produce).
+    if ((DWORD)(GetTickCount() - g_openAt) < 350)
+    {
+        g_pressed = kHitNone;
+        g_hover = kHitNone;
+        return true;
+    }
     const int hit = HitTest(lx, ly);
     if (message == WM_MOUSEMOVE)
     {
@@ -901,8 +918,11 @@ bool GmDevTeleportOnKeyDown(WPARAM wParam, LPARAM lParam)
     case VK_DOWN: MoveSelection(1); return true;
     case VK_PRIOR: MoveSelection(-kVisibleRows); return true;
     case VK_NEXT: MoveSelection(kVisibleRows); return true;
-    case VK_HOME: MoveSelection(-MAX_MAP_); return true;
-    case VK_END: MoveSelection(MAX_MAP_); return true;
+    // NOTE: do not bind VK_HOME / VK_END here.  While the legacy chat input is
+    // active (chat=1; it stays active after entering the world) the game keeps
+    // re-posting VK_END key-down messages to the main window; binding it made
+    // the list jump to the last map every frame.  Arrow/PgUp/PgDn/wheel cover
+    // navigation and remain insensitive to that synthetic key.
     case VK_TAB: SetFocus(kFocusSearch); return true;
     case VK_RETURN: OnConfirmButton(); return true;
     default: break;
