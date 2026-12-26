@@ -69,7 +69,7 @@ struct QuickDest
 // bit 26 of the first DWORD) and the existing server warp destinations.
 const QuickDest kQuick[kQuickCount] = {
     { "新手村·出生点", "SCHOLIUM2", 119, 143, "宽屏追踪记录的真实出生点" },
-    { "新手村·酒吧",   "SCHOLIUM2", 102, 39,  "佣兵酒吧 NPC#76 所在格（MERC-M1-DEPLOY 附录 A）" },
+    { "新手村·酒吧",   "SCHOLIUM2", 143, 45,  "V4 酒吧 NPC 圆桌正下方 2 格（独酌 142–145,43；base.map 可走且实测可站立/雇佣）" },
     { "新手村·医院",   "SCHOLIUM2", 108, 16,  "佣兵医院 NPC#79 所在格（MERC-M1-DEPLOY 附录 A）" },
     { "贺坦特村",      "MA-IN",     245, 115, "服务端 NationSys/LTSSupport 既有传送坐标" },
     { "雷诺斯市",      "RENES_C",   210, 175, "服务端 NationSys/LTSSupport 既有传送坐标" },
