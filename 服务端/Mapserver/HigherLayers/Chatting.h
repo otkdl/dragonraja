@@ -13,7 +13,8 @@
 	CHATTYPE_NOTICE				=10,
 	CHATTYPE_MERCHANT_BBS		=11,
 	CHATTYPE_MERC_PROTOCOL		=13, // task-130: player mercenary UI requests
-	CHATTYPE_MERC_PROTOCOL_REPLY=14  // task-130: mercenary UI replies (never shown in chat)
+	CHATTYPE_MERC_PROTOCOL_REPLY=14, // task-130: mercenary UI replies (never shown in chat)
+	CHATTYPE_MERC_SYSTEM		=15  // task-154: owner-only mercenary system prompt (yellow system text, no name/bubble)
 };
 
 void RecvChatSet( int cn, t_chat_set *p );

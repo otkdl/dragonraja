@@ -618,7 +618,13 @@ void SendChatData( LPSTR lpStr , const int iChatType)
 		p.type = iChatType;
 		p.length = Len;
 		::strcpy( p.text, lpStr );
-		::RecvChatData( &p );//데이타를 받은것 처럼
+		// task-154: do not locally echo a typed /merc command as player chat; the
+		// server answers it with the owner-only CHATTYPE_MERC_SYSTEM prompt.
+		const char *mercCmd = lpStr;
+		while (*mercCmd == ' ' || *mercCmd == '\t') ++mercCmd;
+		const bool bMercEcho = (iChatType == CHATTYPE_NORMAL && _strnicmp(mercCmd, "/merc", 5) == 0 &&
+		                        (mercCmd[5] == 0 || mercCmd[5] == ' ' || mercCmd[5] == '\t'));
+		if (!bMercEcho) ::RecvChatData( &p );//데이타를 받은것 처럼
 	} 
 
 	if(Hero->viewtype == VIEWTYPE_GHOST_)
@@ -683,6 +689,21 @@ void SendChatData( LPSTR lpStr , const int iChatType)
 
 void RecvChatData( t_server_chat_data *p )
 {	//< CSD-030520		
+	// task-154: mercenary self-only system prompt.  The server sends it only to the
+	// owner's connection (cn); it must never look like player speech: no name, no
+	// speech bubble, no chat-log entry.  Render through the native transient
+	// system-prompt channel used by PK / cast / battle notices (same yellow style).
+	if (p->type == CHATTYPE_MERC_SYSTEM)
+	{
+		char mercText[TEXT_LENGTH + 1];
+		int mercLen = (int)p->length;
+		if (mercLen < 0) mercLen = 0;
+		if (mercLen > TEXT_LENGTH - 1) mercLen = TEXT_LENGTH - 1;
+		memcpy(mercText, p->text, mercLen);
+		mercText[mercLen] = 0;
+		::AddCurrentStatusMessage(FONT_COLOR_SOLID_YELLOW, "%s", mercText);
+		return;
+	}
 // task-130: player mercenary protocol reply (never stored in the chat log).
 	if (p->type == CHATTYPE_MERC_PROTOCOL_REPLY)
 	{
@@ -1231,8 +1252,19 @@ bool SendChatNormal(char* msg)
 	}
 	ConvString( msg );// 욕설 필터	//020725 lsw
 	
-	Hero->ChatDelay		= 60;
-	strcpy( Hero->szChatMessage, msg );
+	// task-154: /merc commands are answered by owner-only yellow system prompts;
+	// do not show the typed command itself as the player's speech / bubble.
+	bool bMercChatCmd = false;
+	{
+		const char *p = msg;
+		while (*p == ' ' || *p == '\t') ++p;
+		bMercChatCmd = (_strnicmp(p, "/merc", 5) == 0 && (p[5] == 0 || p[5] == ' ' || p[5] == '\t'));
+	}
+	if (!bMercChatCmd)
+	{
+		Hero->ChatDelay		= 60;
+		strcpy( Hero->szChatMessage, msg );
+	}
 	EWndMgr.ClearTxt(HWND_CHAT_INPUT);//021001 lsw
 	SendChatData( msg );								// 서버에 메시지를 보낸다.
 	return true;
