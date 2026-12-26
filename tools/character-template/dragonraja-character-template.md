@@ -10,7 +10,7 @@
 2. `scripts/build_gender_templates.py`：按性别把默认素体按**同一网格/同一比例/同一脚底基线**拼成模板拼图（男模板→战士/法师；女模板→祭司/盗贼）。颜色纯绿 #00FF00、无文字网格线。
 3. `scripts/seedance_once.py`：**每个职业只做 1 次整张重绘**（Seedance `zhenzhen-image-nb-3-lowprice`，1k，1:1；输入 = 性别素体模板 + 2001 key-art 风格参考 + 该职业 2001 设定参考）。禁止按方向/按状态独立生成。
 4. `scripts/cut_once.py`：按模板固定网格切分 → 绿幕 key/去溢色 → 统一脚底锚点与**每职业一个共同 scale** → 输出 768×768 raw；**同一基底**派生 idle 呼吸帧 / bar 呼吸帧；2001 bust 独立生成 168×196。
-5. `scripts/verify_template.py`（`571 PASS / 0 FAIL` 才可交付）→ `scripts/render_evidence.py` 出离线证据 → 构建 → 实机/独立 QA。
+5. `scripts/verify_template.py`（`567 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）` 才可交付）→ `scripts/render_evidence.py` 出离线证据 → 构建 → 实机/独立 QA。
 6. 不部署共享/真实 DB/INI/其它工作树；构建在独立 `OutRoot`；回滚 = 旧 exe + 旧 28 raw（本包不含部署）。
 
 ## 1. 状态 / 武器审计（实际游戏 vs 佣兵，必须先做）
@@ -130,10 +130,10 @@
 - `gm_merc_<cls>_bust.rgba`：**168×196 RGBA 不透明整卡**（131,712 B），来自 `merc-art-2001-assets\out\gm_merc_<cls>_idle.rgba` d0 头肩裁剪（top−8 起 120px 高、x 96±60）LANCZOS 放大到卡内尺寸、叠职业色底+金边（与旧 DrawPortrait 同款）。
 - 与 V5 iso 裁切 **MAD 53–67**（显著不同）→ 职业窗用 2001 美型写实设定，世界 sprite 用默认素体透视，**不强行一致**（用户点 4）。
 - C++：`DrawPortrait(style==1)` 优先 `LoadBust()` 1:1 逐像素 blit（非 1280×720 时 nearest 映射）；缺 bust 文件回退旧 idle d0 crop。GM 面板小卡（56×106, style==2）仍用世界 idle d0。
-- 残余：priest 边缘轻微绿边（继承 2001 源）；与 2001 preview 卡非逐字节相同（重排/缩放，MAD 24–33）。
+- 残余：priest 边缘轻微绿边（继承 2001 源）；与 2001 preview 卡为像素级复刻（正确卡框重比 MAD 0.75/0.86/0.83/2.04，rogue 2.04 为 preview 右缘 1px 差）；与 2001 idle d0 裁切 MAD 0.4/1.1/0.9/0.8；与 V5 iso 裁切 MAD 53–67。
 - 证据：`bust_preview_2x.png`、`bust_<cls>_168x196.png`。
 
-## 10. 校验门槛（`verify_template.py`，本次 **571 PASS / 0 FAIL**）
+## 10. 校验门槛（`verify_template.py`，本次 **567 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）**）
 
 | 组 | 检查 | 门槛 |
 |---|---|---|
@@ -146,7 +146,7 @@
 | G | 来源=1 seed/职业；idle d0 bboxH=250；G2 bar/idle 向高比 ≈ 原生 sit/idle×1.07（max diff ≤0.16）；饱和度 CV 报告 | 全过（G2 max diff 0.059–0.084） |
 | H | bust 不透明、2001 源存在、C++ LoadBust | 全过 |
 
-`verify_template.txt` 中 “G bar/walk bboxH CV 变差” 是如实记录的指标，不是门槛；解释见 §7/§8。
+`verify_template.txt` 中 G 组（含 bar/walk bboxH CV）仅为 **NOTE**，不计入 PASS/FAIL 门槛（本次 PASS 567 / FAIL 0 / NOTES 4）；解释见 §7/§8。
 
 ## 11. 常见失败与修复
 

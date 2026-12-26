@@ -11,7 +11,7 @@
 - **采用用户最新方法**：审计实际默认素体（`001000.spr` 男 / `000000.spr` 女，每向 75 帧）→ 按性别拼成 **8 向 × 6 行素体模板**（1024×1020）→ 每职业 **只做 1 次整张 Seedance 重绘**（战士/法师用男模板，祭司/盗贼用女模板）→ 固定网格切分/统一锚点/共同 scale → 48 raw。**不再逐方向/逐状态独立生成**（V5 是 24+ 张独立抽卡，这是“不同角度像换人”的根因）。
 - **4/4 职业一次重绘成功**：8 列方向 × 6 行（idle/walk/battle/attack1/attack2/bar）全部保持，同一角色/甲胄/武器/配色；`seeds/<cls>_once.png`。
 - **用户 5 点**：① 影子改为**原生剪影影子**（50% 暗、右下偏移半身高；佣兵/NPC 路径 `(+38,+33)`），删旧软椭圆；② idle 真循环（同基帧 4 帧 0/+3/+6/+3 raw、267ms/相，3 个不同姿态；膝以下逐字节冻结）；bar 稳定 2 帧呼吸（同一基帧，凳/脚行≥270 逐字节冻结，534ms）；③ 每职业 1 seed 统一 8 向/6 态 + 模板/skill 落盘（`dragonraja-character-template.md`）；④ 职业窗 bust 改用 **2001 设定美型写实 168×196 卡**，与世界 sprite 独立；⑤ bar 坐姿与站姿同一模板 common scale（×1.07 补偿），d0 含凳总高 74.5–79.6px ≈ 站 76px；头/肩/头颈高实测修正（before 头宽比 0.60–0.67 → after 0.99–1.11）；bar bbox 居中使点击窗 ±24 内。
-- **自动校验：`571 PASS / 0 FAIL`**（`evidence/verify_template.txt`）；**构建干净**（`gitDirty=false`，`gitHead=0373113…`）。
+- **自动校验：`567 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）`**（`evidence/verify_template.txt`）；**构建干净**（`gitDirty=false`，`gitHead=0373113…`）。
 - **未做/未验（如实）**：实机未验；run/hurt/die 未接（已审计+模板列缺口）；action 态武器尖触 cell 边；idle/walk 武器尖超 ±24（V5 before 亦如此）；bar 背视 d4 矮/正面 d0 凳被腿遮；bar/walk bboxH CV 变差（bar 属原生坐姿规律）；idle 幅度仍偏细（纯竖向 6 raw≈1.8px）。**未部署共享、未改 DB/INI/其它工作树、未合 main。**
 
 ## 1. 新增方法：默认素体拼图模板 → 一次重绘职业服饰 → 切分/注册/校验
@@ -24,7 +24,7 @@
 | 模板 | `build_gender_templates.py` → `templates/base_{male,female}_repaint_8x6.png`（1024×1020，sha 男 `73d0d5a5…` 女 `3d8c2a7a…`） | 行：idle j1 / walk j6 / battle j17 / attack1 j19 / attack2 j24 / bar j56；共同 scale（男 2.083/女 2.113）；脚底 y=160、居中 x=64；纯绿无字 |
 | 一次重绘 | `seedance_once.py` → `seeds/{warrior,mage,priest,rogue}_once.png`（1024×1024） | 模型 `zhenzhen-image-nb-3-lowprice`，1k，1:1；输入 = 性别模板 + 2001 key-art 风格 + 2001 职业 idle 参考；每张 ¥0.09；4/4 成功 |
 | 切分/注册 | `cut_once.py` → `out/gm_merc_*.rgba`（48） | 固定网格 128×170 切 8×6 → key/去溢色 → 共同 scale + 锚点 → 768×768 raw；派生 idle1–3/bar2；2001 bust |
-| 校验/证据 | `verify_template.py`（571/0）、`render_evidence.py` | 断言组 A–H；离线图/GIF 全部在 `evidence\` |
+| 校验/证据 | `verify_template.py`（567/0（+4 NOTES））、`render_evidence.py` | 断言组 A–H；离线图/GIF 全部在 `evidence\` |
 | 构建 | `build-gm.ps1` 独立 OutRoot | 普通/GM，见 §5 |
 
 **产物**：`D:\BuildTools\merc-art-template-assets\{templates,seeds,scripts,out,evidence,baseline,compose_meta.json,state_audit.json}`；worktree `服务端\Client\Debug\` 同 48 raw + `GmDevMercVisual.cpp`。
@@ -62,7 +62,7 @@
 
 - `gm_merc_<cls>_bust.rgba`：**168×196 RGBA 不透明整卡（131,712B）**，2001 设定 idle d0 头肩 + 职业色底 + 金边；与 V5 iso 裁切 **MAD 53–67**（显著不同）→ 与游戏内 sprite 分离（用户点 4）。
 - C++ `DrawPortrait(style==1)` 优先 `LoadBust()` 1:1 逐像素 blit（非 1280×720 用 nearest；报告注明）；缺文件回退旧 idle 裁切；GM 小卡仍用世界 idle d0。
-- 证据：`bust_preview_2x.png`（before iso 裁切 vs after 2001 卡）、`bust_<cls>_168x196.png`；verify H 组。残余：priest 轻微绿边（继承 2001 源）；与 2001 preview 非逐字节（MAD 24–33）。
+- 证据：`bust_preview_2x.png`（before iso 裁切 vs after 2001 卡）、`bust_<cls>_168x196.png`；verify H 组。残余：priest 边缘轻微绿边（继承 2001 源）。bust 实为 2001 preview 卡的像素级复刻（正确卡框重比 MAD 0.75/0.86/0.83/2.04；对 2001 idle 裁切 MAD 0.4/1.1/0.9/0.8），与 V5 iso 裁切 MAD 53–67 → 与世界 sprite 分离。
 
 ### ⑤ 坐/站同尺度 ✅（离线量测；实机未验）
 
@@ -77,7 +77,7 @@
 
 - 同一 `bar` 基帧 `warp_lift(+5 raw, yk=270, top_y=200)` → `bar2`；**行 ≥270（凳/座面/臀/大腿/靴）逐字节相同**；顶部抬升实测 3–5 raw；锚点/bottom 不变；`bar↔bar2` @534ms；`bardrink==bar` 字节相同；**旧独立 bar↔bardrink 跳动循环已删**；`DR_MERC_BAR_ANIM=0` 固定单帧。证据：`bar_frames_<cls>_2x.png`、`bar_<cls>_8dir_anim.gif`、verify D 组。
 
-## 3. 校验结果（`evidence/verify_template.txt`：**571 PASS / 0 FAIL**）
+## 3. 校验结果（`evidence/verify_template.txt`：**567 PASS / 0 FAIL / 4 NOTES（G 组一致性指标仅 NOTE，非门槛）**）
 
 - A raw 契约：44 世界 raw（768×768×4=2,359,296B）+ 4 bust（168×196=131,712B）；总 104,335,872B。
 - B 锚点/边缘/点击：idle mass-cx |err|≤1；walk ≤11（个别缩格）；bar bbox-cx ≤1；action mass-cx ≤1.5；352 格 bottom==362。边缘：idle/walk/bar/idle1-3/bar2 全 0 触边；action 侧边触边行 battle 69 / attack1 55 / attack2 73（≤80，top/bottom 0）。点击：bar L22.8/R23.1/T79.65/B1.22 在窗内；idle/walk 水平武器尖超 ±24（见残余）。
@@ -112,7 +112,7 @@
 5. bar 背视 d4 高 53–55px、正面 d0 凳被腿遮（原生 d0 同）；如实机不接受，可用 V5 bar 8向作结构模板单独重绘 bar 行。
 6. idle 幅度 6 raw（显示约 1.8px）纯竖向；实机不够明显则提高到 7–8 raw 或加 ±2 raw sway（重跑 cut/verify）。
 7. 8 向 bboxH CV 未改善（idle/walk 持平/略差、bar 变差属坐姿自然规律）；请不要引用“CV 改善”。
-8. bust 与 2001 preview 非逐字节（MAD 24–33）、priest 轻微绿边。
+8. bust 为 2001 preview 卡像素级复刻（正确卡框 MAD 0.75/0.86/0.83/2.04；与 2001 idle 裁切 0.4/1.1/0.9/0.8）；与 V5 iso 裁切 MAD 53–67；priest 轻微绿边。
 9. 构建未部署；若只换 exe 不换 `data\` 会加载旧 raw。
 10. 旧 `merc-art-template` 会话只读复核结论已并入（影子 NPC +38/+33、267ms、bar 点击窗、bar 方向高律、编码问题修复）；最终版复核结果以 lead 汇总为准。
 

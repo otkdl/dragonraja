@@ -1,5 +1,5 @@
 {
- "pass": 571,
+ "pass": 567,
  "fail": 0,
  "fails": [],
  "edge_max": {
@@ -1331,6 +1331,12 @@
    "max_abs_diff": 0.071
   }
  },
+ "notes": [
+  "G NOTE idle 8-dir: mean bboxH CV before 0.033 -> after 0.034 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.067 -> after 0.057",
+  "G NOTE walk 8-dir: mean bboxH CV before 0.014 -> after 0.036 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.060 -> after 0.045",
+  "G NOTE bar 8-dir: mean bboxH CV before 0.011 -> after 0.141 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.064 -> after 0.047",
+  "G2 NOTE: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful"
+ ],
  "shadow_formula": {
   "native": "PutCmprsImgNOTClipingShadow565: x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1 (~50% darken, silhouette)",
   "pc_call": "PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, sp) -> shift (+yl/2-1, +yl/2-3)",

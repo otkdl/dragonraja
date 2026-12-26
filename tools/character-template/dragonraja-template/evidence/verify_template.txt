@@ -1,4 +1,4 @@
-PASS 571 / FAIL 0
+PASS 567 / FAIL 0 / NOTES 4
 PASS A raw warrior_idle 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_walk 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_battle 768x768 RGBA 2359296B | 2359296
@@ -544,9 +544,6 @@ PASS F priest: bar body scale vs idle (head_w 1.0, head_h 1.055, shoulder_w 0.82
 PASS F priest: bar total incl stool NOT smaller than standing body (1.048 of idle; before 1.021)
 PASS F rogue: bar body scale vs idle (head_w 1.078, head_h 1.036, shoulder_w 0.868; before 0.667/0.945/0.727)
 PASS F rogue: bar total incl stool NOT smaller than standing body (1.04 of idle; before 0.948)
-PASS G idle 8-dir: mean bboxH CV before 0.033 -> after 0.034; sat CV before 0.067 -> after 0.057
-PASS G walk 8-dir: mean bboxH CV before 0.014 -> after 0.036; sat CV before 0.060 -> after 0.045
-PASS G bar 8-dir: mean bboxH CV before 0.011 -> after 0.141; sat CV before 0.064 -> after 0.047
 PASS G provenance: all 8 dirs x 6 states of a class come from ONE seed image (no per-dir generation)
 PASS G warrior: idle d0 bboxH == 250 (shared class scale)
 PASS G mage: idle d0 bboxH == 250 (shared class scale)
@@ -556,7 +553,6 @@ PASS G2 warrior: bar/idle directional height ratios follow native SITDOWN law (x
 PASS G2 mage: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[0.98, 0.954, 0.874, 0.814, 0.683, 0.81, 0.866, 0.911] expect=[1.038, 0.974, 0.867, 0.76, 0.706, 0.76, 0.877, 0.995] maxdiff=0.084
 PASS G2 priest: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.048, 0.988, 0.855, 0.734, 0.71, 0.755, 0.876, 0.992] expect=[1.016, 0.974, 0.845, 0.706, 0.653, 0.696, 0.835, 0.974] maxdiff=0.059
 PASS G2 rogue: bar/idle directional height ratios follow native SITDOWN law (x1.07) | measured=[1.04, 0.981, 0.831, 0.764, 0.716, 0.767, 0.835, 0.965] expect=[1.016, 0.974, 0.845, 0.706, 0.653, 0.696, 0.835, 0.974] maxdiff=0.071
-PASS G2 note: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful
 PASS H warrior: bust opaque card 168x196
 PASS H warrior: 2001 source idle exists | gm_merc_warrior_idle.rgba
 PASS H warrior: C++ loads bust via LoadBust (style==1)
@@ -570,3 +566,7 @@ PASS H rogue: bust opaque card 168x196
 PASS H rogue: 2001 source idle exists | gm_merc_rogue_idle.rgba
 PASS H rogue: C++ loads bust via LoadBust (style==1)
 PASS H C++ DrawPortrait style==1 prefers gm_merc_<cls>_bust, fallback old crop
+NOTE G NOTE idle 8-dir: mean bboxH CV before 0.033 -> after 0.034 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.067 -> after 0.057
+NOTE G NOTE walk 8-dir: mean bboxH CV before 0.014 -> after 0.036 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.060 -> after 0.045
+NOTE G NOTE bar 8-dir: mean bboxH CV before 0.011 -> after 0.141 (NOT a pass/fail gate; bar follows native sit law G2); sat CV before 0.064 -> after 0.047
+NOTE G2 NOTE: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful

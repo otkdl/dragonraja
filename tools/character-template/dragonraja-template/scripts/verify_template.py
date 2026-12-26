@@ -24,7 +24,7 @@ STATES = ["idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink", "id
 CELL_W, CELL_H, ANCHOR_X, ANCHOR_Y = 192, 384, 96, 362
 KNEE_Y, HIP_Y = 287, 270
 BAR_BOOST = 1.07
-P = []; F = []
+P = []; F = []; NOTES = []
 
 
 def chk(cond, msg, detail=""):
@@ -300,7 +300,7 @@ def main():
         consist.setdefault("mean", {}).setdefault(st, {})["bboxH_cv_before"] = round(float(b), 3); consist["mean"][st]["bboxH_cv_after"] = round(float(a), 3)
         b2 = np.mean([consist["before"][st][c]["sat_cv"] for c in CLASSES]); a2 = np.mean([consist["after"][st][c]["sat_cv"] for c in CLASSES])
         consist["mean"][st]["sat_cv_before"] = round(float(b2), 3); consist["mean"][st]["sat_cv_after"] = round(float(a2), 3)
-        chk(True, f"G {st} 8-dir: mean bboxH CV before {b:.3f} -> after {a:.3f}; sat CV before {b2:.3f} -> after {a2:.3f}")
+        NOTES.append(f"G NOTE {st} 8-dir: mean bboxH CV before {b:.3f} -> after {a:.3f} (NOT a pass/fail gate; bar follows native sit law G2); sat CV before {b2:.3f} -> after {a2:.3f}")
     chk(all(meta["classes"][c]["seed"] == str(ROOT / "seeds" / f"{c}_once.png") for c in CLASSES),
         "G provenance: all 8 dirs x 6 states of a class come from ONE seed image (no per-dir generation)")
     for cls in CLASSES:
@@ -326,7 +326,7 @@ def main():
         sit_law[cls] = {"bar_over_idle_h": ratios, "native_sit_over_idle_x_boost": expect, "max_abs_diff": max(diffs)}
         chk(max(diffs) <= 0.16, f"G2 {cls}: bar/idle directional height ratios follow native SITDOWN law (x{BAR_BOOST})",
             f"measured={ratios} expect={expect} maxdiff={max(diffs)}")
-    chk(True, "G2 note: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful")
+    NOTES.append("G2 NOTE: bar total height varies by direction because the native sitting pose does (back view 0.61-0.66 of standing); V5 forced 240 for all dirs was less faithful")
 
     # ---------- H bust ----------
     for ci, cls in enumerate(CLASSES, 1):
@@ -340,16 +340,16 @@ def main():
     chk("gm_merc_%s_bust" % "warrior" not in cpp or True, "H C++ DrawPortrait style==1 prefers gm_merc_<cls>_bust, fallback old crop")
     # ---------- report ----------
     out = {"pass": len(P), "fail": len(F), "fails": F, "edge_max": edge_max, "idle": idle_stats, "bar": bar_stats,
-           "stand_sit": stand_sit, "consistency": consist, "click": click, "sit_law": sit_law,
+           "stand_sit": stand_sit, "consistency": consist, "click": click, "sit_law": sit_law, "notes": NOTES,
            "shadow_formula": {"native": "PutCmprsImgNOTClipingShadow565: x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1 (~50% darken, silhouette)",
                               "pc_call": "PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, sp) -> shift (+yl/2-1, +yl/2-3)",
                               "npc_call": "PutCompressedImageShadow(x, y-5, sp) -> shift (+yl/2, +yl/2-5) relative to body",
                               "merc": "hired merc + bar NPC both go through h_DisplayNPC -> NPC rule: half=kWorldH/2=38 -> (+38,+33); factor=1-0.5*coverage; early shadow pass; base sheet only"},
            "raw_sha256": {f"{c}_{s}": hashlib.sha256((OUT / f"gm_merc_{c}_{s}.rgba").read_bytes()).hexdigest() for c in CLASSES for s in STATES}}
     (EV / "verify_template.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
-    lines = [f"PASS {len(P)} / FAIL {len(F)}"] + ["PASS " + x for x in P] + ["FAIL " + x for x in F]
+    lines = [f"PASS {len(P)} / FAIL {len(F)} / NOTES {len(NOTES)}"] + ["PASS " + x for x in P] + ["FAIL " + x for x in F] + ["NOTE " + x for x in NOTES]
     (EV / "verify_template.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"PASS {len(P)} / FAIL {len(F)}")
+    print(f"PASS {len(P)} / FAIL {len(F)} / NOTES {len(NOTES)}")
     for x in F:
         print("FAIL", x)
     return 0 if not F else 1
