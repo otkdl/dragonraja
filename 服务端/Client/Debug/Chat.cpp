@@ -1208,7 +1208,12 @@ bool SendChatNormal(char* msg)
 			{
 				EWndMgr.ClearTxt(HWND_CHAT_INPUT);
 				GmDevMercOpen();
-				return false;
+				// task-118 (D2): return focus to the main window so the first Esc reaches
+				// GmDevMercOnKeyDown and closes the panel.  This matches a normal chat send:
+				// the input is consumed locally, chat mode ends and the game window owns input.
+				SetFocus2(HWND_GAME_MAIN);
+				SetChatMode(CM_COMMAND, true);
+				return true;
 			}
 		}
 	}

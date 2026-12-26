@@ -1,4 +1,4 @@
-﻿// GmDevMerc.cpp -- GM_DEV_BUILD only: task-113 (M1) mercenary bar / panel / hospital UI.
+// GmDevMerc.cpp -- GM_DEV_BUILD only: task-113 (M1) mercenary bar / panel / hospital UI.
 //
 // Self-contained overlay drawn over the world frame with the same ordered GDI
 // approach as GmDevPanel (fills + text via DRT_GetGDI + GdiFlush).  It does not
@@ -277,9 +277,11 @@ void OnAction(int act)
         SetStatus("正在雇佣 %s ...", kClasses[g_selectedClass].cn);
         MercRun("HIRE", kClasses[g_selectedClass].ascii);
         return;
-    case A_FOLLOW: MercRun("MODE", "follow"); return;
-    case A_HOLD: MercRun("MODE", "hold"); return;
-    case A_STOP: MercRun("MODE", "stop"); return;
+    // task-118: tag panel-originated mode changes so the server audit can tell
+    // them apart from admin-console tests (by=ui vs by=admin).
+    case A_FOLLOW: MercRun("MODE", "follow ui"); return;
+    case A_HOLD: MercRun("MODE", "hold ui"); return;
+    case A_STOP: MercRun("MODE", "stop ui"); return;
     case A_REFRESH:
         Refresh(true);
         if (!g_status.empty() && g_status.find("刷新失败") == std::string::npos) SetStatus("已刷新佣兵数据。");
