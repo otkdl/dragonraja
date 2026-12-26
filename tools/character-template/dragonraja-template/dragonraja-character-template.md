@@ -173,7 +173,7 @@ $A='D:\BuildTools\merc-art-template-assets'
 & $py "$A\scripts\seedance_once.py" submit         # 4 职业各 1 次整张重绘（需 SEEDANCE_MCP_TOKEN）
 & $py "$A\scripts\seedance_once.py" poll --wait 300
 & $py "$A\scripts\cut_once.py"                     # 切分/锚点/派生 idle1-3+bar2/2001 bust -> out
-& $py "$A\scripts\verify_template.py"              # 必须 PASS 571 / FAIL 0
+& $py "$A\scripts\verify_template.py"              # 必须 PASS 567 / FAIL 0 / NOTES 4
 & $py "$A\scripts\render_evidence.py" all          # 离线证据图/GIF（非实机）
 # 构建（独立 OutRoot；不改共享）：
 $w='D:\Dragonraja-worktrees\merc-art-template'
