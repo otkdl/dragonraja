@@ -1,4 +1,4 @@
-// GmDevMerc.cpp -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
+﻿// GmDevMerc.cpp -- task-113 (M1) / task-123 / task-125 mercenary bar / panel /
 // hospital UI.  Since task-125 the player-facing windows (per-class bar window
 // + hospital window) are compiled in EVERY build; only the GM three-in-one
 // debug panel (/merc ui) is GM_DEV_BUILD / env-only.
