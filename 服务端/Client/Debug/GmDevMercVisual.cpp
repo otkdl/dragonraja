@@ -10,8 +10,22 @@
 //     by D:\BuildTools\merc-art-2001-assets\scripts\compose_sheets_2001.py into
 //     768x768 raw RGBA sheets.  NO old monster / NPC / Santa pixels are read or
 //     copied here; nothing on the server changes.
-//   * Bar NPCs ("独酌·战士"/"法师"/"祭司"/"盗贼") -> <cls>_bar / <cls>_bardrink
-//     seated-on-stool + drinking-from-mug frames, alternating every ~650ms.
+//   * Bar NPCs ("独酌·战士"/"法师"/"祭司"/"盗贼") -> ONE stable seated frame
+//     from <cls>_bar (task-134).  The 2001 build alternated <cls>_bar <->
+//     <cls>_bardrink every 650 ms, but those two sheets were generated
+//     INDEPENDENTLY (two Seedance prompts / two sheets): the shared anchor only
+//     pins the lowest row, while the stool legs/seat, hips, knees, arms and mug
+//     are different drawings in each sheet.  Measured at 66px: 50-77% of the
+//     sprite's pixels change every toggle and the silhouette bbox jumps up to
+//     1.3px vertically / 2.5px horizontally (raw cell bbox up to 9.3px) - the
+//     user-visible "stool and character both jump".  A drink frame can only be
+//     animated safely when it is derived from the SAME fixed base (stool, hips,
+//     feet and body pixels identical; only arm/mug/head allowed to change).
+//     With only the two independently generated sheets available, the stable
+//     single frame is the honest fix: all bar phases draw the same
+//     gm_merc_<cls>_bar sheet at the same anchor / scale / shadow.
+//     Set env DR_MERC_BAR_ANIM=1 to reproduce the old alternating loop (A/B
+//     evidence / rollback switch, default OFF).
 //   * Hired mercenary entities ("Merc-Warrior" .. "Merc-Rogue") ->
 //     idle / walk / battle / attack1 / attack2 with the same action mapping as
 //     the GM Santa layer (walking: [walk, idle, walk, idle]; attack windup ->
@@ -29,6 +43,17 @@
 //   Every cell shares the same ground anchor (96, 362) = foot centre / lowest
 //   boot or stool row, and a per-class body scale (idle bbox height 250px), so
 //   turn / peace<->battle / walk / attack never shift the feet on screen.
+//   task-134 scale: kWorldH=76 (was 66).  Reference: native default players
+//   at 1280x720 are 1:1 sprites, male 39x66 / female 24x65 px (full frame);
+//   the 2001 merc body was 66px incl. weapon tips and only ~61px of body, i.e.
+//   narrower/smaller than the default hero in the same scene.  76px makes the
+//   body read at the default player's mass (head ~10px, shoulders ~26px) and
+//   the bar NPC 240/250*76 = 73px incl. stool (was 63px), 4 classes equal.
+//   task-134 clarity: the raw sheets deployed with this build are processed by
+//   D:\BuildTools\merc-art-scale-assets\scripts\enhance_sheets.py - a second
+//   post-compose green-fringe despill (54,488 green edge px -> 0), unsharp
+//   (r=1.8, 90%) and +6% saturation; alpha/anchors are byte-identical to
+//   MERC-ART-2001, so all footCx/bottom checks still hold.
 //   task-132 anchor fix: footCx is now measured as the midpoint of the thick
 //   ground-support columns over the bottom 60 rows, re-measured on the FINAL
 //   rescaled cell and shifted to 96 (task-128's median-of-bottom-30-rows rule
@@ -62,7 +87,7 @@ const int kCellH = 384;
 const int kAnchorX = 96;         // cell px, foot centre x (all cells)
 const int kAnchorY = 362;        // cell px, lowest boot / stool row
 const double kIdleCellH = 250.0; // composed idle bbox height (cell px)
-const double kWorldH = 66.0;     // logical screen height of the idle body
+const double kWorldH = 76.0;     // task-134: logical screen height of the idle body (was 66)
 const double kWorldScale = kWorldH / kIdleCellH;
 
 enum { ST_IDLE = 0, ST_WALK, ST_BATTLE, ST_ATTACK1, ST_ATTACK2, ST_BAR, ST_BARDRINK, ST_COUNT };
@@ -121,6 +146,19 @@ bool EnvEnabled()
         if (e && e[0] == '0') g_envState = 0;
     }
     return g_envState != 0;
+}
+
+// task-134: opt-in A/B switch to reproduce the old bar<->bardrink loop.
+// Default OFF -> ST_BAR single fixed base (no jump).  Read once, like EnvEnabled.
+bool BarAlternateEnabled()
+{
+    static int s = -1;
+    if (s < 0)
+    {
+        const char *e = getenv("DR_MERC_BAR_ANIM");
+        s = (e && e[0] == '1') ? 1 : 0;
+    }
+    return s == 1;
 }
 
 unsigned char *LoadSheet(int cls, int state)
@@ -472,15 +510,24 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
 
     int state = ST_IDLE;
     int bob = 0;
-    int shadowW = 26;
+    int shadowW = 30;
     const bool isBar = GmDevMercIsBarNpc(ch) != 0;
     if (isBar)
     {
-        // Seated at the bar, drinking: [sit, sit, drink, drink] loop (~2.6s).
-        DWORD now = GetTickCount();
-        int phase = (int)((now / 650) % 4);
-        state = (phase >= 2) ? ST_BARDRINK : ST_BAR;
-        shadowW = 34;
+        // task-134: STABLE single seated frame.  Every bar NPC (all 4 classes,
+        // every direction, every phase) draws the SAME gm_merc_<cls>_bar cell
+        // at the SAME anchor (96,362), scale and shadow, so consecutive frames
+        // are pixel-identical and the stool/hips/feet/body cannot jump.
+        // (Optional A/B switch: DR_MERC_BAR_ANIM=1 restores the old 650 ms
+        // bar<->bardrink alternation that the user reported as jumping.)
+        state = ST_BAR;
+        if (BarAlternateEnabled())
+        {
+            DWORD now = GetTickCount();
+            int phase = (int)((now / 650) % 4);
+            state = (phase >= 2) ? ST_BARDRINK : ST_BAR;
+        }
+        shadowW = 40;
     }
     else
     {
