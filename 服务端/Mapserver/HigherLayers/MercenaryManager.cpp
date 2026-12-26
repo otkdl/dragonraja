@@ -1011,13 +1011,20 @@ bool AnyPlayerStepOnMerc(CHARLIST *owner, CHARLIST *merc)
     return false;
 }
 
-// Reference per-tile delay: the player's own 000/001 AniTable cadence.  When the
-// owner is running (or the merc's path is long, >5 tiles like a player's run
-// threshold) use the player run cadence, otherwise the player walk cadence.
-// The owner's normal foot move power is honoured (base 50, capped at 100); a
-// mounted owner is not copied (the merc follows on foot).
+// Reference per-tile delay: mirror the owner's real per-tile movement delay.
+// Get_MoveDelayTime(owner) already folds in the owner's sprite, MoveType
+// (walk / run / horse), MoveLength and CalcMovePower() (shoes / status), so the
+// merc tracks the owner's actual cadence instead of a fixed 711 ms walk
+// constant (task-136 real-run finding: a sprinting owner pulled away and the
+// merc teleported every 1-2s).  Fall back to the player walk/run constants
+// only when the engine returns 0 (e.g. owner not yet initialised).
 int MercRefDelayMs(CHARLIST *owner, CHARLIST *merc, int targetX, int targetY)
 {
+    if (owner)
+    {
+        const DWORD ownerDelay = Get_MoveDelayTime(owner);
+        if (ownerDelay > 0) return (int)ownerDelay;
+    }
     bool run = false;
     if (owner && owner->MoveLength > owner->MovePathCount && owner->HorseNo <= 0 && owner->MoveType == 1) run = true;
     if (merc)
