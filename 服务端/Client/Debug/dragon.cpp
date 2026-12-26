@@ -1,4 +1,4 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 #include <Stdio.h>
 #include <Process.h>
 #include <Direct.h>
@@ -29,6 +29,7 @@
 #ifdef GM_DEV_BUILD
 #include "GmDevPanel.h"
 #include "GmDevMap.h"
+#include "GmDevTeleport.h"
 #endif
 #include "GmDevMerc.h"
 #ifdef GM_DEV_BUILD
@@ -1230,6 +1231,9 @@ void MouseProcess( UINT message, WPARAM wParam, LPARAM lParam)
 		g_pointMouseX = g_pointMouse.x = pmx;
 		g_pointMouseY = g_pointMouse.y = pmy;
 		// task-125: player-facing mercenary windows exist in every build.
+#ifdef GM_DEV_BUILD
+		if (GmDevTeleportMouse(message, pmx, pmy)) return;
+#endif
 		if (GmDevMercMouse(message, pmx, pmy)) return;
 #ifdef GM_DEV_BUILD
 		if (GmDevPanelMouse(message, pmx, pmy)) return;
@@ -1524,6 +1528,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		return 1;
 	case WM_MOUSEWHEEL:
 #ifdef GM_DEV_BUILD
+		if (GmDevTeleportOnWheel((short)HIWORD(wParam))) return 0;
 		if (GmDevMapOnWheel((short)HIWORD(wParam))) return 0;
 #endif
 		break;
@@ -1531,6 +1536,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		{
 #ifdef GM_DEV_BUILD
 			// F10 is a system key: real keyboards deliver WM_SYSKEYDOWN.
+			if (GmDevTeleportOnKeyDown(wParam, lParam)) return 0;
 			if (wParam == VK_F10)
 			{
 				if (GmDevMapOnKeyDown(wParam, lParam)) return 0;
@@ -1552,6 +1558,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				return 0;
 			}
 #ifdef GM_DEV_BUILD
+			if (GmDevTeleportOnKeyDown(wParam, lParam)) return 0;
 			if (GmDevMapOnKeyDown(wParam, lParam)) return 0;
 #endif
 			if (GmDevMercOnKeyDown(wParam, lParam)) return 0;

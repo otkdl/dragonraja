@@ -4,6 +4,7 @@
 #include "GmDevSelf.h"
 #include "GmDevMap.h"
 #include "GmDevPanel.h"
+#include "GmDevTeleport.h"
 #endif
 #include "GmDevMerc.h"
 #include "CombatShotClient.h"
@@ -525,6 +526,7 @@ BOOL GameProc( LPDIRECTDRAWINFO lpDirectDrawInfo )//030703 lsw
 	GmDevSelfTick();
 	GmDevMapTick();
 	GmDevPanelTick();
+	GmDevTeleportTick();
 #endif
 	GmDevMercTick();
 
@@ -771,6 +773,7 @@ JUMP_SKIP:
 #ifdef GM_DEV_BUILD
 	GmDevMapRenderHud();
 	GmDevPanelRender();
+	GmDevTeleportRender();
 #endif
 	GmDevMercRender();
 

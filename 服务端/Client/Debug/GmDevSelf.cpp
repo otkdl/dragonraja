@@ -26,6 +26,7 @@ GmDevSelfSnapshot g_snap;
 bool g_haveHero = false;
 LPCHARACTER g_heroPtr = NULL;
 char g_heroName[64] = {0};
+char g_lastMap[64] = {0};   // mapfile of the last GM handshake (map change -> re-handshake, task-124)
 bool g_pending = false;
 unsigned int g_pendingNonce = 0;
 unsigned int g_pendingOp = 0;
@@ -190,6 +191,7 @@ void GmDevSelfTick()
             g_haveHero = false;
             g_heroPtr = NULL;
             g_heroName[0] = 0;
+            g_lastMap[0] = 0;
             g_pending = false;
             ResetSnapshot();
             ForgetSavedCounselor();
@@ -204,12 +206,35 @@ void GmDevSelfTick()
         g_heroPtr = Hero;
         strncpy(g_heroName, Hero->name, sizeof(g_heroName) - 1);
         g_heroName[sizeof(g_heroName) - 1] = 0;
+        strncpy(g_lastMap, MapName, sizeof(g_lastMap) - 1);
+        g_lastMap[sizeof(g_lastMap) - 1] = 0;
         g_pending = false;
         ResetSnapshot();
         ForgetSavedCounselor();
         g_snap.lastChange = GetTickCount();
         Trace("enter world hero=%s default_on=%d can_send=%d", g_heroName,
               cfg.gmModeDefault ? 1 : 0, GmDevSelfCanSend() ? 1 : 0);
+        if (cfg.gmModeDefault)
+            SendOp(GMDEV_OP_GM_MODE_ON, GMDEV_REASON_DEFAULT_ON);
+        else
+            SendOp(GMDEV_OP_GM_MODE_QUERY, GMDEV_REASON_QUERY);
+        return;
+    }
+
+    // task-124: a cross-map teleport keeps the same Hero/name but moves the
+    // connection to another MapServer, which has its own fresh GM session
+    // (gmMode off).  Detect the mapfile change and repeat the default-on GM
+    // handshake (or QUERY when default is off) so the next teleport/panel
+    // action works on the new map too.
+    if (g_lastMap[0] && MapName[0] && strcmp(g_lastMap, MapName) != 0)
+    {
+        strncpy(g_lastMap, MapName, sizeof(g_lastMap) - 1);
+        g_lastMap[sizeof(g_lastMap) - 1] = 0;
+        g_pending = false;
+        ResetSnapshot();
+        ForgetSavedCounselor();
+        g_snap.lastChange = GetTickCount();
+        Trace("map changed -> re-handshake map=%s default_on=%d", MapName, cfg.gmModeDefault ? 1 : 0);
         if (cfg.gmModeDefault)
             SendOp(GMDEV_OP_GM_MODE_ON, GMDEV_REASON_DEFAULT_ON);
         else

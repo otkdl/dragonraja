@@ -26,6 +26,7 @@
 #include "GmDevPanel.h"
 #include "GmDevMap.h"
 #include "GmDevMerc.h"
+#include "GmDevTeleport.h"
 #endif
 
 bool g_ControlKeyOn;
@@ -38,6 +39,7 @@ static bool GmDevPanelHandleEditKey(UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
     {
+        if (GmDevTeleportOnKeyDown(wParam, lParam)) return true;
         if (GmDevMapOnKeyDown(wParam, lParam)) return true;
         // task-118 (D2): the chat EDIT keeps Win32 focus after /merc ui; route Esc here
         // too so ONE Esc closes the mercenary panel (map editor still closes first).

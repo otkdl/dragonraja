@@ -37,12 +37,17 @@
 #include "HigherLayers\GmMapEditor.h"
 #include "HigherLayers\GmSpawnEditor.h"
 #include "HigherLayers\MercenaryManager.h"
+#include "HigherLayers\MapInfo.h"
+#include "LowerLayers\servertable.h"
 
 extern void BroadCastBBS_Sub(char *msg, int len);
 extern int ExistHe(char *name);
 extern CHARLIST *CheckServerId(WORD id);
 extern t_connection connections[DRAGON_MAX_CONNECTIONS_ + 1];
 extern char MapName[MAX_PATH];
+extern char GameServerDataPath[FILENAME_MAX];
+extern int MapMove(int idUser, const char *pMapName, int nX, int nY);
+extern void MovePc(short int cn, int x, int y);
 
 namespace {
 
@@ -1088,6 +1093,183 @@ void GmDevSelfHandlePacket(int cn, const unsigned char *data, int size)
 // GM mode required for every map op).  The handler only touches state on the
 // main thread.  Large sync text is pulled in <=2048-byte chunks by seq offset.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// GM map teleport (GMDEV_MAP_OP_TELEPORT): payload "<MAPFILE> <x> <y>" in tile
+// coordinates.  Server-side validation: map exists, coordinates are inside the
+// target .map, the target base tile is walkable, level / move-type gates, and
+// the target map server is connected.  Same-map uses the existing MovePc();
+// cross-map uses the existing MapMove() -> Agent change-map flow.  Only the
+// sending connection's character is moved; the target map overlay is untouched.
+// ---------------------------------------------------------------------------
+static std::string GmDevTeleUpper(const std::string &s)
+{
+    std::string out = s;
+    for (size_t i = 0; i < out.size(); ++i)
+        if (out[i] >= 'a' && out[i] <= 'z') out[i] = (char)(out[i] - 'a' + 'A');
+    return out;
+}
+
+static bool GmDevTeleReadMapDims(const std::string &mapfile, int &w, int &h, std::string &why)
+{
+    w = h = 0;
+    char path[MAX_PATH * 2];
+    snprintf(path, sizeof(path), "%s\\map\\%s.map", GameServerDataPath, mapfile.c_str());
+    FILE *fp = fopen(path, "rb");
+    if (!fp) { why = "map file unreadable"; return false; }
+    unsigned int ver = 0;
+    bool ok = false;
+    if (fread(&ver, 4, 1, fp) == 1)
+    {
+        if (ver == 0xffff)
+        {
+            unsigned short hdr[3] = {0, 0, 0};
+            if (fread(hdr, 2, 3, fp) == 3) { w = (int)hdr[1]; h = (int)hdr[2]; ok = true; }
+        }
+        else
+        {
+            unsigned short hdr[2] = {0, 0};
+            if (fseek(fp, 2, SEEK_SET) == 0 && fread(hdr, 2, 2, fp) == 2) { w = (int)hdr[0]; h = (int)hdr[1]; ok = true; }
+        }
+    }
+    fclose(fp);
+    if (!ok) { why = "map header unreadable"; return false; }
+    if (w <= 0 || h <= 0 || w > 720 || h > 720) { why = "bad map dimensions"; return false; }
+    return true;
+}
+
+// Base-map walkability only (attr_dont).  GM overlay attrs are per-map runtime
+// state and are not used to reject a destination on another map.
+static bool GmDevTeleTileWalkable(const std::string &mapfile, int w, int x, int y, bool &readOk)
+{
+    readOk = false;
+    char path[MAX_PATH * 2];
+    snprintf(path, sizeof(path), "%s\\map\\%s.map", GameServerDataPath, mapfile.c_str());
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    unsigned int ver = 0;
+    long tileOff = 6;
+    bool ok = false;
+    if (fread(&ver, 4, 1, fp) == 1)
+    {
+        if (ver == 0xffff) tileOff = 10;
+        unsigned int dw = 0;
+        long off = tileOff + ((long)y * (long)w + (long)x) * 8L;
+        if (fseek(fp, off, SEEK_SET) == 0 && fread(&dw, 4, 1, fp) == 1)
+        {
+            readOk = true;
+            ok = (((dw >> 26) & 1u) == 0); // attr_dont
+        }
+    }
+    fclose(fp);
+    return ok;
+}
+
+static bool GmDevTeleMapReachable(int port)
+{
+    if (port <= 0) return false;
+    if (port == g_gmUserPort) return true; // defensive: own map
+    if (!g_pServerTable) return false;
+    SERVER_DATA *sd = g_pServerTable->GetServerData((WORD)port);
+    if (!sd) return false;
+    if (sd->dwServerType != SERVER_TYPE_MAP) return false;
+    return sd->dwConnectionIndex != 0;
+}
+
+// Returns true when accepted (same-map moved or cross-map queued).  On failure
+// `code` is an ASCII machine code mapped to Chinese by the GM client.
+static bool GmDevTeleportApply(int cn, CHARLIST *ch, const std::string &payload,
+                               std::string &code, std::string &args, std::string &detail)
+{
+    code = "BAD_REQUEST";
+    std::vector<std::string> tok;
+    {
+        size_t i = 0;
+        while (i < payload.size())
+        {
+            while (i < payload.size() && (payload[i] == ' ' || payload[i] == '\t')) ++i;
+            if (i >= payload.size()) break;
+            size_t j = i;
+            while (j < payload.size() && payload[j] != ' ' && payload[j] != '\t') ++j;
+            tok.push_back(payload.substr(i, j - i));
+            i = j;
+        }
+    }
+    if (tok.size() != 3 || tok[0].empty() || tok[0].size() > 24) return false;
+    const std::string map = GmDevTeleUpper(tok[0]);
+    for (size_t i = 0; i < map.size(); ++i)
+    {
+        char c = map[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+        {
+            code = "BAD_MAP";
+            return false;
+        }
+    }
+    for (int k = 1; k <= 2; ++k)
+    {
+        const std::string &t = tok[(size_t)k];
+        if (t.empty() || t.size() > 5) { code = "BAD_COORD"; return false; }
+        for (size_t i = 0; i < t.size(); ++i)
+            if (t[i] < '0' || t[i] > '9') { code = "BAD_COORD"; return false; }
+    }
+    int x = atoi(tok[1].c_str());
+    int y = atoi(tok[2].c_str());
+    LPMAPINFO mi = GetMapInfoByMapName(map.c_str());
+    if (!mi || mi->port <= 0) { code = "BAD_MAP"; return false; }
+    std::string why;
+    int mw = 0, mh = 0;
+    if (!GmDevTeleReadMapDims(map, mw, mh, why))
+    {
+        MyLog(LOG_IMPORTANT, "GmDev: teleport map data error map=%s why=%s", map.c_str(), why.c_str());
+        code = "MAP_DATA";
+        return false;
+    }
+    if (x < 0 || y < 0 || x >= mw || y >= mh) { code = "OUT_OF_RANGE"; return false; }
+    bool tileRead = false;
+    const bool walkable = GmDevTeleTileWalkable(map, mw, x, y, tileRead);
+    if (!tileRead) { code = "MAP_DATA"; return false; }
+    if (!walkable) { code = "BLOCKED"; return false; }
+
+    const int fromX = (int)ch->MoveSx;
+    const int fromY = (int)ch->MoveSy;
+    const std::string fromMap(MapName);
+    const std::string toMap(map);
+    char buf[256];
+    snprintf(buf, sizeof(buf), "from=%s:%d,%d to=%s:%d,%d", fromMap.c_str(), fromX, fromY,
+             toMap.c_str(), x, y);
+    args = buf;
+
+    if (fromMap == toMap)
+    {
+        MovePc((short)cn, x, y);
+        code = "OK";
+        detail = "same_map=1";
+        return true;
+    }
+
+    // Cross-map: apply the same gates as the native GotoMap() path before we
+    // queue MapMove(), so a refusal never leaves the character in CONNECT_CHANGING_MAP.
+    if (!ch->IsCounselor() && !ch->IsReporter())
+    {
+        if (mi->m_MoveType == MMT_FAIL || mi->m_MoveType == MMT_NOT_MOVE) { code = "MAP_NOT_MOVABLE"; return false; }
+        const int lv = (int)ch->GetLevel();
+        if ((mi->LvMin && lv < mi->LvMin) || (mi->LvMax && lv > mi->LvMax)) { code = "LEVEL_LIMIT"; return false; }
+    }
+    if (!GmDevTeleMapReachable(mi->port))
+    {
+        snprintf(buf, sizeof(buf), "from=%s:%d,%d to=%s:%d,%d target_port=%d", fromMap.c_str(), fromX, fromY,
+                 toMap.c_str(), x, y, mi->port);
+        args = buf;
+        code = "MAP_OFFLINE";
+        return false;
+    }
+    if (!MapMove(cn, map.c_str(), x, y)) { code = "FAILED"; return false; }
+    snprintf(buf, sizeof(buf), "queued=1 port=%d", mi->port);
+    detail = buf;
+    code = "OK";
+    return true;
+}
+
 static const char *GmDevMapOpName(unsigned short op)
 {
     switch (op)
@@ -1103,6 +1285,7 @@ static const char *GmDevMapOpName(unsigned short op)
     case GMDEV_MAP_OP_SPAWN_GLOBAL: return "MAP_SPAWN_GLOBAL";
     case GMDEV_MAP_OP_REVERT: return "MAP_REVERT";
     case GMDEV_MAP_OP_PING: return "MAP_PING";
+    case GMDEV_MAP_OP_TELEPORT: return "MAP_TELEPORT";
     default: return "MAP_EDIT";
     }
 }
@@ -1201,18 +1384,47 @@ void GmDevMapHandlePacket(int cn, const unsigned char *data, int size)
         GmDevMapSendAck(cn, ack, "gm mode is off");
         return;
     }
-    if (!gmmap::IsReady())
-    {
-        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_FAILED, req.nonce, req.seq, 0, 0);
-        GmDevMapSendAck(cn, ack, "map editor not ready");
-        return;
-    }
     std::string payload;
     if (req.dataLen) payload.assign((const char *)(data + sizeof(req)), (size_t)req.dataLen);
     if (payload.find('\0') != std::string::npos)
     {
         gmdevmap::InitAck(ack, req.op, GMDEV_MAP_BAD_REQUEST, req.nonce, req.seq, 0, 0);
         GmDevMapSendAck(cn, ack, "nul in payload");
+        return;
+    }
+
+    // GM map teleport works even when the map editor overlay is not ready: it
+    // only validates the target against the base .map and moves this character.
+    if (req.op == GMDEV_MAP_OP_TELEPORT)
+    {
+        std::string code, args, detail;
+        const bool ok = GmDevTeleportApply(cn, ch, payload, code, args, detail);
+        const bool auditOk = AppendGmAudit(opName, charName, args.empty() ? "-" : args, ok,
+                                           ok ? detail : code);
+        if (ok && auditOk)
+        {
+            gmdevmap::InitAck(ack, req.op, GMDEV_MAP_OK, req.nonce, req.seq, (unsigned)detail.size(), (unsigned)detail.size());
+            GmDevMapSendAck(cn, ack, detail);
+        }
+        else if (ok && !auditOk)
+        {
+            gmdevmap::InitAck(ack, req.op, GMDEV_MAP_AUDIT_FAILED, req.nonce, req.seq, 12, 12);
+            GmDevMapSendAck(cn, ack, "AUDIT_FAILED");
+        }
+        else
+        {
+            gmdevmap::InitAck(ack, req.op, GMDEV_MAP_FAILED, req.nonce, req.seq, (unsigned)code.size(), (unsigned)code.size());
+            GmDevMapSendAck(cn, ack, code);
+        }
+        MyLog(LOG_IMPORTANT, "GmDev: teleport ok=%d audit=%d char=%s code=%s args=%s detail=%s",
+              ok ? 1 : 0, auditOk ? 1 : 0, charName.c_str(), code.c_str(), args.c_str(), detail.c_str());
+        return;
+    }
+
+    if (!gmmap::IsReady())
+    {
+        gmdevmap::InitAck(ack, req.op, GMDEV_MAP_FAILED, req.nonce, req.seq, 0, 0);
+        GmDevMapSendAck(cn, ack, "map editor not ready");
         return;
     }
 
