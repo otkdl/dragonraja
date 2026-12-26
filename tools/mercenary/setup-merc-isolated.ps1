@@ -303,7 +303,7 @@ if ($Action -eq 'setup') {
     if (-not $baselineSrc) {
         throw "no verified V3 baseline MapServer.exe found (expected $ExpectedBaselineHash); current quick8 exe=$(Get-Sha256 $mapExe). Pass -BaselineExe <known baseline> (or restore the baseline first). Refusing to back up a mercenary candidate as rollback baseline."
     }
-    Copy-Item -LiteralPath $baselineSrc -Destination $baselineExeBackup -Force
+    if ($baselineSrc -ne $baselineExeBackup) { Copy-Item -LiteralPath $baselineSrc -Destination $baselineExeBackup -Force }
     $oldHash = Get-Sha256 $baselineExeBackup
     if ($ExpectedBaselineHash -and $oldHash -ne $ExpectedBaselineHash) { throw "baseline exe copy hash mismatch: $oldHash" }
     Say "rollback baseline exe sha256=$oldHash (source=$baselineSrc)"
@@ -311,7 +311,7 @@ if ($Action -eq 'setup') {
     if (-not $baselineIniSrc) {
         throw "no verified V3 baseline MapServer.ini found (expected $ExpectedBaselineIniHash); current=$(Get-Sha256 $mapIni). Restore the baseline INI first."
     }
-    Copy-Item -LiteralPath $baselineIniSrc -Destination $baselineIniBackup -Force
+    if ($baselineIniSrc -ne $baselineIniBackup) { Copy-Item -LiteralPath $baselineIniSrc -Destination $baselineIniBackup -Force }
     $oldIniHash = Get-Sha256 $baselineIniBackup
     Say "rollback baseline ini sha256=$oldIniHash (source=$baselineIniSrc)"
     $mercIniBefore = if (Test-Path -LiteralPath $mercIni) { 'present' } else { 'none' }
