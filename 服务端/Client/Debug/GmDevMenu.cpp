@@ -23,6 +23,8 @@
 #include "GmDevSelf.h"
 #include "GmDevMap.h"
 #include "GmDevVisual.h"
+#include "GmDevTeleport.h"
+#include "GmDevMerc.h"
 extern void GmDevScheduleFocusRestore();
 
 namespace {
@@ -235,6 +237,46 @@ void OpenLauncherLog()
 
 } // namespace
 
+// ---- task-138: top menu bar direct entries ---------------------------------
+// The native top menu bar now shows GM | 传送 | 地图编辑 | 佣兵.  Each direct
+// entry calls the same opener as the existing GM submenu / F9 / F10 / /merc ui
+// path; no feature logic is duplicated here.  Before opening a full-screen
+// overlay we close the overlays that render above it or would steal Esc, so
+// exactly one UI owns keyboard/mouse afterwards.
+void TopMenuOpenTeleport()
+{
+    if (!Hero || !Hero->name[0])
+    {
+        ShowInfo("地图传送", "请先进入游戏世界…\n\n进入世界后点顶部「传送」即可打开地图传送。");
+        return;
+    }
+    if (GmDevMercVisible()) GmDevMercClose();       // renders above teleport; close it
+    if (GmDevPanelVisible()) GmDevPanelToggle();    // same as the F9 panel's teleport button
+    GmDevTeleportOpen();                            // existing F9 map teleport overlay
+}
+
+void TopMenuOpenMapEditor()
+{
+    // Close overlays that would cover the F10 editor / take Esc before it.
+    // The editor itself stays a toggle: clicking 地图编辑 again exits it.
+    if (GmDevTeleportVisible()) GmDevTeleportClose();
+    if (GmDevMercVisible()) GmDevMercClose();
+    if (GmDevPanelVisible()) GmDevPanelToggle();
+    GmDevMapMenuToggle();                           // existing F10 open/close entry
+}
+
+void TopMenuOpenMerc()
+{
+    if (!Hero || !Hero->name[0])
+    {
+        ShowInfo("佣兵面板", "请先进入游戏世界…\n\n进入世界后点顶部「佣兵」即可打开 GM 三合一面板（/merc ui）。");
+        return;
+    }
+    if (GmDevTeleportVisible()) GmDevTeleportClose();
+    if (GmDevPanelVisible()) GmDevPanelToggle();
+    if (GmDevMapActive()) GmDevMapExit();           // editor consumes Esc before merc
+    GmDevMercOpen();                                // same opener as "/merc ui" (GM trio)
+}
 bool GmDevMenuProcess(WPARAM wParam)
 {
     int id = (int)LOWORD(wParam);
@@ -244,6 +286,11 @@ bool GmDevMenuProcess(WPARAM wParam)
         if (Hero && Hero->name[0]) GmDevPanelToggle();
         else ShowInfo("GM 面板", "请先进入游戏世界…\n\n进入世界后按 F9，或点 GM 菜单 → 打开 GM 面板（F9）。");
         return true;
+    // task-138: three direct entries in the top menu bar (outside the GM popup).
+    // They only reuse the existing openers; the GM submenu keeps its fallbacks.
+    case ID_GM_TOP_TELEPORT:     TopMenuOpenTeleport(); return true;
+    case ID_GM_TOP_MAPEDIT:      TopMenuOpenMapEditor(); return true;
+    case ID_GM_TOP_MERC:         TopMenuOpenMerc(); return true;
     case ID_GM_STATUS:           ShowStatus(false); return true;
     case ID_GM_OPEN_MAP:         GmDevMapMenuToggle(); return true;
     case ID_GM_MAP_OBJECT:       GmDevMapMenuOpenMode(2); return true;

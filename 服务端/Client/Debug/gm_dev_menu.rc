@@ -28,6 +28,10 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "关于 GM 客户端...",             ID_GM_ABOUT
     END
+    // task-138: direct entries in the top menu bar (not inside the GM popup).
+    MENUITEM "传送",                            ID_GM_TOP_TELEPORT
+    MENUITEM "地图编辑",                        ID_GM_TOP_MAPEDIT
+    MENUITEM "佣兵",                            ID_GM_TOP_MERC
 END
 
 
