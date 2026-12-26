@@ -65,6 +65,23 @@
 // Rollback: set env DR_MERC_NEWART=0 or remove ./data/gm_merc_*.rgba; then
 // GmDevMercVisual_ShouldOverride() returns false and the legacy sprite path is
 // used unchanged.
+// task-141 (MERC-ART-TEMPLATE) additions:
+//   * World art re-generated from ONE gender body template per class (default base body
+//     001000.spr male / 000000.spr female, 8 dirs x 6 rows: idle/walk/battle/attack1/
+//     attack2/bar) -> one Seedance repaint per class -> cut/crop with ONE shared class
+//     scale -> 8dir x 6state raw.  No per-direction / per-state generation any more.
+//   * Shadow = native silhouette shadow (50% darkened copy of the same cell, cast to the
+//     lower-right by half the body height; NPC/PC rule (+38,+33) for kWorldH=76).  The
+//     old soft oval ground shadow is gone.
+//   * Idle breathing: 4 frames (idle, idle1, idle2, idle3) derived from the same idle
+//     sheet; rows >= 287 (knees/boots/feet) byte-identical; 267 ms/phase.
+//   * Bar: stable 2-frame breathing (bar <-> bar2, rows >= 270 = stool/seat/hips/feet
+//     byte-identical, upper body +5 raw px); the old independently-drawn
+//     bar<->bardrink toggle is removed.  DR_MERC_BAR_ANIM=0 -> static bar.
+//   * Class-window portrait: gm_merc_<cls>_bust.rgba (168x196, 2001 key-art bust card),
+//     independent of the in-world sprite; fallback = old idle d0 crop.
+//   * Bar body scale: same template common scale, +7% to keep the seated body from
+//     reading smaller than standing (generated sit rows came out ~6% shorter).
 #include "stdafx.h"
 
 #include <windows.h>
@@ -154,8 +171,8 @@ bool EnvEnabled()
     return g_envState != 0;
 }
 
-// task-141 (MERC-ART-TEMPLATE): deterministic idle breathing loop (4 frames: idle, idle1(+2 raw px),
-// idle2(+4), idle3(+2), 240 ms each = 960 ms cycle).  All four sheets are derived from the SAME
+// task-141 (MERC-ART-TEMPLATE): deterministic idle breathing loop (4 frames: idle, idle1(+3 raw px),
+// idle2(+6), idle3(+3), 267 ms each = 1068 ms cycle; native 4 tick @ 15fps = 4 poses 1/2/3/2).  All four sheets are derived from the SAME
 // fixed idle base by a vertical warp that leaves every row below the knee (y>=287) byte-identical,
 // so boots / foot anchor / body axis / shadow stay fixed.  DR_MERC_IDLE_ANIM=0 -> static idle.
 bool IdleAnimEnabled()
@@ -169,7 +186,7 @@ bool IdleAnimEnabled()
     return s == 1;
 }
 
-// task-141: stable 2-frame bar breathing loop (bar <-> bar2, 520 ms each).  bar2 is NOT an
+// task-141: stable 2-frame bar breathing loop (bar <-> bar2, 534 ms each = 2 native idle ticks).  bar2 is NOT an
 // independent drawing: it is the same bar base warped above the hip (rows y>=270, i.e. stool,
 // seat, hips, thighs and boots, are byte-identical).  DR_MERC_BAR_ANIM=0 -> static bar frame.
 // The old jumpy bar<->bardrink toggle (two independently generated drawings) is gone.
@@ -256,9 +273,10 @@ unsigned char *LoadBust(int cls)
 // ~32-34 px right/down silhouette shadow.
 // Our merc sprite cell is 384 raw px tall, which would give a 58 px shift; the
 // semantically equivalent "frame height" for a 76 px world body is kWorldH=76, so
-// the shadow is the same silhouette shifted by (+38-1, +38-3) = (+37, +35) from
-// the body top-left (the -1/-3 comes straight from h_DisplayPC).  The pixel rule is
-// identical: factor = 1 - 0.5*coverage on the destination RGB565.
+// the shadow is the same silhouette shifted by (+38, +33) from the body top-left:
+// (+yk/2, +yk/2 - 5) = the NPC-path offset (0,-5), because bar NPCs and hired
+// mercenaries are both drawn through h_DisplayNPC.  The pixel rule is identical:
+// factor = 1 - 0.5*coverage on the destination RGB565 (~ (dst&0xF7DE)>>1).
 // It is drawn in the early shadow pass (shadow==0), from the SAME 768x768 cell as
 // the body, so tiles/roof/front layers occlude it exactly like native shadows.
 // The idle/bar breathing frames deliberately draw the shadow from the BASE sheet,
@@ -605,14 +623,14 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
     {
         // task-141: stable 2-frame breathing loop on ONE fixed seated base.
         // ST_BAR is the composed seated frame (body at the same scale as standing:
-        // template row 6, scaled by the shared class scale * 1.10); ST_BAR2 is the
+        // template row 6, scaled by the shared class scale * 1.07); ST_BAR2 is the
         // SAME base warped above the hip (rows >= 270 identical: stool, seat, hips,
         // thighs, boots frozen).  DR_MERC_BAR_ANIM=0 -> static ST_BAR only.
         state = ST_BAR;
         if (BarAnimEnabled() && LoadSheet(cls, ST_BAR2))
         {
             const DWORD now = GetTickCount();
-            if (((now / 520) & 1) != 0) state = ST_BAR2;
+            if (((now / 534) & 1) != 0) state = ST_BAR2;
         }
     }
     else
@@ -623,11 +641,11 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
                               action != ACTION_BATTLE_NONE && action != ACTION_BATTLE_NONE_TWOHAND;
         if (state == ST_IDLE && pureIdle && IdleAnimEnabled())
         {
-            // 4-frame breathing loop derived from the same idle sheet: 0,+2,+4,+2 raw px,
-            // 240 ms per phase (960 ms cycle).  Feet/legs (rows >= 287) are identical in
+            // 4-frame breathing loop derived from the same idle sheet: 0,+3,+6,+3 raw px,
+            // 267 ms per phase (1068 ms cycle; native idle = frames 1,2,3,2 @ 4 tick each).  Feet/legs (rows >= 287) are identical in
             // every frame; only chest/head/arms/weapon above the knee lift slightly.
             static const int kIdleSeq[4] = {ST_IDLE, ST_IDLE1, ST_IDLE2, ST_IDLE3};
-            const int phase = (int)((GetTickCount() / 240) % 4);
+            const int phase = (int)((GetTickCount() / 267) % 4);
             const int cand = kIdleSeq[phase];
             if (cand == ST_IDLE || LoadSheet(cls, cand)) state = cand;
         }
@@ -642,7 +660,7 @@ void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
         if (!sh) return;
         const int half = (int)(kWorldH * 0.5);
         BlendCellShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale,
-                        half - 1, half - 3);
+                        half, half - 5);
         return;
     }
     unsigned char *sheet = LoadSheet(cls, state);
