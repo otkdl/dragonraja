@@ -598,7 +598,7 @@ bool CCombat::AttackLong(BYTE nType)
 	
 	if (m_pTarget->IsNpc() == true)				// LTS AI
 	{
-		if (m_pTarget->ChairNum)		// 서버 AI이면 	// LTS AI2	
+		if (m_pTarget->ChairNum || MercenaryIsEntity(m_pCaster))	// task-162: legacy server AI, or old client-AI target hit by a mercenary
 		{
 			// task-155: a mercenary hit always pulls the monster onto that mercenary;
 			// other NPC casters keep the legacy 50% roll.
@@ -609,7 +609,11 @@ bool CCombat::AttackLong(BYTE nType)
 				// The old raw GetServerID() pointed at a player slot, so GetTarget() returned NULL
 				// and the monster AI fell back to the nearest player next tick.
 				const int nAttackerTargetId = m_pCaster->IsNpc() ? (m_pCaster->GetServerID() + 10000) : (int)m_pCaster->GetServerID();
-				g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
+								g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
+				// task-162: also write the 8 s taunt/retaliation lock for THIS monster so
+				// old client-AI newbie monsters (ChairNum==0, pat 250/290) retaliate via the
+				// server-side chase/attack driver (legacy server AI keeps its lock via FindTarget).
+				MercenaryTauntOnMercHit(m_pTarget, m_pCaster);
 			}
 		}
 	}
@@ -839,6 +843,8 @@ bool CCombat::Result(int nDamage, bool bAni)
 {
 	BYTE nResult = HIT_FAILED;
 	
+	// task-162: floor 1 for monster -> mercenary so weak newbie mobs still hurt (player/PvP untouched).
+	if (nDamage <= 0 && m_pCaster->IsNpc() && MercenaryIsEntity(m_pTarget)) nDamage = 1;
 	if (nDamage <= 0)
 	{ 
 		nDamage = 0;

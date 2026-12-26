@@ -1989,6 +1989,18 @@ const int kTauntRadiusTiles = 6;   // AoE radius around the mercenary (was 6)
 const int kTauntMaxTargets = 8;    // cap: nearest 8 ordinary monsters only
 const unsigned long kTauntLockMs = 8000; // forced-target duration
 const long long kTauntLeash2 = (long long)(16 * TILE_SIZE) * (16 * TILE_SIZE);
+// task-162: SCHOLIUM2 newbie monsters (Rat/Slime=AIBase 290, Cow/Sheep=250) have
+// npc_generation.AIType=0 -> CHARLIST.ChairNum==0: they are OLD CLIENT-DRIVEN AI.
+// MovingNPC only calls CAIManager::ProcessNPCAI when ChairNum!=0 (NPC_pattern.cpp
+// 803/837), so the server never runs FindTarget/TargetMove/CheckAndDoAttack for
+// them, and the hardened user ingress rejects client CMD_NPC_ATTACK (ServerOnly in
+// ClientBattleIngress.h).  A taunt targetid alone therefore never becomes an
+// attack.  These two values drive those old-AI monsters server-side for the
+// lifetime of the taunt/retaliation lock (chase + normal SendNpcAttack).
+const int kTauntReachTiles = 2;            // melee reach for the server-side driver
+const unsigned long kTauntAttackIntervalMs = 900; // per-monster attack cadence
+const long long kTauntReach2 = (long long)(TILE_SIZE * kTauntReachTiles) * (TILE_SIZE * kTauntReachTiles);
+std::map<int, unsigned long> g_tauntNextAttackTick;
 
 int MercenaryTauntTargetForMonster(int monsterIdx, unsigned long nowMs)
 {
@@ -2021,6 +2033,91 @@ int MercenaryTauntTargetForMonster(int monsterIdx, unsigned long nowMs)
         return -1;
     }
     return lock.mercNpcId + 10000;
+}
+
+// task-162: a mercenary hit on an ordinary monster (from any physical/magic source)
+// also writes the same lock, so old-client-AI monsters that the mercenary hits
+// naturally retaliate on the mercenary via the server-side driver below, and
+// legacy server-AI monsters keep their target on the mercenary through FindTarget.
+// Only the hit monster is locked (no "all monsters attack the merc" behaviour).
+void MercenaryTauntOnMercHit(void *monsterPtr, void *mercPtr)
+{
+    if (!monsterPtr || !mercPtr) return;
+    CHARLIST *m = (CHARLIST *)monsterPtr;
+    CHARLIST *merc = (CHARLIST *)mercPtr;
+    if (!MercenaryIsEntity(merc) || merc->bAlive != ALIVE_) return;
+    if (!IsMonsterForMerc(m)) return;
+    const int mi = (int)m->GetServerID();
+    const int mis = (int)merc->GetServerID();
+    if (mi < NPC_LIST_START || mi >= MAX_NPC_LIST || mis < 0 || mis >= MAX_NPC_LIST) return;
+    const int ownerCn = merc->ctrlpc;
+    OwnerState *st = FindStateByNpc(mis);
+    if (!st || st->ownerCn != ownerCn || !st->row.exists || st->row.state != MERC_STATE_ACTIVE) return;
+    MercTauntLock lock;
+    lock.mercNpcId = mis;
+    lock.ownerCn = ownerCn;
+    lock.untilMs = timeGetTime() + kTauntLockMs;
+    g_tauntLocks[mi] = lock;
+    m->targetid = mis + 10000;
+    g_tauntNextAttackTick[mi] = timeGetTime(); // first server-driven attack as soon as in reach
+}
+
+// task-162: server-side chase/attack driver for taunted/retaliating OLD-AI monsters
+// (ChairNum==0, patterntype 250/290 etc.).  Called from MercenaryTick (~600ms).
+// Legacy server-AI monsters (ChairNum!=0, pattern 601-610) are NOT handled here:
+// CAIManager::FindTarget already honours the same lock and runs their AI.
+void MercenaryTauntDriveTick(unsigned long nowMs)
+{
+    if (g_tauntLocks.empty()) return;
+    std::vector<int> keys;
+    keys.reserve(g_tauntLocks.size());
+    for (std::map<int, MercTauntLock>::iterator it = g_tauntLocks.begin(); it != g_tauntLocks.end(); ++it)
+        keys.push_back(it->first);
+    for (size_t k = 0; k < keys.size(); ++k)
+    {
+        const int mi = keys[k];
+        if (mi < NPC_LIST_START || mi >= MAX_NPC_LIST) continue;
+        const int mercWire = MercenaryTauntTargetForMonster(mi, nowMs); // validates + prunes invalid locks
+        if (mercWire < 0) continue;
+        CHARLIST *m = &NPCList[mi];
+        if (!m || m->bAlive != ALIVE_ || m->ChairNum != 0) continue; // legacy server AI handled by AIManager
+        const int mis = mercWire - 10000;
+        if (mis < 0 || mis >= MAX_NPC_LIST) continue;
+        CHARLIST *merc = &NPCList[mis];
+        if (!merc || merc->bAlive != ALIVE_) continue;
+        // Re-assert every tick: the old client AI may overwrite targetid with a player.
+        m->targetid = mercWire;
+        const long long dx = (long long)m->X - merc->X;
+        const long long dy = (long long)m->Y - merc->Y;
+        const long long d2 = dx * dx + dy * dy;
+        if (d2 <= kTauntReach2)
+        {
+            unsigned long &next = g_tauntNextAttackTick[mi];
+            if (next == 0) next = nowMs;
+            if (nowMs < next) continue;
+            // Attack through the completely normal battle pipeline (FilterNpcAttack ->
+            // CPhysicalAttack::AttackShort -> Result -> DecLife -> CMD_COMBAT_RESULT_H),
+            // exactly like a server-AI monster's CheckAndDoAttack -> SendAttack.
+            m->MoveLength = m->MovePathCount = 0;
+            const int hpBefore = merc->Hp;
+            g_pBattleManager->SendNpcAttack(m->GetServerID());
+            next = nowMs + kTauntAttackIntervalMs;
+            Log("taunt drive attack monster=%d pat=%d merc=%d dist_px=%d hp_before=%d hp_after=%d",
+                mi, (int)m->patterntype, mis, (int)sqrt((double)d2), hpBefore, merc->Hp);
+        }
+        else if (m->MoveLength <= m->MovePathCount)
+        {
+            // Chase via the normal monster pathing + broadcast CMD_MOVE; the server
+            // moves the old-AI monster even though its client AI would not.
+            if (NPC_MakePath(m, merc->MoveSx, merc->MoveSy, 2))
+            {
+                SendModifyPositionNPC(connections, m->GetServerID());
+                SendMoveNPCArea(connections, m->GetServerID());
+                Log("taunt drive chase monster=%d pat=%d merc=%d from=(%d,%d) to=(%d,%d) dist_px=%d",
+                    mi, (int)m->patterntype, mis, (int)m->MoveSx, (int)m->MoveSy, (int)merc->MoveSx, (int)merc->MoveSy, (int)sqrt((double)d2));
+            }
+        }
+    }
 }
 
 void MercenarySetAuditDir(const char *path)
@@ -2522,11 +2619,23 @@ std::string MercenaryAdminCommand(const char *args)
         int hpBefore = merc->Hp;
         int monsterId = NPCList[best].GetServerID();
         NPCList[best].targetid = merc->GetServerID() + 10000;
+        // task-162: a one-shot SendNpcAttack is not enough for old client-AI newbie
+        // monsters (Rat/Slime/Cow/Sheep) and may do 0 damage vs a high-DEF mercenary.
+        // Also install the same 8 s lock so the server-side driver chases + attacks.
+        {
+            MercTauntLock lock;
+            lock.mercNpcId = merc->GetServerID();
+            lock.ownerCn = st->ownerCn;
+            lock.untilMs = timeGetTime() + kTauntLockMs;
+            g_tauntLocks[best] = lock;
+            g_tauntNextAttackTick[best] = timeGetTime() + 600; // let the immediate hit land first
+        }
         g_pBattleManager->SendNpcAttack(monsterId);
         Audit("TEST_AGGRO", st->ownerName, "monster=" + std::to_string(monsterId) + " npc_nearest=" + std::to_string(selReturn) +
+              " lock_ms=" + std::to_string(kTauntLockMs) + " old_ai=" + std::to_string(NPCList[best].ChairNum == 0 ? 1 : 0) +
               " hp_before=" + std::to_string(hpBefore) + " hp_after=" + std::to_string(merc->Hp));
         return "OK monster=" + std::to_string(monsterId) + " npc_nearest=" + std::to_string(selReturn) +
-               " attack_sent=1 merc_hp_before=" + std::to_string(hpBefore) + " merc_hp_after=" + std::to_string(merc->Hp);
+               " attack_sent=1 lock_ms=" + std::to_string(kTauntLockMs) + " driver=on merc_hp_before=" + std::to_string(hpBefore) + " merc_hp_after=" + std::to_string(merc->Hp);
     }
     if (cmd == "save")
     {
@@ -2575,11 +2684,12 @@ void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targ
         {
             CHARLIST *m = &NPCList[i];
             if (!IsMonsterForMerc(m)) continue;
-            // Only legacy AI patterns: 601-605 (ordinary) / 606-610 (boss).
-            // Scripted/event/special AIs are left untouched by taunt.
-            const bool ordinary = (m->patterntype >= NPC_PATTERN_WANDER && m->patterntype <= NPC_PATTERN_MOVING);
-            const bool boss = (m->patterntype >= NPC_PATTERN_BOSS_WANDER && m->patterntype <= NPC_PATTERN_BOSS_MOVING);
-            if (!ordinary && !boss) continue;
+            // task-162: do NOT filter on patterntype.  SCHOLIUM2 newbie monsters are
+            // old client-driven AI (ChairNum==0, pattern 290 Rat/Slime, 250 Cow/Sheep...)
+            // and never matched the old 601-610 check -> V8 Taunt cast=0 on the real
+            // newbie monsters.  IsMonsterForMerc already excludes townsfolk/pets/mercs/
+            // bosses-as-human etc.; scripted/event AIs stay safe because the lock is
+            // only honoured by FindTarget (server AI) or the ChairNum==0 driver below.
             // Never steal aggro from another player: skip monsters already
             // targeting another player, another player's mercenary, or being
             // targeted by another player.
@@ -2601,6 +2711,7 @@ void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targ
         std::sort(cands.begin(), cands.end());
         if ((int)cands.size() > kTauntMaxTargets) cands.resize(kTauntMaxTargets);
         int count = 0;
+        int oldAiCount = 0;
         std::string ids;
         for (size_t c = 0; c < cands.size(); ++c)
         {
@@ -2611,17 +2722,27 @@ void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targ
             lock.ownerCn = st.ownerCn;
             lock.untilMs = now + kTauntLockMs;
             g_tauntLocks[i] = lock;
+            g_tauntNextAttackTick[i] = now; // old-AI driver may attack as soon as in reach
             m->targetid = mercServerId;
-            // Wake the AI now: reset the delay gate, stop the old path and go to
-            // ACCESS so the next AI tick does TargetMove (out of range) or
-            // CheckAndDoAttack (in range) against the mercenary through the
-            // normal SendNpcAttack battle path.
+            // Stop the old path.  For legacy server-AI monsters (ChairNum!=0) wake the
+            // AI now: reset delay and go to ACCESS so the next AI tick does TargetMove
+            // (out of range) or CheckAndDoAttack (in range) via SendNpcAttack.
+            // For old client-AI monsters (ChairNum==0) leave patterntype untouched
+            // (it is the client AI id 250/290) and let MercenaryTauntDriveTick chase
+            // and SendNpcAttack server-side for the lock duration.
             m->MoveLength = m->MovePathCount = 0;
-            m->EventPoint = 0;
-            if (m->patterntype >= NPC_PATTERN_BOSS_WANDER) m->patterntype = NPC_PATTERN_BOSS_ACCESS;
-            else m->patterntype = NPC_PATTERN_ACCESS;
-            m->aitimedelay = global_time;
-            m->aidelayhowmuch = 0;
+            if (m->ChairNum != 0)
+            {
+                m->EventPoint = 0;
+                if (m->patterntype >= NPC_PATTERN_BOSS_WANDER) m->patterntype = NPC_PATTERN_BOSS_ACCESS;
+                else m->patterntype = NPC_PATTERN_ACCESS;
+                m->aitimedelay = global_time;
+                m->aidelayhowmuch = 0;
+            }
+            else
+            {
+                ++oldAiCount;
+            }
             if (!ids.empty()) ids += ",";
             ids += std::to_string(m->GetServerID());
             ++count;
@@ -2632,9 +2753,9 @@ void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targ
         st.nextAttackTick = now + 800;
         Audit("SKILL", st.ownerName, "skill=Taunt cost=25 cd=12s targets=" + std::to_string(count) +
               " radius=" + std::to_string(kTauntRadiusTiles) + " max=" + std::to_string(kTauntMaxTargets) +
-              " lock_ms=" + std::to_string(kTauntLockMs) + " ids=" + ids);
-        Log("skill cast owner=%s skill=Taunt targets=%d energy=%d lock_ms=%lu ids=%s",
-            st.ownerName.c_str(), count, st.energy, kTauntLockMs, ids.c_str());
+              " lock_ms=" + std::to_string(kTauntLockMs) + " old_ai=" + std::to_string(oldAiCount) + " ids=" + ids);
+        Log("skill cast owner=%s skill=Taunt targets=%d old_ai=%d energy=%d lock_ms=%lu ids=%s",
+            st.ownerName.c_str(), count, oldAiCount, st.energy, kTauntLockMs, ids.c_str());
         SendNotice(st.ownerCn, "[战士·挑衅] 嘲讽 " + std::to_string(count) + " 个怪物 (精力-25, CD 12s)");
         return;
     }
@@ -2982,6 +3103,9 @@ void MercenaryTick(void)
         std::map<std::string, OwnerState>::iterator it = g_owners.find(offline[i]);
         if (it != g_owners.end()) g_owners.erase(it);
     }
+    // task-162: drive taunted / mercenary-retaliating old client-AI monsters
+    // (ChairNum==0, patterns 250/290 etc.) from the server side.
+    MercenaryTauntDriveTick(now);
     if (now - g_lastAutoSaveTick >= 10000)
     {
         g_lastAutoSaveTick = now;

@@ -73,3 +73,10 @@ void MercenaryOnEntityAdded(int viewerCn, int npcId);
 // mercenary's wire target id (npcIndex + 10000).  Returns -1 when there is no
 // active lock (expired, merc dead/dismissed, owner offline/GM, monster gone).
 int MercenaryTauntTargetForMonster(int monsterIdx, unsigned long nowMs);
+
+// task-162: called when a mercenary damages an ordinary monster (physical/magic).
+// Writes the same 8 s lock for that monster only, so old client-driven AI monsters
+// (ChairNum==0: SCHOLIUM2 newbie Rat/Slime/Cow/Sheep...) chase and attack the
+// mercenary through the server-side driver, and legacy server-AI monsters keep
+// targeting the mercenary through CAIManager::FindTarget.
+void MercenaryTauntOnMercHit(void* monsterPtr, void* mercPtr);

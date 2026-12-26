@@ -496,9 +496,9 @@ bool CAttackMagic::AttackMagic(int nHD)
 	
 	if (m_pTarget->IsNpc())				// LTS AI
 	{
-		if (m_pTarget->ChairNum)		// 서버 AI이면 	// LTS AI2	
+		if (m_pTarget->ChairNum || MercenaryIsEntity(m_pCaster))	// task-162: legacy server AI, or old client-AI target hit by a mercenary
 		{
-			if (m_pTarget->patterntype>=NPC_PATTERN_WANDER&&m_pTarget->patterntype<NPC_PATTERN_BOSS_WANDER)  // LTS DRAGON MODIFY
+			if ((m_pTarget->patterntype>=NPC_PATTERN_WANDER&&m_pTarget->patterntype<NPC_PATTERN_BOSS_WANDER) || (MercenaryIsEntity(m_pCaster) && m_pTarget->ChairNum == 0))  // task-162: + old client-AI target hit by merc
 			{
 				// task-155: a mercenary hit always pulls the monster onto that mercenary;
 				// other NPC casters keep the legacy 50% roll.
@@ -507,7 +507,11 @@ bool CAttackMagic::AttackMagic(int nHD)
 					g_pAIManager->SetAI(m_pTarget,NPC_PATTERN_ATTACKED);
 					// task-155: encode an NPC attacker (mercenary/pet/summon) as NPCList index + 10000.
 					const int nAttackerTargetId = m_pCaster->IsNpc() ? (m_pCaster->GetServerID() + 10000) : (int)m_pCaster->GetServerID();
-					g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
+										g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
+					// task-162: also write the 8 s taunt/retaliation lock for THIS monster so
+					// old client-AI newbie monsters (ChairNum==0, pat 250/290) retaliate via the
+					// server-side chase/attack driver (legacy server AI keeps its lock via FindTarget).
+					MercenaryTauntOnMercHit(m_pTarget, m_pCaster);
 				}
 			}
 		}

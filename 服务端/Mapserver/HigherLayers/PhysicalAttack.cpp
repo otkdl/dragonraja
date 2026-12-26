@@ -73,6 +73,10 @@ bool CPhysicalAttack::AttackShort()
 	// 단거리 무기에 의한 데미지 계산
 	int nDamage = CalcDamage(m_nIndex, nAttack - nDefense);
 	Correct(nDamage); 
+	// task-162: a monster hitting a mercenary (Lv21 DEF 27) can compute 0 vs low-attack
+	// newbie animals (Cow/Sheep attack 1).  Keep them able to hurt/turn hurt animation on
+	// the mercenary with a floor of 1; player/PvP/other NPC targets are untouched.
+	if (m_pCaster->IsNpc() && MercenaryIsEntity(m_pTarget) && nDamage <= 0) nDamage = 1;
 	// 거리 검사
 	switch (m_pCaster->GetActiveCombat())
 	{
@@ -87,6 +91,15 @@ bool CPhysicalAttack::AttackShort()
 		}
 	}
 	
+	// task-162: WR_SHORT is the real NPC/monster melee path (SendNpcAttack sets WR_SHORT).
+	// When a mercenary hits an OLD client-AI monster (ChairNum==0, pat 250/290), SetAI
+	// is a no-op and no AI loop reads the target; set the wire target and the 8 s lock
+	// so MercenaryTauntDriveTick chases + SendNpcAttack-retaliates on the mercenary.
+	if (m_pTarget->IsNpc() && MercenaryIsEntity(m_pCaster) && !m_pTarget->ChairNum)
+	{
+		g_pAIManager->SetTarget(m_pTarget, m_pCaster->GetServerID() + 10000);
+		MercenaryTauntOnMercHit(m_pTarget, m_pCaster);
+	}
 	// 사용 무기의 내구도 감소
 	::DecreaseEquipDuration(m_pCaster, nDamage, WT_WEAPON, m_pTarget->SprNo);
 	return Result(nDamage);
@@ -141,9 +154,9 @@ bool CPhysicalAttack::AttackLong()
 	
 	if (m_pTarget->IsNpc()) // LTS AI
 	{
-		if (m_pTarget->ChairNum)		// 서버 AI이면 	// LTS AI2	
+		if (m_pTarget->ChairNum || MercenaryIsEntity(m_pCaster))	// task-162: legacy server AI, or old client-AI target hit by a mercenary
 		{
-			if (m_pTarget->patterntype>=NPC_PATTERN_WANDER&&m_pTarget->patterntype<NPC_PATTERN_BOSS_WANDER)  // LTS DRAGON MODIFY
+			if ((m_pTarget->patterntype>=NPC_PATTERN_WANDER&&m_pTarget->patterntype<NPC_PATTERN_BOSS_WANDER) || (MercenaryIsEntity(m_pCaster) && m_pTarget->ChairNum == 0))  // task-162: + old client-AI target hit by merc
 			{
 				// task-155: a mercenary hit always pulls the monster onto that mercenary;
 				// other NPC casters keep the legacy 50% roll.
@@ -152,7 +165,11 @@ bool CPhysicalAttack::AttackLong()
 					g_pAIManager->SetAI(m_pTarget,NPC_PATTERN_ATTACKED);
 					// task-155: encode an NPC attacker (mercenary/pet/summon) as NPCList index + 10000.
 					const int nAttackerTargetId = m_pCaster->IsNpc() ? (m_pCaster->GetServerID() + 10000) : (int)m_pCaster->GetServerID();
-					g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
+										g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
+					// task-162: also write the 8 s taunt/retaliation lock for THIS monster so
+					// old client-AI newbie monsters (ChairNum==0, pat 250/290) retaliate via the
+					// server-side chase/attack driver (legacy server AI keeps its lock via FindTarget).
+					MercenaryTauntOnMercHit(m_pTarget, m_pCaster);
 				}	//> CSD-030417
 			}
 		}
