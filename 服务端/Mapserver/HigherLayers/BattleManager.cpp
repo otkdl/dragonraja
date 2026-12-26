@@ -1147,6 +1147,13 @@ void CBattleManager::RecvMagicResultImpl(WORD idCaster, t_client_magic_result* p
 	GetBattle(nBattle)->SetContinueTime(0);
 	GetBattle(nBattle)->SetPosition(nX>>5, nY>>5);
 	GetBattle(nBattle)->Execute();
+	if (MercenaryIsEntity(pTarget) && MercenaryMagicPolicy::IsFriendlyMagicType(Magic_Ref[nMagic].magic_Type))
+	{
+		MyLog(LOG_NORMAL, "MercenaryMagic: caster=%s magic=%d(%s) target=%s hp=%d/%d normalProtect=%u dpCurse1=%d dpCurse2=%d dpCurse3=%d dpShort=%d speedUp=%d",
+			pCaster->Name, nMagic, Magic_Ref[nMagic].Han_Name, pTarget->Name, pTarget->Hp, pTarget->HpMax,
+			(unsigned)pTarget->dwNormalProtect, (int)pTarget->dpCurse1.IsContinue(), (int)pTarget->dpCurse2.IsContinue(),
+			(int)pTarget->dpCurse3.IsContinue(), (int)pTarget->dpShort.IsContinue(), (int)pTarget->speedUp.IsContinue());
+	}
 }
 
 void CBattleManager::RecvMagicResult(t_magic_result_d* pPacket)
