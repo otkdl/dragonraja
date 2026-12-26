@@ -46,3 +46,14 @@ void GmDevMercRender();
 // GmDevMercVisual.h): Follow/Hold/Stop mirror the owner's peace/battle/PK state,
 // FollowAttack (wire 3 = old Attack) keeps the battle stance in every owner state.
 int GmDevMercOwnerMode();
+
+// task-170: player-bag <-> mercenary equipment (normal player protocol).
+// Called from Menu.cpp DoRButtonCheckOfMenu on Shift+Right-click of a native
+// inventory cell (page/row/col = InvItemAttr p1,p2,p3).  Sends
+// "EQUIP bag=<page>,<row>,<col>"; always consumes the gesture (returns true).
+bool GmDevMercEquipFromBag(int page, int row, int col);
+// Sends "UNEQUIP slot=<eqSlot1> [page=<page>]" (eqSlot1 = 1..8 = eq1..eq8).
+void GmDevMercUnequipSlot(int eqSlot1, int page);
+// Legal equip-slot bitmask (bit0..bit7 = eq1..eq8) for a client-side item id,
+// for drag/click slot highlighting; 0 = not a transferable equipment item.
+int GmDevMercEquipSlotMaskForItem(int itemNo);

@@ -9,6 +9,7 @@
 #include "BattleManager.h"
 #include "Chatting.h"
 #include "Map.h"
+#include "CItem.h"
 #include "../../Library/Shared/MercenaryModePolicy.h"
 
 #include <string>
@@ -35,6 +36,7 @@ extern void SendCharacterCondition(CHARLIST *lpChar, int change_HP);
 extern char MapName[MAX_PATH];
 extern void TransArea(BYTE nType, CHARLIST *pTarget, int nX, int nY);
 extern bool GmDevSelfIsGmModeOn(int cn);
+extern void SendServerEachItem(const POS *pos, const ItemAttr *item, const int cn);
 
 namespace {
 
@@ -165,6 +167,7 @@ struct BarMapPlacement
 };
 std::vector<BarMapPlacement> g_barMaps;
 std::string Trim(const std::string &s);
+void LoadMercEquipAttrs();
 
 void ParseBarNpcMaps(const std::string &raw)
 {
@@ -608,13 +611,655 @@ void EnsureInitialized()
         Log("bar placement map=%s seats=%d,%d %d,%d %d,%d %d,%d", g_barMaps[i].map.c_str(),
             g_barMaps[i].x[0], g_barMaps[i].y[0], g_barMaps[i].x[1], g_barMaps[i].y[1],
             g_barMaps[i].x[2], g_barMaps[i].y[2], g_barMaps[i].x[3], g_barMaps[i].y[3]);
+    LoadMercEquipAttrs();
+}
+
+// ---------------------------------------------------------------------------
+// task-170: real player-bag <-> mercenary equipment transfer.
+//
+// Slot map (must match the client kEqNames / DETAIL.eq / DB eq1..eq8 order):
+//   0 eq1 武器   1 eq2 副手   2 eq3 头部   3 eq4 铠甲
+//   4 eq5 项链   5 eq6 鞋子   6 eq7 饰品1  7 eq8 饰品2
+// Legal slot(s) come from the item's existing wear_able field, the same rule
+// the player equip path uses (OP_Inv.cpp equip_able):
+//   2/10 -> weapon, 3 -> offhand, 4 -> head, 5 -> armor, 6 -> necklace,
+//   7 -> shoes, 8 -> accessory (eq7 first, then eq8; eq7 when both are full).
+// ---------------------------------------------------------------------------
+const char *kMercEquipSlotNames[8] = {"武器", "副手", "头盔", "铠甲", "项链", "鞋子", "饰品1", "饰品2"};
+
+int MercEquipSlotForWear(int wear)
+{
+    switch (wear)
+    {
+    case 2: case 10: return 0;
+    case 3: return 1;
+    case 4: return 2;
+    case 5: return 3;
+    case 6: return 4;
+    case 7: return 5;
+    case 8: return 6;
+    default: return -1;
+    }
+}
+
+// Item stat helpers.  The player equip path (OP_Inv.cpp EquipItemCalcAttackPower)
+// stores damage as total*10000 + random and adds GetDefense_power()/GetPlusLife()
+// to the character; the mercenary hooks use the same item fields.
+struct MercEquipDamage { int total; int random; };
+
+MercEquipDamage MercEquipDamageOf(CItem *t)
+{
+    MercEquipDamage d; d.total = 0; d.random = 0;
+    if (!t) return d;
+    int dmg = t->GetDamage();
+    if (dmg > 100000000)
+    {
+        dmg %= 100000000;
+        d.total = -(dmg / 10000);
+        d.random = -(dmg % 10000);
+    }
+    else if (dmg > 0)
+    {
+        d.total = dmg / 10000;
+        d.random = dmg % 10000;
+    }
+    return d;
+}
+
+int MercEquipDefenceBonus(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += t->GetDefense_power();
+    }
+    return sum;
+}
+
+int MercEquipAttackTotal(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += MercEquipDamageOf(t).total;
+    }
+    return sum;
+}
+
+int MercEquipAttackRandom(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += MercEquipDamageOf(t).random;
+    }
+    if (sum < 0) sum = 0;
+    return sum;
+}
+
+int MercEquipWeight(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += t->GetWeight();
+    }
+    return sum;
+}
+
+int MercEquipDefenceFor(const MercRow &row)
+{
+    const int cls = row.mercClass;
+    return 2 + row.level + ((cls >= 1 && cls <= 4) ? kClassDefBonus[cls] : 0) + MercEquipDefenceBonus(row);
+}
+
+int MercEquipAttackFor(const MercRow &row)
+{
+    const int cls = row.mercClass;
+    const int base = (cls >= 1 && cls <= 4) ? kClassAtkBase[cls] : 7;
+    int atk = base + row.level * 2 + MercEquipAttackTotal(row);
+    if (atk < 1) atk = 1;
+    return atk;
 }
 
 int MaxHpFor(const MercRow &row)
 {
     int base = 120 + row.level * 30 + ((row.mercClass >= 1 && row.mercClass <= 4) ? kClassHpBonus[row.mercClass] : 0);
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) base += t->GetPlusLife();
+    }
     if (base < 1) base = 1;
     return base;
+}
+
+// ---- task-170: exact ItemAttr sidecar ------------------------------------
+// mercenary.eq1..eq8 are INT columns (item id only; schema must not change).
+// The full ItemAttr (duration/limit/rare/durability,..., 28 bytes) is kept in
+// memory + a small private sidecar file so equipping and unequipping/returning a
+// used/enhanced item preserves its exact attributes.  DB mercenary.eqN stays the
+// authoritative item id; a sidecar record is only accepted when its item_no
+// matches eqN.  If the sidecar is missing (e.g. legacy eq data written before
+// this feature), the returned item is reconstructed from the item table via
+// GenerateItem(id) - the same defaults a fresh drop would have.
+struct MercEquipAttrRec
+{
+    char owner[40];
+    int mercClass;
+    int slot;
+    short itemNo;
+    unsigned short reserved;
+    unsigned int attr[6];
+};
+
+std::map<std::string, ItemAttr> g_mercEquipAttrs;
+bool g_mercEquipAttrsLoaded = false;
+
+std::string MercEquipAttrPath()
+{
+    return std::string(GameServerDataPath) + "\\mercenary-equip-attrs.dat";
+}
+
+std::string MercEquipKey(const std::string &owner, int cls, int slot)
+{
+    char suffix[24];
+    snprintf(suffix, sizeof(suffix), "#%d#%d", cls, slot);
+    return owner + suffix;
+}
+
+void LoadMercEquipAttrs()
+{
+    if (g_mercEquipAttrsLoaded) return;
+    g_mercEquipAttrsLoaded = true;
+    g_mercEquipAttrs.clear();
+    FILE *fp = fopen(MercEquipAttrPath().c_str(), "rb");
+    if (!fp) return;
+    MercEquipAttrRec rec;
+    int n = 0;
+    while (fread(&rec, sizeof(rec), 1, fp) == 1)
+    {
+        char owner[40];
+        memcpy(owner, rec.owner, sizeof(owner));
+        owner[sizeof(owner) - 1] = 0;
+        if (!owner[0] || rec.itemNo <= 0 || rec.slot < 0 || rec.slot > 7) continue;
+        ItemAttr ia;
+        memset(&ia, 0, sizeof(ia));
+        ia.item_no = rec.itemNo;
+        for (int i = 0; i < 6; ++i) ia.attr[i] = rec.attr[i];
+        g_mercEquipAttrs[MercEquipKey(owner, rec.mercClass, rec.slot)] = ia;
+        ++n;
+    }
+    fclose(fp);
+    if (n > 0) Log("loaded %d saved equip item-attribute records", n);
+}
+
+void SaveMercEquipAttrs()
+{
+    const std::string path = MercEquipAttrPath();
+    const std::string tmp = path + ".tmp";
+    FILE *fp = fopen(tmp.c_str(), "wb");
+    if (!fp) { Log("equip attr sidecar write failed (attrs kept in memory only)"); return; }
+    for (std::map<std::string, ItemAttr>::const_iterator it = g_mercEquipAttrs.begin(); it != g_mercEquipAttrs.end(); ++it)
+    {
+        const std::string &k = it->first;
+        const size_t s2 = k.rfind('#');
+        if (s2 == std::string::npos || s2 == 0) continue;
+        const size_t s1 = k.rfind('#', s2 - 1);
+        if (s1 == std::string::npos) continue;
+        MercEquipAttrRec rec;
+        memset(&rec, 0, sizeof(rec));
+        const std::string owner = k.substr(0, s1);
+        strncpy(rec.owner, owner.c_str(), sizeof(rec.owner) - 1);
+        rec.mercClass = atoi(k.substr(s1 + 1, s2 - s1 - 1).c_str());
+        rec.slot = atoi(k.substr(s2 + 1).c_str());
+        rec.itemNo = it->second.item_no;
+        for (int i = 0; i < 6; ++i) rec.attr[i] = it->second.attr[i];
+        fwrite(&rec, sizeof(rec), 1, fp);
+    }
+    fclose(fp);
+    if (!MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+        Log("equip attr sidecar rename failed err=%lu", (unsigned long)GetLastError());
+}
+
+bool MercEquipSidecarGet(const std::string &owner, int cls, int slot, int expectItemNo, ItemAttr &out)
+{
+    std::map<std::string, ItemAttr>::const_iterator it = g_mercEquipAttrs.find(MercEquipKey(owner, cls, slot));
+    if (it == g_mercEquipAttrs.end()) return false;
+    if (expectItemNo <= 0 || it->second.item_no != expectItemNo) return false;
+    out = it->second;
+    return true;
+}
+
+// Resolve the ItemAttr to give back to the player for an occupied merc slot.
+// Returns false when a legacy/unknown id cannot be reconstructed - callers must
+// then refuse the operation and keep the slot untouched (no item loss).
+bool MercEquipResolveSlotAttr(const OwnerState &st, int slot, ItemAttr &out)
+{
+    memset(&out, 0, sizeof(out));
+    const int id = st.row.eq[slot];
+    if (id <= 0) return true;
+    if (MercEquipSidecarGet(st.ownerName, st.row.mercClass, slot, id, out)) return true;
+    ItemAttr gen = GenerateItem(id);
+    if (gen.item_no == id) { out = gen; return true; }
+    return false;
+}
+
+// Verify that the ItemAttr in a player bag cell is a transferable equipment item
+// for this mercenary.  On success 'wearSlot' is the canonical slot for its
+// wear_able; for accessories it is 6 (eq7; caller may pick eq8).
+bool MercEquipValidateItem(const ItemAttr &item, const MercRow &row, int &wearSlot, std::string &reason, std::string &msg)
+{
+    wearSlot = -1;
+    if (item.item_no <= 0) { reason = "empty_bag"; msg = "背包格为空。"; return false; }
+    const int type = item.item_no / 1000;
+    CItem *t = ItemUnit(item.item_no);
+    if (!t || type < 6 || type > 10 || type == 7)
+    {
+        // 6 weapon, 8 armor, 9 accessory, 10 wearable etc.  Type 7 (disposable/
+        // arrows) is stack-count based and eqN is an id only -> reject safely.
+        reason = "not_equipment";
+        msg = "该物品不是可给佣兵穿戴的装备。";
+        return false;
+    }
+    const int wear = t->GetWearAble();
+    const int slot = MercEquipSlotForWear(wear);
+    if (slot < 0)
+    {
+        reason = "not_equipment";
+        msg = "该物品不可装备给佣兵（仅武器/副手/头/甲/项链/鞋/饰品）。";
+        return false;
+    }
+    // Existing item flags: bound / non-movable / cannot-use / house / box / seal
+    // items behave like bound/quest items and must never leave the player's bag.
+    const unsigned int flags = item.attr[IATTR_ATTR] & (IA2_NOTMOVE | IA2_CANNOTUSE | IA2_HOUSE | IA2_BOX | IA2_SEAL_NOR | IA2_SEAL_SPC);
+    if (flags != 0)
+    {
+        reason = "bound";
+        msg = "绑定/任务/不可转移物品不能给佣兵。";
+        return false;
+    }
+    if (t->GetRbutton() == DIVIDE_ITEM)
+    {
+        reason = "stackable";
+        msg = "可堆叠物品不能给佣兵（避免数量丢失）。";
+        return false;
+    }
+    const int needLv = t->GetNeed3Lv();
+    if (needLv > 0 && row.level < needLv)
+    {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "佣兵等级不足：需要 Lv.%d（当前 Lv.%d）。", needLv, row.level);
+        reason = "level";
+        msg = buf;
+        return false;
+    }
+    bool classOk = false;
+    switch (row.mercClass)
+    {
+    case MERC_CLASS_WARRIOR: classOk = t->GetClassWarriorAble() != 0; break;
+    case MERC_CLASS_MAGE:    classOk = t->GetClassWizardAble() != 0; break;
+    case MERC_CLASS_PRIEST:  classOk = t->GetClassClericAble() != 0; break;
+    case MERC_CLASS_ROGUE:   classOk = t->GetClassThiefAble() != 0; break;
+    default: classOk = false; break;
+    }
+    if (!classOk)
+    {
+        reason = "class";
+        msg = std::string("该装备不适用于") + ClassName(row.mercClass) + "佣兵（职业限制）。";
+        return false;
+    }
+    wearSlot = slot;
+    return true;
+}
+
+// Apply an equipment-caused HP cap change.  Same rule as SyncEntityStats (level
+// up): keep the current damage taken, i.e. HP += (newMax - oldMax), clamped to
+// [1, newMax].  A cap increase heals by the delta; a cap decrease can never
+// leave HP above the new cap and never kills (min 1 for an alive mercenary).
+void MercEquipApplyHpCap(OwnerState &st, int oldMax, int newMax, int oldEntHp, int oldEntMax)
+{
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
+    {
+        CHARLIST *n = &NPCList[st.npcId];
+        if (MercenaryIsEntity(n) && n->bAlive == ALIVE_)
+        {
+            const int cur = oldEntHp;
+            int hp = cur + (newMax - oldEntMax);
+            if (hp < 1) hp = 1;
+            if (hp > newMax) hp = newMax;
+            n->HpMax = newMax;
+            n->Hp = hp;
+            st.row.hp = hp;
+            st.dirty = true;
+            return;
+        }
+    }
+    int hp = st.row.hp + (newMax - oldMax);
+    if (hp < 1) hp = 1;
+    if (hp > newMax) hp = newMax;
+    st.row.hp = hp;
+    st.dirty = true;
+}
+
+// Persist the changed player inventory blob + the mercenary eq1..eq8/hp row in
+// ONE multi-table UPDATE (atomic on InnoDB for both tables; no DB schema change).
+// The inventory bytes are the exact 3x3x8 ItemAttr array the normal player save
+// (update_BinaryData_to_Chr_Info) writes.  A single statement means there is no
+// window where the item exists in both places or in neither.
+bool DbSaveEquipAndInventory(const std::string &owner, const MercRow &row, const CHARLIST *ch)
+{
+    if (!hDBC || !ch || !row.exists) return false;
+    const unsigned char *raw = (const unsigned char *)&ch->inv[0][0][0];
+    const size_t rawSize = sizeof(ch->inv);
+    static const char *hexDigits = "0123456789ABCDEF";
+    std::string hex;
+    hex.reserve(rawSize * 2 + 64);
+    for (size_t i = 0; i < rawSize; ++i)
+    {
+        hex.push_back(hexDigits[(raw[i] >> 4) & 0x0F]);
+        hex.push_back(hexDigits[raw[i] & 0x0F]);
+    }
+    char head[1024];
+    int n = snprintf(head, sizeof(head),
+        "UPDATE %s m JOIN chr_info c ON c.name='%s' SET m.eq1=%d, m.eq2=%d, m.eq3=%d, m.eq4=%d, m.eq5=%d, m.eq6=%d, m.eq7=%d, m.eq8=%d, m.hp=%d, m.updated_at=NOW(), c.inventory=0x",
+        MercTableName().c_str(), SqlEscape(owner).c_str(),
+        row.eq[0], row.eq[1], row.eq[2], row.eq[3], row.eq[4], row.eq[5], row.eq[6], row.eq[7], row.hp);
+    if (n <= 0 || n >= (int)sizeof(head)) { Log("equip save SQL head overflow"); return false; }
+    std::string sql(head, (size_t)n);
+    sql += hex;
+    char tail[512];
+    snprintf(tail, sizeof(tail),
+        " WHERE m.owner_name='%s' AND m.merc_class=%d AND m.state IN (1,2) AND c.name='%s'",
+        SqlEscape(owner).c_str(), row.mercClass, SqlEscape(owner).c_str());
+    sql += tail;
+    SqlStmt s;
+    if (!s.ok) { Log("equip save: DB handle/stmt not ready"); return false; }
+    SQLRETURN r = SQLExecDirect(s.h, (SQLCHAR *)sql.c_str(), SQL_NTS);
+    if (!SQL_SUCCEEDED(r))
+    {
+        Log("equip save failed owner=%s", owner.c_str());
+        return false;
+    }
+    SQLLEN cnt = -1;
+    if (SQL_SUCCEEDED(SQLRowCount(s.h, &cnt)) && cnt == 0)
+    {
+        Log("equip save affected 0 rows owner=%s (mercenary row or chr_info row missing)", owner.c_str());
+        return false;
+    }
+    return true;
+}
+
+// Core: bag cell -> merc slot.  Replacement sends the old slot item to the SAME
+// bag cell (swap), so a full bag never blocks replacement and nothing is lost.
+// On any failure the in-memory bag/row/entity/sidecar are restored exactly and
+// no DB write happened (single atomic UPDATE) - or the UPDATE did not commit.
+bool MercEquipFromBag(int cn, OwnerState &st, int p1, int p2, int p3, int reqSlot,
+                      const std::string &via, std::string &msg, std::string &reason)
+{
+    reason = "unknown";
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || !ch->Name[0]) { reason = "owner_offline"; msg = "未找到在线角色，请重新进入世界后再试。"; return false; }
+    if (!st.row.exists || st.row.state != MERC_STATE_ACTIVE)
+    {
+        reason = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "merc_dead" : "no_active";
+        msg = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "佣兵已阵亡，请先复活再换装备。" : "当前没有可操作的存活佣兵。";
+        return false;
+    }
+    if (p1 < 0 || p1 > 2 || p2 < 0 || p2 > 2 || p3 < 0 || p3 > 7)
+    {
+        reason = "bad_bag_pos"; msg = "背包位置无效。"; return false;
+    }
+    if (reqSlot < -1 || reqSlot > 7)
+    {
+        reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false;
+    }
+    ItemAttr src = ch->inv[p1][p2][p3];
+    int wearSlot = -1;
+    if (!MercEquipValidateItem(src, st.row, wearSlot, reason, msg)) return false;
+    const bool accessory = (ItemUnit(src.item_no) && ItemUnit(src.item_no)->GetWearAble() == 8);
+    int slot = wearSlot;
+    if (reqSlot >= 0)
+    {
+        if (accessory) { if (reqSlot != 6 && reqSlot != 7) { reason = "slot_mismatch"; msg = "饰品只能放入饰品1或饰品2槽。"; return false; } slot = reqSlot; }
+        else if (reqSlot != wearSlot) { reason = "slot_mismatch"; msg = std::string("装备类型不符：该物品只能放入「") + kMercEquipSlotNames[wearSlot] + "」槽。"; return false; }
+    }
+    else if (accessory)
+    {
+        if (st.row.eq[6] == 0) slot = 6;
+        else if (st.row.eq[7] == 0) slot = 7;
+        else slot = 6; // both occupied: replace eq7 (swap returns old item to the bag cell)
+    }
+    CItem *newItem = ItemUnit(src.item_no);
+    // Existing player rule: two-hand weapon and offhand cannot coexist.
+    if (slot == 0 && newItem && newItem->GetWearAble() == 10 && st.row.eq[1] != 0)
+    {
+        reason = "twohand_offhand"; msg = "副手槽有装备，无法装备双手武器（请先卸下副手）。"; return false;
+    }
+    if (slot == 1 && st.row.eq[0] != 0)
+    {
+        CItem *mainItem = ItemUnit(st.row.eq[0]);
+        if (mainItem && mainItem->GetWearAble() == 10)
+        {
+            reason = "twohand_offhand"; msg = "武器槽为双手武器，无法装备副手。"; return false;
+        }
+    }
+
+    ItemAttr oldAttr;
+    if (!MercEquipResolveSlotAttr(st, slot, oldAttr))
+    {
+        reason = "old_item_unresolved"; msg = "该槽旧装备数据无法识别，未替换（槽位保持原样）。"; return false;
+    }
+
+    // Snapshot everything needed for exact rollback.
+    const MercRow oldRow = st.row;
+    const int oldMax = MaxHpFor(oldRow);
+    int oldEntHp = 0, oldEntMax = 0;
+    bool entAlive = false;
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && MercenaryIsEntity(&NPCList[st.npcId]) && NPCList[st.npcId].bAlive == ALIVE_)
+    {
+        entAlive = true;
+        oldEntHp = NPCList[st.npcId].Hp;
+        oldEntMax = NPCList[st.npcId].HpMax;
+    }
+    const std::string attrKey = MercEquipKey(st.ownerName, st.row.mercClass, slot);
+    const bool hadSidecar = (g_mercEquipAttrs.find(attrKey) != g_mercEquipAttrs.end());
+    const ItemAttr oldSidecar = hadSidecar ? g_mercEquipAttrs[attrKey] : ItemAttr();
+
+    // Apply in memory.
+    st.row.eq[slot] = src.item_no;
+    const int newMax = MaxHpFor(st.row);
+    MercEquipApplyHpCap(st, oldMax, newMax, oldEntHp, oldEntMax);
+    ch->inv[p1][p2][p3] = oldAttr; // swap: old merc item (or empty) goes to the source bag cell
+    g_mercEquipAttrs[attrKey] = src; // exact new item attrs by owner+class+slot
+    SaveMercEquipAttrs();
+
+    if (!DbSaveEquipAndInventory(st.ownerName, st.row, ch))
+    {
+        // Roll back memory + entity + sidecar; DB statement did not commit.
+        ch->inv[p1][p2][p3] = src;
+        st.row = oldRow;
+        if (entAlive && st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
+        {
+            NPCList[st.npcId].Hp = oldEntHp;
+            NPCList[st.npcId].HpMax = oldEntMax;
+        }
+        if (hadSidecar) g_mercEquipAttrs[attrKey] = oldSidecar;
+        else g_mercEquipAttrs.erase(attrKey);
+        SaveMercEquipAttrs();
+        reason = "db_failed";
+        msg = "保存失败，装备未改动（请稍后重试）。";
+        return false;
+    }
+
+    // The source bag cell is the only changed bag position (cleared or old item).
+    {
+        POS pos;
+        SetItemPos(INV, p1, p2, p3, &pos);
+        SendServerEachItem(&pos, &ch->inv[p1][p2][p3], cn);
+    }
+    st.dirty = false;
+    st.lastPersistTick = timeGetTime();
+
+    char buf[160];
+    if (oldRow.eq[slot] > 0)
+        snprintf(buf, sizeof(buf), "已更换佣兵%s：#%d → #%d，旧装备已放回背包。", kMercEquipSlotNames[slot], oldRow.eq[slot], src.item_no);
+    else
+        snprintf(buf, sizeof(buf), "已装备给佣兵：%s #%d。", kMercEquipSlotNames[slot], src.item_no);
+    msg = buf;
+    reason = "ok";
+    Log("equip owner=%s via=%s bag=%d,%d,%d item=%d slot=%d old=%d hp=%d/%d def=%d atk=%d wt=%d",
+        st.ownerName.c_str(), via.c_str(), p1, p2, p3, (int)src.item_no, slot, oldRow.eq[slot],
+        st.row.hp, newMax, MercEquipDefenceFor(st.row), MercEquipAttackFor(st.row), MercEquipWeight(st.row));
+    return true;
+}
+
+// Core: merc slot -> first free bag cell (optional page preference).  Refuses
+// when the whole 72-cell inventory is full, leaving everything untouched.
+bool MercEquipUnequip(int cn, OwnerState &st, int slot, int preferPage,
+                      int targetP1, int targetP2, int targetP3,
+                      const std::string &via, std::string &msg, std::string &reason)
+{
+    reason = "unknown";
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || !ch->Name[0]) { reason = "owner_offline"; msg = "未找到在线角色，请重新进入世界后再试。"; return false; }
+    if (!st.row.exists || st.row.state != MERC_STATE_ACTIVE)
+    {
+        reason = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "merc_dead" : "no_active";
+        msg = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "佣兵已阵亡，请先复活再换装备。" : "当前没有可操作的存活佣兵。";
+        return false;
+    }
+    if (slot < 0 || slot > 7) { reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false; }
+    const int oldId = st.row.eq[slot];
+    if (oldId <= 0) { reason = "empty_slot"; msg = std::string("佣兵「") + kMercEquipSlotNames[slot] + "」槽没有装备。"; return false; }
+    ItemAttr back;
+    if (!MercEquipResolveSlotAttr(st, slot, back))
+    {
+        reason = "item_unresolved"; msg = "该槽装备数据无法识别，未卸下（槽位保持原样）。"; return false;
+    }
+    int bp1 = -1, bp2 = -1, bp3 = -1;
+    if (targetP1 >= 0 || targetP2 >= 0 || targetP3 >= 0)
+    {
+        // Optional explicit destination (drag-to-specific bag cell).  It must be
+        // a valid EMPTY cell: never auto-stack/merge or overwrite another item.
+        if (targetP1 < 0 || targetP1 > 2 || targetP2 < 0 || targetP2 > 2 || targetP3 < 0 || targetP3 > 7)
+        {
+            reason = "bad_bag_pos"; msg = "目标背包格无效。"; return false;
+        }
+        if (ch->inv[targetP1][targetP2][targetP3].item_no)
+        {
+            reason = "bag_target_occupied"; msg = "目标背包格已被占用，请选空背包格。"; return false;
+        }
+        bp1 = targetP1; bp2 = targetP2; bp3 = targetP3;
+    }
+    else
+    {
+        const int firstPage = (preferPage >= 0 && preferPage <= 2) ? preferPage : 0;
+        for (int k = 0; k < 3 && bp1 < 0; ++k)
+        {
+            const int a = (firstPage + k) % 3;
+            for (int b = 0; b < 3 && bp1 < 0; ++b)
+                for (int c = 0; c < 8; ++c)
+                    if (!ch->inv[a][b][c].item_no) { bp1 = a; bp2 = b; bp3 = c; break; }
+        }
+    }
+    if (bp1 < 0)
+    {
+        reason = "bag_full";
+        msg = "背包已满（72/72），无法卸下装备；请先腾出 1 个空格。";
+        return false;
+    }
+
+    const MercRow oldRow = st.row;
+    const int oldMax = MaxHpFor(oldRow);
+    int oldEntHp = 0, oldEntMax = 0;
+    bool entAlive = false;
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && MercenaryIsEntity(&NPCList[st.npcId]) && NPCList[st.npcId].bAlive == ALIVE_)
+    {
+        entAlive = true;
+        oldEntHp = NPCList[st.npcId].Hp;
+        oldEntMax = NPCList[st.npcId].HpMax;
+    }
+    const std::string attrKey = MercEquipKey(st.ownerName, st.row.mercClass, slot);
+    const bool hadSidecar = (g_mercEquipAttrs.find(attrKey) != g_mercEquipAttrs.end());
+    const ItemAttr oldSidecar = hadSidecar ? g_mercEquipAttrs[attrKey] : ItemAttr();
+    const ItemAttr oldBag = ch->inv[bp1][bp2][bp3];
+
+    st.row.eq[slot] = 0;
+    const int newMax = MaxHpFor(st.row);
+    MercEquipApplyHpCap(st, oldMax, newMax, oldEntHp, oldEntMax);
+    ch->inv[bp1][bp2][bp3] = back;
+    g_mercEquipAttrs.erase(attrKey);
+    SaveMercEquipAttrs();
+
+    if (!DbSaveEquipAndInventory(st.ownerName, st.row, ch))
+    {
+        ch->inv[bp1][bp2][bp3] = oldBag;
+        st.row = oldRow;
+        if (entAlive && st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
+        {
+            NPCList[st.npcId].Hp = oldEntHp;
+            NPCList[st.npcId].HpMax = oldEntMax;
+        }
+        if (hadSidecar) g_mercEquipAttrs[attrKey] = oldSidecar;
+        else g_mercEquipAttrs.erase(attrKey);
+        SaveMercEquipAttrs();
+        reason = "db_failed";
+        msg = "保存失败，装备未改动（请稍后重试）。";
+        return false;
+    }
+    {
+        POS pos;
+        SetItemPos(INV, bp1, bp2, bp3, &pos);
+        SendServerEachItem(&pos, &ch->inv[bp1][bp2][bp3], cn);
+    }
+    st.dirty = false;
+    st.lastPersistTick = timeGetTime();
+    char buf[160];
+    snprintf(buf, sizeof(buf), "已卸下佣兵%s #%d，放回背包。", kMercEquipSlotNames[slot], oldId);
+    msg = buf;
+    reason = "ok";
+    Log("unequip owner=%s via=%s slot=%d item=%d bag=%d,%d,%d hp=%d/%d def=%d atk=%d wt=%d",
+        st.ownerName.c_str(), via.c_str(), slot, oldId, bp1, bp2, bp3,
+        st.row.hp, newMax, MercEquipDefenceFor(st.row), MercEquipAttackFor(st.row), MercEquipWeight(st.row));
+    return true;
+}
+
+// Token parsers shared by the player protocol, /merc chat and GM admin command:
+//   bag=<page>,<row>,<col>  (player inventory position p1,p2,p3)
+//   slot=<1..8>             (eq1..eq8; 1-based on the wire)
+//   page=<0..2>             (optional preferred bag page for auto-unequip)
+bool ParseBagCellToken(const std::string &rest, int &p1, int &p2, int &p3)
+{
+    p1 = p2 = p3 = -1;
+    std::istringstream rs(rest);
+    std::string tok;
+    while (rs >> tok)
+    {
+        if (tok.compare(0, 4, "bag=") != 0) continue;
+        int a = -1, b = -1, c = -1;
+        if (sscanf(tok.c_str() + 4, "%d,%d,%d", &a, &b, &c) == 3) { p1 = a; p2 = b; p3 = c; return true; }
+    }
+    return false;
+}
+
+int ParseKeyIntToken(const std::string &rest, const char *key, int defVal)
+{
+    const std::string k = std::string(key) + "=";
+    std::istringstream rs(rest);
+    std::string tok;
+    while (rs >> tok)
+        if (tok.compare(0, k.size(), k) == 0) return atoi(tok.c_str() + k.size());
+    return defVal;
 }
 
 long long NeedExpFor(int level)
@@ -2170,7 +2815,14 @@ int MercenaryGetAttackPower(const void *character)
     if (!st) return 5;
     int cls = st->row.mercClass;
     int base = (cls >= 1 && cls <= 4) ? kClassAtkBase[cls] : 7;
-    return base + st->row.level * 2 + (rand() % 4);
+    // task-170: equipment attack follows the player item formula (Damage is
+    // encoded total*10000 + random; see EquipItemCalcAttackPower in OP_Inv.cpp).
+    const int bonusTotal = MercEquipAttackTotal(st->row);
+    const int bonusRandom = MercEquipAttackRandom(st->row);
+    int atk = base + st->row.level * 2 + bonusTotal + (rand() % 4);
+    if (bonusRandom > 0) atk += rand() % (bonusRandom + 1);
+    if (atk < 1) atk = 1;
+    return atk;
 }
 
 int MercenaryGetDefenceValue(const void *character)
@@ -2179,8 +2831,8 @@ int MercenaryGetDefenceValue(const void *character)
     const CHARLIST *n = (const CHARLIST *)character;
     OwnerState *st = FindStateByNpc(n->GetServerID());
     if (!st) return 2;
-    int cls = st->row.mercClass;
-    return 2 + st->row.level + ((cls >= 1 && cls <= 4) ? kClassDefBonus[cls] : 0);
+    // task-170: base (2 + level + class bonus) + sum of GetDefense_power().
+    return MercEquipDefenceFor(st->row);
 }
 
 void MercenaryGrantCombatExp(void *ownerPtr, void *targetPtr, int exp, int criteria)
@@ -2300,7 +2952,8 @@ bool MercenaryHandleChat(int cn, const char *text)
         SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
         SendNotice(cn, "医院治疗/复活需站在医院治疗师（#79）8 格内；酒吧雇佣需站在「独酌」佣兵 8 格内。");
         SendNotice(cn, "UI: /merc ui (GM only); exp=25% owner base (no 100x)");
-        SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; equipment view-only; steal is M2");
+        SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; steal is M2");
+        SendNotice(cn, "装备：Shift+右键背包装备可给佣兵；/merc equip bag=<页>,<行>,<列> [slot=1..8]；/merc unequip slot=1..8 [bag=<页>,<行>,<列>]（槽1..8=武器/副手/头/甲/项链/鞋/饰品1/饰品2）");
         return true;
     }
     if (cmd == "hire")
@@ -2364,6 +3017,33 @@ bool MercenaryHandleChat(int cn, const char *text)
         SendNotice(cn, std::string("mode=") + ModeName(m));
         return true;
     }
+    if (cmd == "equip" || cmd == "unequip")
+    {
+        std::string rest;
+        std::getline(iss, rest);
+        rest = Trim(rest);
+        int p1 = -1, p2 = -1, p3 = -1;
+        const bool hasBag = ParseBagCellToken(rest, p1, p2, p3);
+        const int slot = ParseKeyIntToken(rest, "slot", -1);
+        const int page = ParseKeyIntToken(rest, "page", -1);
+        std::string why;
+        bool ok;
+        if (cmd == "equip")
+        {
+            if (!hasBag) { SendNotice(cn, "usage: /merc equip bag=<page>,<row>,<col> [slot=1..8]"); return true; }
+            ok = MercEquipFromBag(cn, *st, p1, p2, p3, slot, "chat", msg, why);
+        }
+        else
+        {
+            ok = MercEquipUnequip(cn, *st, slot, page, hasBag ? p1 : -1, hasBag ? p2 : -1, hasBag ? p3 : -1, "chat", msg, why);
+        }
+        SendNotice(cn, msg);
+        Audit(ok ? "EQUIP" : "EQUIP_DENY", st->ownerName,
+              "via=chat owner_char_id=" + std::to_string(st->ownerCharId) + " op=" + cmd + " bag=" +
+              std::to_string(p1) + "," + std::to_string(p2) + "," + std::to_string(p3) + " slot=" + std::to_string(slot) +
+              " ok=" + (ok ? "1" : "0") + (ok ? "" : (" reason=" + why)));
+        return true;
+    }
     SendNotice(cn, "unknown /merc command; try /merc help");
     return true;
 }
@@ -2378,7 +3058,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack|followattack (attack=跟随+攻击 default) | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack|followattack (attack=跟随+攻击 default) | EQUIP <owner> bag=<page>,<row>,<col> [slot=1..8] | UNEQUIP <owner> slot=1..8 [bag=<page>,<row>,<col>] [page=0..2] | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -2423,7 +3103,9 @@ std::string MercenaryAdminCommand(const char *args)
            << " need=" << ((st->row.level >= g_cfg.maxLevel) ? 0 : NeedExpFor(st->row.level))
            << " state=" << StateName(st->row.state) << " mode=" << ModeName(st->row.mode)
            << " hp=" << st->row.hp << " maxhp=" << MaxHpFor(st->row)
-           << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId << " eq=";
+           << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId
+           << " def=" << MercEquipDefenceFor(st->row) << " atk=" << MercEquipAttackFor(st->row)
+           << " wt=" << MercEquipWeight(st->row) << " eq=";
         for (int i = 0; i < 8; ++i) { if (i) os << ","; os << st->row.eq[i]; }
         {
             const std::string sv = SavedToken(*st, false);
@@ -2472,6 +3154,34 @@ std::string MercenaryAdminCommand(const char *args)
     OwnerState *st = FindStateByOwner(who);
     if (!st) return "ERR state not found";
     std::string msg;
+    if (cmd == "equip" || cmd == "unequip")
+    {
+        // task-170: same core as the normal-player EQUIP/UNEQUIP protocol; GM
+        // admin is loopback+token only and may drive an online owner for tests.
+        std::string tail;
+        std::getline(iss, tail);
+        tail = Trim(tail);
+        int p1 = -1, p2 = -1, p3 = -1;
+        const bool hasBag = ParseBagCellToken(tail, p1, p2, p3);
+        const int slot = ParseKeyIntToken(tail, "slot", -1);
+        const int page = ParseKeyIntToken(tail, "page", -1);
+        std::string why;
+        bool ok;
+        if (cmd == "equip")
+        {
+            if (!hasBag) return "ERR usage: MERC EQUIP <owner> bag=<page>,<row>,<col> [slot=1..8]";
+            ok = MercEquipFromBag(cn, *st, p1, p2, p3, slot, "admin", msg, why);
+        }
+        else
+        {
+            ok = MercEquipUnequip(cn, *st, slot, page, hasBag ? p1 : -1, hasBag ? p2 : -1, hasBag ? p3 : -1, "admin", msg, why);
+        }
+        Audit(ok ? "EQUIP" : "EQUIP_DENY", st->ownerName,
+              std::string("via=admin owner_char_id=") + std::to_string(st->ownerCharId) + " bag=" +
+              std::to_string(p1) + "," + std::to_string(p2) + "," + std::to_string(p3) + " slot=" + std::to_string(slot) +
+              " ok=" + (ok ? "1" : "0") + (ok ? "" : (" reason=" + why)));
+        return (ok ? "OK " : "ERR ") + msg;
+    }
     if (cmd == "hire")
     {
         std::string cs; iss >> cs; int cls = ParseClass(cs);
@@ -3247,7 +3957,13 @@ std::string PlayerDetailText(OwnerState &st)
            << ";mx=" << MaxHpFor(st.row)
            << ";en=" << st.energy
            << ";oc=" << st.row.ownerCharId
-           << ";eq=" << EqCsv(st.row);
+           << ";eq=" << EqCsv(st.row)
+           // task-170: equipment-derived stats (client displays these verbatim;
+           // old clients ignore unknown keys; new clients fall back to the old
+           // class+level formula only when these are absent).
+           << ";df=" << MercEquipDefenceFor(st.row)
+           << ";atk=" << MercEquipAttackFor(st.row)
+           << ";wt=" << MercEquipWeight(st.row);
     }
     const std::string sv = SavedToken(st, none);
     if (!sv.empty()) os << ";sv=" << sv;
@@ -3406,6 +4122,38 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
             Audit("PLAYER_" + std::string(cmd == "healplayer" ? "HEALPLAYER" : (cmd == "revive" ? "REVIVE" : "HEAL")) + "_DENY",
                   st->ownerName, auditBase + " target_npc=" + std::to_string(targetNpc) + " ok=0 reason=" + msg);
         }
+        return true;
+    }
+    if (cmd == "equip" || cmd == "unequip")
+    {
+        // task-170: normal-player bag <-> mercenary equipment transfer.  Owner is
+        // always the authenticated connection's character; bag position is
+        // re-validated on the server (same core as GM admin + /merc chat).
+        int p1 = -1, p2 = -1, p3 = -1;
+        const bool hasBag = ParseBagCellToken(rest, p1, p2, p3);
+        const int slot = ParseKeyIntToken(rest, "slot", -1);
+        const int page = ParseKeyIntToken(rest, "page", -1);
+        std::string why;
+        bool ok;
+        if (cmd == "equip")
+        {
+            if (!hasBag)
+            {
+                reply = "ERR 用法：EQUIP bag=<页>,<行>,<列> [slot=1..8]";
+                Audit("PLAYER_EQUIP_DENY", st->ownerName, auditBase + " ok=0 reason=bad_args");
+                return true;
+            }
+            ok = MercEquipFromBag(cn, *st, p1, p2, p3, slot, "player", msg, why);
+        }
+        else
+        {
+            ok = MercEquipUnequip(cn, *st, slot, page, hasBag ? p1 : -1, hasBag ? p2 : -1, hasBag ? p3 : -1, "player", msg, why);
+        }
+        reply = std::string(ok ? "OK " : "ERR ") + msg;
+        SendNotice(cn, msg);
+        Audit(ok ? "PLAYER_EQUIP" : "PLAYER_EQUIP_DENY", st->ownerName,
+              auditBase + " op=" + cmd + " bag=" + std::to_string(p1) + "," + std::to_string(p2) + "," + std::to_string(p3) +
+              " slot=" + std::to_string(slot) + " ok=" + (ok ? "1" : "0") + (ok ? "" : (" reason=" + why)));
         return true;
     }
     reply = "ERR 未知的佣兵操作。";

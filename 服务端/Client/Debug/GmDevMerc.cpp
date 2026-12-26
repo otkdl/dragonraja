@@ -107,6 +107,10 @@ struct MercDetail
 {
     bool have = false;
     int cls = 0, lv = 0, exp = 0, need = 0, hp = 0, maxhp = 0, energy = 100, ownerCharId = 0;
+    // task-170: server-authoritative equipment-derived stats from DETAIL
+    // ("df"/"atk"/"wt" compact, "def"/"atk"/"wt" admin).  0 => old server that
+    // does not send them: fall back to the pre-task-170 class+level formula.
+    int def = 0, atk = 0, wt = 0;
     std::string name, state, mode;
     int eq[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     std::map<int, SavedMerc> saved; // task-129: archived class records (excluding the active row)
@@ -268,6 +272,9 @@ void ParseDetail(const std::string &payload)
         else if (k == "need") g_d.need = atoi(v.c_str());
         else if (k == "hp") g_d.hp = atoi(v.c_str());
         else if (k == "maxhp") g_d.maxhp = atoi(v.c_str());
+        else if (k == "def") g_d.def = atoi(v.c_str());
+        else if (k == "atk") g_d.atk = atoi(v.c_str());
+        else if (k == "wt") g_d.wt = atoi(v.c_str());
         else if (k == "energy") g_d.energy = atoi(v.c_str());
         else if (k == "owner_char_id") g_d.ownerCharId = atoi(v.c_str());
         else if (k == "state") g_d.state = v;
@@ -425,6 +432,9 @@ void ParseDetailCompact(const std::string &payload)
         else if (k == "md") g_d.mode = v;
         else if (k == "hp") g_d.hp = atoi(v.c_str());
         else if (k == "mx") g_d.maxhp = atoi(v.c_str());
+        else if (k == "df") g_d.def = atoi(v.c_str());
+        else if (k == "atk") g_d.atk = atoi(v.c_str());
+        else if (k == "wt") g_d.wt = atoi(v.c_str());
         else if (k == "en") g_d.energy = atoi(v.c_str());
         else if (k == "oc") g_d.ownerCharId = atoi(v.c_str());
         else if (k == "eq") sscanf(v.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d",
@@ -886,6 +896,10 @@ void HudBarL(const drt::RGB565View &v, int lx, int ly, int lw, int lh, int pct, 
 // ===========================================================================
 const int kCwX = 250, kCwY = 62, kCwW = 780, kCwH = 578;
 const int kHwX = 230, kHwY = 62, kHwW = 820, kHwH = 578;
+// task-170: player-facing merc window equipment chips (8 in one row at the
+// bottom, same order as kEqNames/eq1..eq8; click an occupied chip => UNEQUIP).
+const int kEqChipW = 94, kEqChipH = 20;
+const int kEqChipX = 36, kEqChipY = 552;
 
 void TextFontL(HDC hdc, const drt::RGB565View &v, int lx, int ly, const std::string &text, COLORREF color, HFONT font)
 {
@@ -1146,9 +1160,16 @@ void RenderClass()
         TextFontL(hdc, view, x + 40, y + 420, buf, cGold, g_fontBold);
         const int hpPct = g_d.maxhp > 0 ? g_d.hp * 100 / g_d.maxhp : 0;
         BarL(view, x + 40, y + 448, 280, 12, hpPct, g_d.state == "dead" ? cRed : cGreen, RGB(44, 34, 26));
-        // task-156: HP + DEF in the player-facing window (DEF derived from the
-        // same class+level formula as server MercenaryGetDefenceValue).
-        snprintf(buf, sizeof(buf), "HP %d / %d  ·  DEF %d", g_d.hp, g_d.maxhp, MercDefFor(g_d.cls, g_d.lv));
+        // task-156/170: HP + DEF/ATK in the player-facing window.  Prefer the
+        // server DETAIL values (df/atk include equipment); fall back to the old
+        // class+level formula only against an older server that omits them.
+        {
+            const int defShow = g_d.def > 0 ? g_d.def : MercDefFor(g_d.cls, g_d.lv);
+            if (g_d.atk > 0)
+                snprintf(buf, sizeof(buf), "HP %d / %d  ·  DEF %d  ·  ATK %d  ·  重 %d", g_d.hp, g_d.maxhp, defShow, g_d.atk, g_d.wt);
+            else
+                snprintf(buf, sizeof(buf), "HP %d / %d  ·  DEF %d", g_d.hp, g_d.maxhp, defShow);
+        }
         TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
         if (g_d.have && g_d.cls == cls && g_d.state == "active")
         {
@@ -1183,25 +1204,28 @@ void RenderClass()
 
     // status + buttons
     TextFontL(hdc, view, x + 36, y + 534, g_status.empty() ? "提示：点击「雇佣」签约；离酒吧太远会被婉拒。" : g_status, cGold, g_fontSmall);
-    // task-156: the 8 equipment slots were only listed in the GM panel; show
-    // them in the player-facing merc window too (DETAIL already carries eq[],
-    // values are item ids; M1 keeps equipment view-only).
+    // task-170: 8 clickable equipment slots (eq1..eq8, same order as
+    // kEqNames/DETAIL.eq).  Clicking an occupied slot sends "UNEQUIP slot=N";
+    // equipping is done from the native inventory with Shift+Right-click
+    // (GmDevMercEquipFromBag, called by Menu.cpp DoRButtonCheckOfMenu).
     if (g_d.have)
     {
         int eqCount = 0;
         for (int i = 0; i < 8; ++i) if (g_d.eq[i] > 0) ++eqCount;
         char ebuf[80];
-        snprintf(ebuf, sizeof(ebuf), "装备 %d/8：", eqCount);
-        std::string eqLine = ebuf;
         for (int i = 0; i < 8; ++i)
         {
-            if (i) eqLine += " · ";
-            if (g_d.eq[i] > 0) { snprintf(ebuf, sizeof(ebuf), "%s#%d", kEqNames[i], g_d.eq[i]); eqLine += ebuf; }
-            else { eqLine += kEqNames[i]; eqLine += "-"; }
+            const int ex = x + 36 + i * kEqChipW;
+            const int ey = y + 552;
+            const bool has = g_d.eq[i] > 0;
+            const bool canClick = has && g_d.state == "active";
+            BoxL(view, ex, ey, kEqChipW - 4, kEqChipH, has ? RGB(56, 46, 34) : RGB(40, 34, 28),
+                 canClick ? RGB(198, 160, 92) : RGB(92, 78, 56));
+            if (has) snprintf(ebuf, sizeof(ebuf), "%s#%d", kEqNames[i], g_d.eq[i]);
+            else snprintf(ebuf, sizeof(ebuf), "%s·空", kEqNames[i]);
+            TextFontL(hdc, view, ex + 6, ey + 3, ebuf, has ? (canClick ? cGold : cText) : cMuted, g_fontSmall);
         }
-        TextFontL(hdc, view, x + 36, y + 552,
-                  FitTextA(hdc, g_fontSmall, eqLine, (int)((long)(w - 72) * view.width / 1280)),
-                  eqCount > 0 ? RGB(214, 200, 170) : cMuted, g_fontSmall);
+        (void)eqCount;
     }
     std::vector<Button> bs;
     BuildClassButtons(bs);
@@ -1509,10 +1533,12 @@ void Render()
     {
         const ClassUi &c = kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1];
         char buf[300];
-        snprintf(buf, sizeof(buf), "%s佣兵  %s  Lv.%d   %s  ·  DEF %d", c.cn, g_d.name.c_str(), g_d.lv, StateCn(g_d.state), MercDefFor(g_d.cls, g_d.lv));
+        snprintf(buf, sizeof(buf), "%s佣兵  %s  Lv.%d   %s  ·  DEF %d  ·  重 %d", c.cn, g_d.name.c_str(), g_d.lv, StateCn(g_d.state),
+                 g_d.def > 0 ? g_d.def : MercDefFor(g_d.cls, g_d.lv), g_d.wt);
         TextL(hdc, view, kRightX, 104, buf, cGold, true);
 
-        snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
+        if (g_d.atk > 0) snprintf(buf, sizeof(buf), "HP %d / %d  ·  ATK %d", g_d.hp, g_d.maxhp, g_d.atk);
+        else snprintf(buf, sizeof(buf), "HP %d / %d", g_d.hp, g_d.maxhp);
         TextL(hdc, view, kRightX, 128, buf, cText, false);
         BarL(view, kRightX, 148, 250, 12, g_d.maxhp > 0 ? g_d.hp * 100 / g_d.maxhp : 0,
              g_d.state == "dead" ? cRed : cGreen, cBarBg);
@@ -1546,7 +1572,7 @@ void Render()
             }
         }
 
-        TextL(hdc, view, kRightX, 362, "装备（8 槽查看；M1 未开放穿脱/更换）", cGold, true);
+        TextL(hdc, view, kRightX, 362, "装备（8 槽；重量仅展示；点击已占用槽可卸下）", cGold, true);
         for (int i = 0; i < 8; ++i)
         {
             const int col = i % 4, row = i / 4;
@@ -1600,6 +1626,30 @@ void Render()
     TextL(hdc, view, kPX + 14, 661, g_status.empty() ? "就绪：聊天输入 /merc ui 打开/刷新；Esc 关闭。" : g_status, cTitle, false);
 }
 
+// task-170: hit-tests for equipment slots.
+// (a) player-facing merc window: 8 chips in one row at the bottom (RenderClass).
+int ClassEquipSlotHit(int lx, int ly)
+{
+    if (lx < kHwX + kEqChipX || ly < kHwY + kEqChipY || ly >= kHwY + kEqChipY + kEqChipH) return -1;
+    const int rel = lx - (kHwX + kEqChipX);
+    const int idx = rel / kEqChipW;
+    if (idx < 0 || idx > 7) return -1;
+    if (rel - idx * kEqChipW >= kEqChipW - 4) return -1; // gap between chips
+    return idx;
+}
+// (b) GM three-in-one panel: 8 text slots, 4 per row at kRightX + col*137.
+int GmPanelEquipSlotHit(int lx, int ly)
+{
+    for (int i = 0; i < 8; ++i)
+    {
+        const int col = i % 4, row = i / 4;
+        const int ex = kRightX + col * 137;
+        const int ey = 386 + row * 24;
+        if (InRect(lx, ly, ex - 2, ey - 2, 132, 22)) return i;
+    }
+    return -1;
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -1622,7 +1672,7 @@ void GmDevMercHandleServerReply(const char *text, int length)
         if (g_visible && g_win == MW_GM) return;
         ParseDetailCompact(p.substr(2));
         if (g_visible && g_win != MW_GM && g_status.find("正在读取") == 0)
-            SetStatus(g_win == MW_CLASS ? "提示：点击「雇佣」签约；站在酒吧附近才能成功。"
+            SetStatus(g_win == MW_CLASS ? "提示：点击「雇佣」签约；装备槽（底部）点已占用可卸下；背包装备 Shift+右键给佣兵。"
                                         : "点击下方按钮治疗或复活；Esc 或「关闭」返回游戏。");
         return;
     }
@@ -1892,6 +1942,21 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
         }
         case WM_LBUTTONDOWN:
         {
+            // task-170: click an occupied equipment chip in the player-facing
+            // merc window => UNEQUIP slot=N over the normal player protocol.
+            if (g_win == MW_CLASS && g_d.have && g_d.state == "active")
+            {
+                const int es = ClassEquipSlotHit(lx, ly);
+                if (es >= 0 && g_d.eq[es] > 0)
+                {
+                    char cmd[48];
+                    snprintf(cmd, sizeof(cmd), "UNEQUIP slot=%d", es + 1);
+                    SetStatus("正在卸下佣兵%s…", kEqNames[es]);
+                    SendMercProtocol(cmd);
+                    g_pressAct = 0;
+                    return true;
+                }
+            }
             int act = 0;
             for (size_t i = 0; i < bs.size(); ++i)
                 if (!bs[i].disabled && InRect(lx, ly, bs[i].x, bs[i].y, bs[i].w, bs[i].h))
@@ -1932,6 +1997,18 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
     {
         if (InRect(lx, ly, kPX, kPY, kPW, kPH))
         {
+            // task-170: GM panel equipment slots: click an occupied slot => admin
+            // UNEQUIP (same core routine as the player protocol).
+            if (g_d.have && g_d.state == "active")
+            {
+                const int es = GmPanelEquipSlotHit(lx, ly);
+                if (es >= 0 && g_d.eq[es] > 0)
+                {
+                    std::string rest = "slot=" + std::to_string(es + 1);
+                    MercRun("UNEQUIP", rest.c_str());
+                    return true;
+                }
+            }
             // class cards
             for (int i = 1; i <= 4; ++i)
             {
@@ -2092,4 +2169,61 @@ int GmDevMercOwnerMode()
     if (g_d.mode == "attack") return MercenaryModePolicy::FollowAttack;
     if (g_d.mode == "follow") return MercenaryModePolicy::Follow;
     return MercenaryModePolicy::Default;
+}
+
+// ---------------------------------------------------------------------------
+// task-170: player-bag <-> mercenary equipment helpers (normal player protocol).
+// ---------------------------------------------------------------------------
+
+// Called by Menu.cpp DoRButtonCheckOfMenu (FT_INVENTORY) on Shift+Right-click.
+// Always returns true so the gesture is consumed and never falls through to the
+// legacy right-click use/equip action.  The server re-validates the cell, item
+// type/class/level/flags and performs the atomic bag->eq transfer.
+bool GmDevMercEquipFromBag(int page, int row, int col)
+{
+    if (!Hero || !Hero->name[0]) return true;
+    char buf[80];
+    snprintf(buf, sizeof(buf), "EQUIP bag=%d,%d,%d", page, row, col);
+    SetStatus("正在把背包装备交给佣兵…");
+    SendMercProtocol(buf);
+    return true;
+}
+
+// eqSlot1 is the wire 1-based slot (1=eq1 weapon ... 8=eq8 accessory2).
+// page (-1 = none) is a hint for the first empty bag cell on auto-unequip.
+// For an explicit destination cell the caller should use SendMercProtocol
+// ("UNEQUIP slot=N bag=<page>,<row>,<col>") directly.
+void GmDevMercUnequipSlot(int eqSlot1, int page)
+{
+    if (!Hero || !Hero->name[0]) return;
+    if (eqSlot1 < 1 || eqSlot1 > 8) return;
+    char buf[64];
+    if (page >= 0 && page <= 2) snprintf(buf, sizeof(buf), "UNEQUIP slot=%d page=%d", eqSlot1, page);
+    else snprintf(buf, sizeof(buf), "UNEQUIP slot=%d", eqSlot1);
+    SetStatus("正在卸下佣兵装备…");
+    SendMercProtocol(buf);
+}
+
+// Client-side legal-slot mask for UI highlighting (drag/click overlay).  Same
+// wear_able mapping as the server: 2/10->eq1, 3->eq2, 4->eq3, 5->eq4, 6->eq5,
+// 7->eq6, 8->eq7|eq8.  bit0..bit7 = eq1..eq8; 0 = not a transferable equipment
+// item (consumable/stack/disposable/non-equipment).  The server stays
+// authoritative on class/level/flags.
+int GmDevMercEquipSlotMaskForItem(int itemNo)
+{
+    extern int GetItemAttr(int item_id, int attr); // Menu.cpp; ItemTable.h: #define WEAR_ABLE 500
+    if (itemNo <= 0) return 0;
+    const int type = itemNo / 1000;
+    if (type != 6 && type != 8 && type != 9 && type != 10) return 0;
+    switch (GetItemAttr(itemNo, 500))
+    {
+    case 2: case 10: return 1 << 0;
+    case 3: return 1 << 1;
+    case 4: return 1 << 2;
+    case 5: return 1 << 3;
+    case 6: return 1 << 4;
+    case 7: return 1 << 5;
+    case 8: return (1 << 6) | (1 << 7);
+    default: return 0;
+    }
 }
