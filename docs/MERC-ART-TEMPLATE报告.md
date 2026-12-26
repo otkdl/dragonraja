@@ -27,7 +27,7 @@
 | 一次重绘 | `seedance_once.py` → `seeds/{warrior,mage,priest,rogue}_once.png`（1024×1024） | 模型 `zhenzhen-image-nb-3-lowprice`，1k，1:1；输入 = 性别模板 + 2001 key-art 风格 + 2001 职业 idle 参考；每张 ¥0.09；4/4 成功 |
 | 切分/注册 | `cut_once.py` → 主 6 态+idle1–3/bar2+bardrink+bust；`cut_ext.py` → ext 8 态（run/run2/hurt/hurt2/die1–4） | 主：固定网格 128×170 切 8×6；ext：128×256 切 8×4；共同 scale+锚点 → 768×768 raw；**共 80 raw** |
 | 校验/证据 | `verify_template.py`（**655 PASS / 0 FAIL / 4 NOTES**）、`render_evidence.py` + `render_evidence_ext.py` | 断言组 A–H + ext；离线图/GIF 全部在 `evidence\` |
-| ext 模板/重绘/切分 | `build_ext_templates.py` → `templates/base_{male,female}_ext_{run_hurt,die}_8x4.png`；`seedance_ext.py` → `seeds/<cls>_ext_{run_hurt,die}.png`（8 张）；`cut_ext.py` → 32 raw | 原生 run46/48、hurt51/50、die53/51/50/52；cell 128×256、s_ext=2.0；raw scale=class_scale×(main_s/2.0) 保持与主素材同身体尺度；run/hurt mass 锚点、die bbox 居中、die4 缩到不裁 |
+| ext 模板/重绘/切分 | `build_ext_templates.py` → `templates/base_{male,female}_ext_{run_hurt,die}_8x4.png`；`seedance_ext.py` → `seeds/<cls>_ext_{run_hurt,die}.png`（8 张）；`cut_ext.py` → 32 raw | 原生 run46/48、hurt51/50、die53/51/50/52；cell 128×256、s_ext=2.0；**逐向按模板 ink 高归一**（hRatio 0.925–1.002；die4 0.84–1.00）；run/run2/hurt/hurt2/die1/die2 **mass 锚点**（脚轴 96，err≤0.5 raw）、die3/die4 bbox；die4 零裁切；宽幅武器/披风截断 103/256 格 ≤55 列（详见 §7.1） |
 | 构建 | `build-gm.ps1` 独立 OutRoot | 普通/GM，见 §5 |
 
 **产物**：`D:\BuildTools\merc-art-template-assets\{templates,seeds,scripts,out,evidence,baseline,compose_meta.json,ext_meta.json,state_audit.json}`；worktree `服务端\Client\Debug\` 同 **80 raw** + `GmDevMercVisual.cpp`。
