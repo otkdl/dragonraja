@@ -11,6 +11,7 @@
 #include "MenuServer.h"
 #include "Npc_Pattern.h"
 #include "AIManager.h"
+#include "MercenaryManager.h"
 #include "LogManager.h"
 
 extern bool IsWar();
@@ -599,10 +600,16 @@ bool CCombat::AttackLong(BYTE nType)
 	{
 		if (m_pTarget->ChairNum)		// 서버 AI이면 	// LTS AI2	
 		{
-			if (rand()%10 > 5)							// LTS AI2
+			// task-155: a mercenary hit always pulls the monster onto that mercenary;
+			// other NPC casters keep the legacy 50% roll.
+			if (MercenaryIsEntity(m_pCaster) || rand()%10 > 5)	// LTS AI2
 			{
 				g_pAIManager->SetAI(m_pTarget,NPC_PATTERN_ATTACKED);
-				g_pAIManager->SetTarget(m_pTarget,m_pCaster->GetServerID());
+				// task-155: NPC attacker (mercenary/pet/summon) must be encoded as NPCList index + 10000.
+				// The old raw GetServerID() pointed at a player slot, so GetTarget() returned NULL
+				// and the monster AI fell back to the nearest player next tick.
+				const int nAttackerTargetId = m_pCaster->IsNpc() ? (m_pCaster->GetServerID() + 10000) : (int)m_pCaster->GetServerID();
+				g_pAIManager->SetTarget(m_pTarget,nAttackerTargetId);
 			}
 		}
 	}
