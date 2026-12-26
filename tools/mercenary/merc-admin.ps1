@@ -15,7 +15,7 @@ EXAMPLES
   .\merc-admin.ps1 -Action RAW -Args "STATUS Rei"
 #>
 param(
-    [ValidateSet('STATUS','DETAIL','HIRE','DISMISS','REVIVE','MODE','AGGRO','KILL','EXP','SAVE','HELP','RAW')]
+    [ValidateSet('STATUS','DETAIL','HIRE','DISMISS','REVIVE','MODE','AGGRO','KILL','TESTHP','EXP','SAVE','HELP','RAW')]
     [string]$Action = 'STATUS',
     [string]$Owner = 'Rei',
     [string]$Class = 'warrior',
@@ -46,6 +46,7 @@ $argText = switch ($Action) {
     'MODE'    { "MODE $Owner $Mode" }
     'AGGRO'   { "AGGRO $Owner" }
     'KILL'    { "KILL $Owner" }
+    'TESTHP'  { "TESTHP $Owner $Amount" }  # task-118: admin-only deterministic HP set (e.g. -Amount 503)
     'EXP'     { "EXP $Owner $Amount" }
     'SAVE'    { "SAVE $Owner" }
     'HELP'    { 'HELP' }
