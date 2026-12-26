@@ -1,20 +1,27 @@
-﻿// GmDevMercVisual.cpp -- task-128 (MERC-NEW-ART)
+// GmDevMercVisual.cpp -- task-132 (MERC-ART-2001; integration from task-128)
 //
 // Original class artwork for the mercenary system, compiled in EVERY build.
 //   * Four brand-new characters generated 2026-12-26 with Seedance
-//     (model zhenzhen-image-nb-3-lowprice, 1k, 8-direction chibi turnaround
-//     sheets) and composed by D:\BuildTools\merc-art-assets\scripts\
-//     compose_sheets.py into 768x768 raw RGBA sheets.  NO old monster / NPC /
-//     Santa pixels are read or copied here; nothing on the server changes.
+//     (model zhenzhen-image-nb-3-lowprice, 1k, 8-direction turnaround sheets)
+//     in the 2001 Dragon Raja style: mature adult pretty-realism, semi-realistic
+//     dark-fantasy digital painting, steel / bronze / leather materials, ember
+//     orange accents; the 2001 key visual was used ONLY as a style/palette
+//     reference and each class idle sheet as its character reference.  Composed
+//     by D:\BuildTools\merc-art-2001-assets\scripts\compose_sheets_2001.py into
+//     768x768 raw RGBA sheets.  NO old monster / NPC / Santa pixels are read or
+//     copied here; nothing on the server changes.
 //   * Bar NPCs ("独酌·战士"/"法师"/"祭司"/"盗贼") -> <cls>_bar / <cls>_bardrink
 //     seated-on-stool + drinking-from-mug frames, alternating every ~650ms.
 //   * Hired mercenary entities ("Merc-Warrior" .. "Merc-Rogue") ->
 //     idle / walk / battle / attack1 / attack2 with the same action mapping as
 //     the GM Santa layer (walking: [walk, idle, walk, idle]; attack windup ->
 //     attack1, strike -> attack2, last frame -> battle; battle idle -> battle).
-//   * Class window + GM panel portrait -> idle d0 cell drawn into a rect.
+//   * Class window portrait -> idle d0 BUST crop (head + shoulders, task-132:
+//     a 250px full-body figure in a 168x196 card had an ~18px face; the bust
+//     crop shows the pretty-realism face / hair / armour detail).  GM panel
+//     class card (56x106) keeps the full-body idle d0.
 //
-// Sheet contract (produced by compose_sheets.py):
+// Sheet contract (produced by compose_sheets_2001.py):
 //   768x768 RGBA (2,359,296 bytes, raw, no header), 4 cols x 2 rows, 192x384
 //   cells, direction d -> col=d%4,row=d/4:
 //     d0 front, d1 front-right, d2 right, d3 back-right,
@@ -22,6 +29,11 @@
 //   Every cell shares the same ground anchor (96, 362) = foot centre / lowest
 //   boot or stool row, and a per-class body scale (idle bbox height 250px), so
 //   turn / peace<->battle / walk / attack never shift the feet on screen.
+//   task-132 anchor fix: footCx is now measured as the midpoint of the thick
+//   ground-support columns over the bottom 60 rows, re-measured on the FINAL
+//   rescaled cell and shifted to 96 (task-128's median-of-bottom-30-rows rule
+//   left 203 footCx FAILs, extreme cells off by up to ~59px).  All 224 cells
+//   now sit at 96 +-1 / 362 +-1 and no cell alpha touches its border.
 //   Our own soft ground shadow is drawn in the early shadow pass (the native
 //   NPC shadow is skipped for these two character kinds).
 //
@@ -246,6 +258,95 @@ void BlendCell(const unsigned char *sheet, int d, drt::RGB565View &view,
     }
 }
 
+// First opaque row of the idle d0 cell (top of the character's head).  Used to
+// crop the class-window portrait bust without hard-coding a per-class height.
+int IdleTop(const unsigned char *sheet)
+{
+    if (!sheet) return (int)(kAnchorY - kIdleCellH);
+    for (int y = 0; y < kCellH; ++y)
+    {
+        const unsigned char *row = sheet + (size_t)y * kSheetW * 4u; // d0: col 0, row 0
+        for (int x = 0; x < kCellW; ++x)
+            if (row[x * 4 + 3] > 64) return y;
+    }
+    return (int)(kAnchorY - kIdleCellH);
+}
+
+// Like BlendCell but draws a sub-rectangle [sx0,sx1) x [sy0,sy1) of cell d,
+// scaled to fit and bottom-anchored at (anchorX, bottomY).  Used for the
+// class-window bust portrait (head + shoulders) of the pretty-realism art.
+void BlendCrop(const unsigned char *sheet, int d, drt::RGB565View &view,
+               double anchorX, double bottomY, double scale,
+               int sx0, int sy0, int sx1, int sy1,
+               int clipX0, int clipY0, int clipX1, int clipY1)
+{
+    if (!sheet || scale <= 0.0) return;
+    if (d < 0 || d > 7) d = 0;
+    if (sx0 < 0) sx0 = 0;
+    if (sy0 < 0) sy0 = 0;
+    if (sx1 > kCellW) sx1 = kCellW;
+    if (sy1 > kCellH) sy1 = kCellH;
+    if (sx1 <= sx0 || sy1 <= sy0) return;
+    const int col = d % 4, row = d / 4;
+    const double w = (double)(sx1 - sx0) * scale;
+    const double h = (double)(sy1 - sy0) * scale;
+    const double dstX = anchorX - w * 0.5;
+    const double dstY = bottomY - h;
+    int x0 = (int)dstX; if (x0 < 0) x0 = 0;
+    int y0 = (int)dstY; if (y0 < 0) y0 = 0;
+    int x1 = (int)(dstX + w) + 1; if (x1 > view.width) x1 = view.width;
+    int y1 = (int)(dstY + h) + 1; if (y1 > view.height) y1 = view.height;
+    if (clipX0 > x0) x0 = clipX0;
+    if (clipY0 > y0) y0 = clipY0;
+    if (clipX1 < x1) x1 = clipX1;
+    if (clipY1 < y1) y1 = clipY1;
+    if (x0 >= x1 || y0 >= y1) return;
+    const double inv = 1.0 / scale;
+    const double sub = inv / 3.0;
+    const int rowBase = row * kCellH;
+    for (int py = y0; py < y1; ++py)
+    {
+        unsigned short *dstRow = drt::Row565(view, py);
+        const double vc = (double)sy0 + ((double)py + 0.5 - dstY) * inv;
+        for (int px = x0; px < x1; ++px)
+        {
+            const double uc = (double)sx0 + ((double)px + 0.5 - dstX) * inv;
+            int sumA = 0, sumR = 0, sumG = 0, sumB = 0;
+            for (int j = -1; j <= 1; ++j)
+            {
+                int sy = (int)(vc + j * sub);
+                if (sy < sy0) sy = sy0; else if (sy >= sy1) sy = sy1 - 1;
+                const unsigned char *srow = sheet + ((size_t)(rowBase + sy) * kSheetW + col * kCellW) * 4u;
+                for (int i = -1; i <= 1; ++i)
+                {
+                    int sx = (int)(uc + i * sub);
+                    if (sx < sx0) sx = sx0; else if (sx >= sx1) sx = sx1 - 1;
+                    const unsigned char *p = srow + sx * 4;
+                    int a = p[3];
+                    if (!a) continue;
+                    sumA += a;
+                    sumR += p[0] * a;
+                    sumG += p[1] * a;
+                    sumB += p[2] * a;
+                }
+            }
+            if (sumA <= 0) continue;
+            int a = sumA / 9;
+            if (a <= 0) continue;
+            int sr = sumR / sumA, sg = sumG / sumA, sb = sumB / sumA;
+            unsigned short dst = dstRow[px];
+            int dr = ((dst >> 11) & 31) * 255 / 31;
+            int dg = ((dst >> 5) & 63) * 255 / 63;
+            int db = (dst & 31) * 255 / 31;
+            int rr = (sr * a + dr * (255 - a)) / 255;
+            int gg = (sg * a + dg * (255 - a)) / 255;
+            int bb = (sb * a + db * (255 - a)) / 255;
+            if (rr > 255) rr = 255; if (gg > 255) gg = 255; if (bb > 255) bb = 255;
+            dstRow[px] = (unsigned short)(((rr >> 3) << 11) | ((gg >> 2) << 5) | (bb >> 3));
+        }
+    }
+}
+
 bool IsWalkingAction(int action)
 {
     switch (action)
@@ -419,11 +520,12 @@ bool GmDevMercVisual_DrawPortrait(int cls, int lx, int ly, int lw, int lh, int s
 
     GdiFlush(); // make sure pending GDI text/fills are already in the canvas
 
-    // class-tinted backing card
+    // class-tinted backing card (task-132: 2001 palette — steel+crimson,
+    // bronze+cold cyan, ivory+pale gold, black leather+ember orange)
     static const int kBg[5][3] = {
-        {0, 0, 0}, {46, 32, 28}, {30, 28, 54}, {46, 40, 28}, {26, 42, 36}};
+        {0, 0, 0}, {32, 27, 27}, {25, 29, 29}, {35, 36, 29}, {29, 24, 21}};
     static const int kAcc[5][3] = {
-        {0, 0, 0}, {210, 96, 66}, {120, 110, 230}, {236, 206, 120}, {86, 190, 140}};
+        {0, 0, 0}, {176, 62, 44}, {68, 158, 190}, {212, 184, 120}, {208, 116, 50}};
     for (int y = y0; y < y1; ++y)
     {
         unsigned short *row = drt::Row565(view, y);
@@ -457,14 +559,30 @@ bool GmDevMercVisual_DrawPortrait(int cls, int lx, int ly, int lw, int lh, int s
         }
     }
 
-    // sprite: idle d0, anchored to the bottom-centre of the card
+    // sprite: idle d0.
     int inset = (style == 1) ? 10 : 4;
     int availW = x1 - x0 - 2 * inset;
     int availH = y1 - y0 - 2 * inset;
+    double anchorX = (double)(x0 + x1) / 2.0;
+    if (style == 1)
+    {
+        // class-window portrait: idle d0 BUST crop (head + shoulders) so the
+        // pretty-realism face / hair / armour detail stays readable in the card.
+        int top = IdleTop(sheet);
+        int sx0 = kAnchorX - 60, sx1 = kAnchorX + 60;
+        int sy0 = top - 8; if (sy0 < 0) sy0 = 0;
+        int sy1 = sy0 + 120; if (sy1 > kCellH) sy1 = kCellH;
+        double sH = (double)availH / (double)(sy1 - sy0);
+        double sW = (double)availW / (double)(sx1 - sx0);
+        double s = sH < sW ? sH : sW;
+        double bottomY = (double)(y1 - inset + 2);
+        BlendCrop(sheet, 0, view, anchorX, bottomY, s, sx0, sy0, sx1, sy1, x0 + bw, y0 + bw, x1 - bw, y1 - bw);
+        return true;
+    }
+    // GM panel class card (56x106): full-body idle d0, anchored bottom-centre.
     double sH = (double)availH / 330.0;
     double sW = (double)availW / 192.0;
     double s = sH < sW ? sH : sW;
-    double anchorX = (double)(x0 + x1) / 2.0;
     double anchorY = (double)(y1 - inset + 2);
     BlendCell(sheet, 0, view, anchorX, anchorY, s, 0, x0 + bw, y0 + bw, x1 - bw, y1 - bw);
     return true;
