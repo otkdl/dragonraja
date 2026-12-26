@@ -1,4 +1,4 @@
-// GmDevMerc.cpp -- GM_DEV_BUILD only: task-113 (M1) mercenary bar / panel / hospital UI.
+﻿// GmDevMerc.cpp -- GM_DEV_BUILD only: task-113 (M1) mercenary bar / panel / hospital UI.
 //
 // Self-contained overlay drawn over the world frame with the same ordered GDI
 // approach as GmDevPanel (fills + text via DRT_GetGDI + GdiFlush).  It does not
