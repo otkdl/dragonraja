@@ -80,6 +80,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\DragonRajaBuild\client-gm
 - **顶栏收敛**：`gm_dev_menu.rc` 只保留一个 `GM` 顶层组：打开 GM 面板（F9）/连接与状态.../GM 通道自检（只读）.../还原全部预览（灰）/审计目录/客户端目录/启动器日志/关于；动态标签含 GM 模式状态。旧 6 组顶层菜单已移除（历史 M1 构建仍保留旧菜单）。
 - **M2.0 自操作**：`CMD_GM_DEV_SELF 14997` / `_ACK 14998`；服务端 `AdminControl.cpp GmDevSelfHandlePacket`（token HMAC、时间窗、nonce replay、按连接角色绑定、ON/OFF/QUERY 全审计、失败关闭）；当前仅有 GM 状态钩子（M2.2–M2.4 留空）。共享旧 MapServer 无此 handler：M2.1 候选 auto-ON 会超时为“未确认（无回包）”，不回 ACK；真实 ON/审计需部署新 `D:\DragonRajaBuild\server-gm\MapServer.exe` 做隔离端到端。
 - **GUI 修复（B2431ABF）**：面板背景/文字全部走同一 GDI DC（FillRect/TextOutA + GdiFlush + 重置 TextAlign/BkMode/ROP2/ClipRgn），修复 chat 激活时旧字残影；Chat/ChatTarget/Common/Mail 子 EDIT WndProc 前置转发 F9/Esc（真实键在聊天焦点下也切换/隐藏面板；面板可见时 Esc 即使 chat=1 也隐藏）。QA chat=0/1 验证通过。\n- **部署隔离**：用户 `D:\DragonRajaGM\gm-client` 当前是稳定 GM+actor `76C28B46…`（main d604dc6：B3F 红剑 + M1-fix3 + actor 修复，**无 M2.1 WIP**；旧 `7C0E` 备份 `.7c0e-actor-before.bak`）；M2.1 候选（当前 `B2431ABF…`，含 GUI 修复）只在 `D:\DragonRajaGM\gm-client-m21-wip` 与构建 `out`，验收后再部署。
+## M3 地图传送（task-124，`feature/gm-map-teleport`）
+
+- **入口**：进世界后 `F9` 打开 GM 面板 → 底部新增 **`地图传送…`** 按钮 → 独立「GM 地图传送」浮层（1280×720 逻辑坐标，随视图缩放）。浮层打开时独占键鼠（F9/Esc 关闭），关闭后 F9/F10/聊天/HUD 恢复。
+- **UI**：当前角色/地图（中文名+mapfile）/坐标；左侧 102 条 `data/map_info.bin` 地图列表（`#ID 中文名 [MAPFILE]`、当前图标记、搜索 ID/英文名、滚轮与 ↑↓/PgUp/PgDn 滚动、滚动条）；右侧目标摘要/尺寸、X/Y 输入（tile，非空/数字/范围校验）、6 个快捷目的地、状态/错误区；`确认传送` 需**两次点击**确认；`关闭`/Esc 取消。
+- **快捷目的地**（坐标均经 base `.map` `attr_dont=0` 校验）：新手村·出生点 `SCHOLIUM2 119,143`、新手村·酒吧 `102,39`、新手村·医院 `108,16`（MERC-M1-DEPLOY 附录 A 酒吧#76/医院#79 所在格）、贺坦特村 `MA-IN 245,115`、雷诺斯市 `RENES_C 210,175`、巴拉坦 `BARANTAN 325,98`（后三个为服务端 `NationSys/LTSSupport` 既有传送坐标）。
+- **协议**：复用 token-HMAC `CMD_GM_DEV_MAP`，新增 `GMDEV_MAP_OP_TELEPORT=12`，payload `"<MAPFILE> <x> <y>"`；服务端要求 **GM 模式 ON**，校验地点/范围/可走/等级/移动类型/目标图在线；同图 `MovePc()`，跨图 `MapMove()`（既有 GotoMap/Agent 流程）；**每次尝试写审计** `op=MAP_TELEPORT target=角色 args=from=… to=… result=OK/ERR`；失败码映射中文提示。
+- **文件**：新增 `服务端/Client/Debug/GmDevTeleport.cpp/.h`；改 `GmDevPanel.cpp`（按钮）、`dragon.cpp`/`EditWndMgr.cpp`/`gameproc.cpp`/`network.cpp`（挂接）、`Library/Shared/GmDevMapProtocol.h`、`Mapserver/AdminControl.cpp`。未改地图编辑器/Merc/倍率/HUD。
+- **候选（隔离实测，未部署）**：客户端 `D:\BuildTools\gm-map-teleport-client\out\dragonraja-gm.exe` SHA256 `BF2B4AB31D784F1AF796D70E34D4E820388785E474CEEB378DD6A0EAD440CAF9`（4,646,912 B）；MapServer 候选见 `D:\BuildTools\gm-map-teleport-server\out\`（clean/ODBC 两版，部署清单见报告）。
+- **报告**：`D:\DragonRajaGM\docs\GM-MAP-TELEPORT报告.md`（入口/UI/协议/服务端/坐标来源/截图/验证/残余/部署清单）。
+- **边界**：中文 IME 搜索未做（仅 ID/英文名/ASCII）；`Home/End` 不绑定（聊天激活时游戏会重贴 `VK_END`）；跨图需目标图在线且 map-to-map/Agent 流程正常，客户端 4 秒未切换会提示可重试；佣兵跨图跟随/召回、F10 overlay 跨图回归未专门覆盖；独立 QA 另派 task-125。
+
 ## 已知边界 / M2 方向
 
 - **M1-fix（2026-12-24）**：修复 GM 状态/关于 MessageBox 关闭后登录输入失焦（账号/密码为空）：`GM_DEV_BUILD` 下 `WM_SETFOCUS` 重定向到登录隐藏 EDIT、`ShowInfo`/`WM_EXITMENULOOP` 恢复激活与 EDIT 焦点；详见 `docs/gm-client/M1-fix-登录失焦修复报告.md`。验收脚本已改为真实点击“确定”关状态框。
