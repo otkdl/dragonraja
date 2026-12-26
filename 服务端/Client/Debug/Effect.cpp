@@ -31,6 +31,7 @@
 #include "CombatSys.h"
 #include "NumberAniMgr.h"
 #include "MergeData.h"	// 030821 kyo
+#include "GmDevMercVisual.h"	// task-157: mercenary friendly-magic targeting
 
 CMergeData g_MergeData;	// 030821 kyo
 
@@ -2955,7 +2956,17 @@ void CheckDoingAppointMagic(void)
 	}	
 	
 	///////////////// 나를 제외한 특정 대상을 정확히 클릭했는데 너무 근접한 경우
-	if ( g_GameInfo.nSelectedSpriteType != SPRITETYPE_ITEM && (g_GameInfo.lpcharacter != NULL && g_GameInfo.lpcharacter != Hero) )
+	// task-157 (MERC-BUFF-MAGIC): a hired mercenary follows its owner at ~2 tiles,
+	// so the legacy "target must be at least 2 tiles away" anti-point-blank gate
+	// would silently drop friendly casts on it.  Exempt only a mercenary target
+	// of a recovery/protection/assistance spell; player/other targets and all
+	// harmful spells keep the original minimum-distance rule.
+	const int nMercMagicType = g_lpMT[Hero->excute_MagicNum].magic_Type;
+	const bool bMercFriendlyTarget =
+		g_GameInfo.lpcharacter != NULL && g_GameInfo.lpcharacter != Hero &&
+		GmDevMercVisual_IsMercenary(g_GameInfo.lpcharacter) &&
+		nMercMagicType / 10 >= 1 && nMercMagicType / 10 <= 3;
+	if ( !bMercFriendlyTarget && g_GameInfo.nSelectedSpriteType != SPRITETYPE_ITEM && (g_GameInfo.lpcharacter != NULL && g_GameInfo.lpcharacter != Hero) )
 	{	
 		///////////////////// 0704 lkh 수정 ////////////////////////
 		if ( sqrt(pow(Hero->x - x, 2) + pow(Hero->y - y, 2)) < TILE_SIZE*2 )	//적과의 이격 거리가 2타일 이내인 경우
