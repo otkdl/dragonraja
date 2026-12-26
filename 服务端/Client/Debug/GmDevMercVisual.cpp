@@ -666,17 +666,24 @@ static int BaseStance()
 // (ACTION_RUN=12 and ACTION_ATTACKED=13 never collide with the MON1 enum).
 // Note: action 2 is BOTH MON1_ATTACKED and ACTION_BATTLE_WALK_OWNHAND; for MON1
 // entities (all mercenaries are NPC/MON1 on the wire) it is a hurt flinch.
+// The pure rule lives in GmDevMercVisual.h (GmDevMercNativeStateForAction /
+// GmDevMercRunFlag) so it can be unit-tested offline (scripts/test_anim_rule.cpp).
+static_assert(ST_IDLE == GMERC_ST_IDLE && ST_WALK == GMERC_ST_WALK && ST_BATTLE_WALK == GMERC_ST_BATTLE_WALK &&
+              ST_BATTLE == GMERC_ST_BATTLE && ST_RUN == GMERC_ST_RUN && ST_ATTACK == GMERC_ST_ATTACK &&
+              ST_HURT == GMERC_ST_HURT && ST_DIE == GMERC_ST_DIE,
+              "GmDevMercNativeState must match the ST_* order");
+
 static int DesiredNativeState(CCharacter *ch)
 {
     const int action = (int)ch->nCurrentAction;
-    if (action == ACTION_DIE || action == MON1_DIE) return ST_DIE;
-    if (action == ACTION_ATTACKED) return ST_HURT;
-    if (action == 2 && ch->animationType == ANIMATION_TYPE_MON1) return ST_HURT;
-    if (action == ACTION_RUN) return ST_RUN;
-    if (action == ACTION_BASIC_WALK || action == 2 || action == ACTION_BATTLE_WALK_TWOHAND)
-        return OwnerInBattle() ? ST_BATTLE_WALK : ST_WALK;
-    if (IsAttackAction(action)) return ST_ATTACK;
-    return BaseStance();
+    const int mon1 = (ch->animationType == ANIMATION_TYPE_MON1) ? 1 : 0;
+    const int ownerBattle = OwnerInBattle() ? 1 : 0;
+    int running = 0;
+    // Run trigger (task-152 follow-up): MON1 walk never carries ACTION_RUN; mirror the
+    // owner's real movement cadence (run frames 44-49) instead of always playing walk.
+    if (action == ACTION_RUN || action == ACTION_BASIC_WALK || action == 2 || action == ACTION_BATTLE_WALK_TWOHAND)
+        running = GmDevMercRunFlag(action, (Hero != 0) ? (int)Hero->nCurrentAction : 0, (int)ch->pathcount);
+    return GmDevMercNativeStateForAction(action, mon1, ownerBattle, running);
 }
 
 // Per-entity native clock: tick = elapsed * 15 / 1000 (66.67 ms/tick, the AniTable
