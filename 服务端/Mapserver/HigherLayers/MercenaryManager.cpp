@@ -8,6 +8,7 @@
 #include "Area.h"
 #include "BattleManager.h"
 #include "Chatting.h"
+#include "Map.h"
 
 #include <string>
 #include <vector>
@@ -17,6 +18,8 @@
 #include <cstdarg>
 #include <math.h>
 #include <stdio.h>
+#include <ctype.h>
+#include <string.h>
 
 extern t_connection connections[];
 extern char MapName[];
@@ -29,6 +32,8 @@ extern void SendModifyPositionNPC(t_connection c[], int npc);
 extern void killCharacter(CHARLIST *a, CHARLIST *d);
 extern void SendCharacterCondition(CHARLIST *lpChar, int change_HP);
 extern char MapName[MAX_PATH];
+extern void TransArea(BYTE nType, CHARLIST *pTarget, int nX, int nY);
+extern bool GmDevSelfIsGmModeOn(int cn);
 
 namespace {
 
@@ -42,7 +47,12 @@ const int MERC_STATE_DEAD = 2;
 const int MERC_MODE_FOLLOW = 0;
 const int MERC_MODE_HOLD = 1;
 const int MERC_MODE_STOP = 2;
+const int MERC_MODE_ATTACK = 3; // task-136: active monster-seeking mode
 const int MERC_MAX_LEVEL_HARD = 100;
+// task-136: reference player gaits.  Sprite 000/001 AniTable: walk = 711 ms/tile,
+// run = 426 ms/tile at player base move power 50 (GetMovePower for players = 50 + shoes).
+const int kPlayerWalkMs = 711;
+const int kPlayerRunMs = 426;
 
 struct MercConfig
 {
@@ -52,6 +62,8 @@ struct MercConfig
     int expPercent = 25;       // % of owner base exp, independent; never 100x player rate
     int maxLevel = 100;
     int followGapTiles = 4;
+    int followTeleportTiles = 10; // task-136: farther than this many tiles => instant relocate beside owner
+    int followStopTiles = 2;      // task-136: preferred follow-slot radius around owner (side/back)
     int aggroRangeTiles = 10;
     int barNpcNo = 76;         // Master of store (SCHOLIUM2 has 73..80, no 72)
     int hospitalNpcNo = 79;    // Master of Alchemy acts as healer
@@ -90,6 +102,12 @@ struct OwnerState
     DWORD nextAttackTick = 0;
     DWORD lastPersistTick = 0;
     int lastTarget = -1;
+    // task-136: follow-move bookkeeping (in-memory only).
+    int followGoalX = -1, followGoalY = -1;
+    int followOwnerX = -1, followOwnerY = -1;
+    DWORD followPlanTick = 0;
+    DWORD lastTeleportTick = 0;
+    DWORD lastYieldTick = 0;
     bool dirty = false;
     bool loaded = false;
     // task-113 (M1): per-mercenary skill cooldowns and a small "energy" pool.
@@ -507,6 +525,8 @@ void LoadConfig()
     g_cfg.expPercent = GetPrivateProfileIntA("mercenary", "ExpPercent", 25, ini);
     g_cfg.maxLevel = GetPrivateProfileIntA("mercenary", "MaxLevel", 100, ini);
     g_cfg.followGapTiles = GetPrivateProfileIntA("mercenary", "FollowGapTiles", 4, ini);
+    g_cfg.followTeleportTiles = GetPrivateProfileIntA("mercenary", "FollowTeleportTiles", 10, ini);
+    g_cfg.followStopTiles = GetPrivateProfileIntA("mercenary", "FollowStopTiles", 2, ini);
     g_cfg.aggroRangeTiles = GetPrivateProfileIntA("mercenary", "AggroRangeTiles", 10, ini);
     g_cfg.barNpcNo = GetPrivateProfileIntA("mercenary", "BarNpcNo", 76, ini);
     g_cfg.hospitalNpcNo = GetPrivateProfileIntA("mercenary", "HospitalNpcNo", 79, ini);
@@ -525,6 +545,11 @@ void LoadConfig()
     if (g_cfg.maxLevel < 1) g_cfg.maxLevel = 1;
     if (g_cfg.maxLevel > MERC_MAX_LEVEL_HARD) g_cfg.maxLevel = MERC_MAX_LEVEL_HARD;
     if (g_cfg.followGapTiles < 1) g_cfg.followGapTiles = 1;
+    if (g_cfg.followGapTiles > 8) g_cfg.followGapTiles = 8;
+    if (g_cfg.followTeleportTiles < g_cfg.followGapTiles + 2) g_cfg.followTeleportTiles = g_cfg.followGapTiles + 2;
+    if (g_cfg.followTeleportTiles > 30) g_cfg.followTeleportTiles = 30;
+    if (g_cfg.followStopTiles < 1) g_cfg.followStopTiles = 1;
+    if (g_cfg.followStopTiles > 3) g_cfg.followStopTiles = 3;
     if (g_cfg.aggroRangeTiles < 1) g_cfg.aggroRangeTiles = 1;
     if (g_cfg.maxPerMap < 1) g_cfg.maxPerMap = 1;
     if (g_cfg.attackIntervalMs < 300) g_cfg.attackIntervalMs = 300;
@@ -569,9 +594,9 @@ void EnsureInitialized()
         g_schemaChecked = false;
         Log("AutoMigrate=1: mercenary table ensure attempted (explicit sql/mercenary-schema.sql is preferred)");
     }
-    Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d aggro_range=%d",
+    Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d follow_teleport=%d follow_stop=%d aggro_range=%d",
         g_cfg.enabled, g_cfg.autoMigrate, g_cfg.dbName.empty() ? "(current)" : g_cfg.dbName.c_str(), g_cfg.expPercent, g_cfg.maxLevel,
-        g_cfg.barNpcNo, g_cfg.hospitalNpcNo, g_cfg.followGapTiles, g_cfg.aggroRangeTiles);
+        g_cfg.barNpcNo, g_cfg.hospitalNpcNo, g_cfg.followGapTiles, g_cfg.followTeleportTiles, g_cfg.followStopTiles, g_cfg.aggroRangeTiles);
     for (size_t i = 0; i < g_barMaps.size(); ++i)
         Log("bar placement map=%s seats=%d,%d %d,%d %d,%d %d,%d", g_barMaps[i].map.c_str(),
             g_barMaps[i].x[0], g_barMaps[i].y[0], g_barMaps[i].x[1], g_barMaps[i].y[1],
@@ -743,7 +768,25 @@ const char *StateName(int s)
 }
 const char *ModeName(int m)
 {
-    switch (m) { case MERC_MODE_HOLD: return "hold"; case MERC_MODE_STOP: return "stop"; default: return "follow"; }
+    switch (m)
+    {
+    case MERC_MODE_HOLD: return "hold";
+    case MERC_MODE_STOP: return "stop";
+    case MERC_MODE_ATTACK: return "attack";
+    default: return "follow";
+    }
+}
+// task-136: shared parser for chat "/merc attack", admin "MODE <owner> attack"
+// and the player protocol "MODE attack"/"attack".
+int ParseModeToken(const std::string &raw)
+{
+    std::string ms;
+    for (size_t i = 0; i < raw.size(); ++i) ms.push_back((char)tolower((unsigned char)raw[i]));
+    if (ms == "follow") return MERC_MODE_FOLLOW;
+    if (ms == "hold") return MERC_MODE_HOLD;
+    if (ms == "stop") return MERC_MODE_STOP;
+    if (ms == "attack") return MERC_MODE_ATTACK;
+    return -1;
 }
 
 std::string RowSummary(const MercRow &r)
@@ -815,6 +858,323 @@ void PersistOwner(OwnerState &st, bool forceAudit = false)
     (void)forceAudit;
 }
 
+// ---------------------------------------------------------------------------
+// task-136: placement / follow-movement helpers.
+//
+// Why the old follow felt "floaty" (root causes measured from the code + the
+// client/server animation tables):
+//  1. Follow target was the owner's EXACT tile (and spawn fell back to it), so
+//     the merc ended up stacked on the player after every catch-up / hire / revive.
+//  2. Speed was whatever the class template's MoveP happened to be times the
+//     class sprite's OWN walk table (sprite 081 = 1066 ms/tile, 084 = 362,
+//     083/085 = 341 at MoveP 50) - unrelated to the player's 711 ms/tile walk /
+//     426 ms/tile run, and different per class.  A full path also makes the
+//     client switch to run animation while the 2001 walk sheet has no run gait,
+//     which reads as sliding.
+//  3. With a 600 ms control tick and a full-length stale path the merc either
+//     lagged far behind (then sprinted to the old spot) or arrived on the player.
+//  4. There was no far-distance relocate at all.
+//
+// Fix: (a) every follow/spawn/teleport target is a FREE SIDE/BACK tile 1-3
+// tiles around the owner (never the owner tile, never an occupied tile);
+// (b) per-move MoveP is calibrated so the server's desttime equals the player's
+// own walk (711 ms/tile) or run (426 ms/tile) cadence - the client derives the
+// mercenary's animation/step speed from desttime, so the gait matches the
+// player instead of the class sprite's native table; (c) beyond
+// FollowTeleportTiles the merc is relocated instantly (CMD_SERVER_MAGIC_POSITION
+// via TransArea, nType=0) to a free side/back tile; (d) the merc yields
+// (short relocate) when a player's next steps would land on its tile.
+// ---------------------------------------------------------------------------
+
+const int kMercDx[8] = {0, -1, -1, -1, 0, 1, 1, 1}; // same dir order as NPC_GetDir / MoveDirTbl
+const int kMercDy[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+
+bool MapTileInBounds(int x, int y)
+{
+    if (x < 0 || y < 0) return false;
+    if (x >= VILLAGE_SIZE || y >= VILLAGE_SIZE) return false;
+    if (x >= g_Map.file.wWidth || y >= g_Map.file.wHeight) return false;
+    return true;
+}
+
+// A tile is usable for the merc only when the map allows walking, no actor
+// (player, NPC, other mercenary, bar NPC) stands on it, and it is not occupied.
+// TileMap[].occupied alone is not enough: NPC_Create() marks its own tile
+// unoccupied, so live actor positions are checked explicitly as well.
+bool IsMercSlotTileFree(int x, int y, const CHARLIST *self, const CHARLIST *owner)
+{
+    if (!MapTileInBounds(x, y)) return false;
+    if (TileMap[x][y].attr_dont) return false;
+    if (TileMap[x][y].occupied) return false;
+    if (owner && owner->MoveSx == x && owner->MoveSy == y) return false;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || !ch->Name[0] || ch->bAlive >= DEAD_) continue;
+        if (ch->MoveSx == x && ch->MoveSy == y) return false;
+        if (ch->X / TILE_SIZE == x && ch->Y / TILE_SIZE == y) return false;
+    }
+    for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+    {
+        CHARLIST *n = &NPCList[i];
+        if (n->bAlive != ALIVE_) continue;
+        if (n == self) continue;
+        if (n->MoveSx == x && n->MoveSy == y) return false;
+    }
+    return true;
+}
+
+// Pick a free annular slot (Chebyshev radius minR..maxR) around the owner.
+// Preference: behind the owner's movement/facing direction, side second, never
+// front when avoidable.  escapeMerc=true rewards distance from the merc's
+// current tile (used when the merc must get out of a player's way).
+bool PickMercSlot(const CHARLIST *owner, const CHARLIST *merc, int minR, int maxR, bool escapeMerc, int &outX, int &outY)
+{
+    outX = -1; outY = -1;
+    if (!owner) return false;
+    int mdx = 0, mdy = 0;
+    const bool ownerMoving = (owner->MoveLength > owner->MovePathCount);
+    if (ownerMoving)
+    {
+        mdx = owner->MoveSx - owner->OldMoveSx;
+        mdy = owner->MoveSy - owner->OldMoveSy;
+        if (mdx == 0 && mdy == 0)
+        {
+            const int pc = owner->MovePathCount;
+            if (pc >= 0 && (pc >> 1) < MAX_DIR_TABLE)
+            {
+                const int raw = (int)(unsigned char)owner->MoveDirTbl[pc >> 1];
+                const int dir = (pc & 1) ? (raw & 0x0f) : ((raw >> 4) & 0x0f);
+                if (dir >= 0 && dir < 8) { mdx = kMercDx[dir]; mdy = kMercDy[dir]; }
+            }
+        }
+    }
+    else
+    {
+        const int dir = (int)owner->Direction;
+        if (dir >= 0 && dir < 8) { mdx = kMercDx[dir]; mdy = kMercDy[dir]; }
+    }
+    int best = -1000000;
+    bool found = false;
+    for (int r = minR; r <= maxR; ++r)
+    {
+        for (int dy = -r; dy <= r; ++dy)
+        {
+            for (int dx = -r; dx <= r; ++dx)
+            {
+                if ((std::max)(abs(dx), abs(dy)) != r) continue;
+                const int tx = owner->MoveSx + dx, ty = owner->MoveSy + dy;
+                if (!IsMercSlotTileFree(tx, ty, merc, owner)) continue;
+                int score = 0;
+                const int dot = dx * mdx + dy * mdy; // <0 behind, 0 side, >0 front
+                if (dot < 0) score += 26 * (-dot);
+                else if (dot == 0) score += 12;
+                else score -= 40 * dot;
+                if (merc)
+                {
+                    const int dist = abs(tx - merc->MoveSx) + abs(ty - merc->MoveSy);
+                    score += escapeMerc ? (6 * dist) : (-3 * dist);
+                }
+                score -= 2 * r;
+                if (score > best) { best = score; outX = tx; outY = ty; found = true; }
+            }
+        }
+    }
+    return found;
+}
+
+// True when any player (the owner with a 3-step look-ahead, others 2 steps) is
+// already standing on the merc's tile or is about to step onto it.  The merc
+// then side-steps out of the way so follow can never end stacked on a player.
+bool AnyPlayerStepOnMerc(CHARLIST *owner, CHARLIST *merc)
+{
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || !ch->Name[0] || ch->bAlive >= DEAD_) continue;
+        if (ch->MoveSx == merc->MoveSx && ch->MoveSy == merc->MoveSy) return true;
+        int remain = (int)ch->MoveLength - (int)ch->MovePathCount;
+        if (remain <= 0) continue;
+        int x = ch->MoveSx, y = ch->MoveSy;
+        const int look = (ch == owner) ? 3 : 2;
+        for (int k = 0; k < look && k < remain; ++k)
+        {
+            const int pc = (int)ch->MovePathCount + k;
+            if (pc < 0 || (pc >> 1) >= MAX_DIR_TABLE) break;
+            const int raw = (int)(unsigned char)ch->MoveDirTbl[pc >> 1];
+            const int dir = (pc & 1) ? (raw & 0x0f) : ((raw >> 4) & 0x0f);
+            if (dir < 0 || dir >= 8) break;
+            x += kMercDx[dir]; y += kMercDy[dir];
+            if (x == merc->MoveSx && y == merc->MoveSy) return true;
+        }
+    }
+    return false;
+}
+
+// Reference per-tile delay: mirror the owner's real per-tile movement delay.
+// Get_MoveDelayTime(owner) already folds in the owner's sprite, MoveType
+// (walk / run / horse), MoveLength and CalcMovePower() (shoes / status), so the
+// merc tracks the owner's actual cadence instead of a fixed 711 ms walk
+// constant (task-136 real-run finding: a sprinting owner pulled away and the
+// merc teleported every 1-2s).  Fall back to the player walk/run constants
+// only when the engine returns 0 (e.g. owner not yet initialised).
+int MercRefDelayMs(CHARLIST *owner, CHARLIST *merc, int targetX, int targetY)
+{
+    if (owner)
+    {
+        const DWORD ownerDelay = Get_MoveDelayTime(owner);
+        if (ownerDelay > 0) return (int)ownerDelay;
+    }
+    bool run = false;
+    if (owner && owner->MoveLength > owner->MovePathCount && owner->HorseNo <= 0 && owner->MoveType == 1) run = true;
+    if (merc)
+    {
+        const int d = (std::max)(abs(targetX - merc->MoveSx), abs(targetY - merc->MoveSy));
+        if (d > 5) run = true;
+    }
+    int power = 50;
+    if (owner && owner->HorseNo <= 0)
+    {
+        const int p = owner->CalcMovePower();
+        if (p > 50 && p <= 100) power = p;
+    }
+    return (run ? kPlayerRunMs : kPlayerWalkMs) * 50 / power;
+}
+
+// Get_MoveDelayTime() == K / MoveP for mercenary sprites (all four class sprites
+// fall through the default branch of the switch).  Calibrate MoveP so the
+// server's desttime - which the client also uses to pick walk speed - equals
+// the wanted player cadence.  This removes the class-sprite / template MoveP
+// dependence entirely.
+void SetMercMovePowerForDelay(CHARLIST *merc, int wantedMs)
+{
+    if (!merc) return;
+    if (wantedMs < 60) wantedMs = 60;
+    int curP = (int)merc->MoveP;
+    if (curP <= 0) curP = 20;
+    const int curDelay = (int)Get_MoveDelayTime(merc);
+    if (curDelay <= 0) { merc->MoveP = (short)curP; return; }
+    int newP = (int)(((double)curP * (double)curDelay) / (double)wantedMs + 0.5);
+    if (newP < 1) newP = 1;
+    if (newP > 310) newP = 310;
+    merc->MoveP = (short)newP;
+}
+
+// Build a fresh path to (tx,ty) at the wanted player cadence.  The caller may
+// call this mid-walk (re-path): the old path counters are cleared first since
+// NPC_MakePath() refuses a rebuild while MovePathCount >= 2.
+bool PlanMercMoveTo(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int tx, int ty, const char *why)
+{
+    if (!owner || !merc) return false;
+    if (!MapTileInBounds(tx, ty)) return false;
+    const bool wasMoving = (merc->MoveLength > merc->MovePathCount);
+    const int delay = MercRefDelayMs(owner, merc, tx, ty);
+    SetMercMovePowerForDelay(merc, delay);
+    merc->MoveLength = 0;
+    merc->MovePathCount = 0;
+    merc->MoveGox = merc->X;
+    merc->MoveGoy = merc->Y;
+    if (!NPC_MakePath(merc, tx, ty, 2))
+    {
+        Log("follow plan failed owner=%s npc=%d from=(%d,%d) to=(%d,%d) why=%s moving=%d",
+            st.ownerName.c_str(), st.npcId, merc->MoveSx, merc->MoveSy, tx, ty, why, wasMoving ? 1 : 0);
+        if (wasMoving && MapTileInBounds(merc->MoveSx, merc->MoveSy))
+        {
+            TileMap[merc->MoveSx][merc->MoveSy].occupied = true;
+            TransArea(0, merc, merc->MoveSx, merc->MoveSy);
+            merc->OldMoveSx = merc->MoveSx; merc->OldMoveSy = merc->MoveSy;
+            merc->WalkTime = global_time;
+        }
+        return false;
+    }
+    SendModifyPositionNPC(connections, merc->GetServerID());
+    SendMoveNPCArea(connections, merc->GetServerID());
+    st.followGoalX = tx; st.followGoalY = ty;
+    st.followOwnerX = owner->MoveSx; st.followOwnerY = owner->MoveSy;
+    st.followPlanTick = timeGetTime();
+    Log("follow move owner=%s npc=%d from=(%d,%d) to=(%d,%d) path=%d movep=%d delay_ms=%d why=%s",
+        st.ownerName.c_str(), st.npcId, merc->MoveSx, merc->MoveSy, tx, ty, (int)merc->MoveLength, (int)merc->MoveP, delay, why);
+    return true;
+}
+
+// Instant relocate (far follow / yield / spawn recovery).  TransArea(0, ...)
+// clears the path, releases old area data, updates the server tile and sends
+// CMD_SERVER_MAGIC_POSITION so every nearby client snaps the merc to the new
+// tile immediately (nType=0 = no teleport flash).
+void TeleportMercTo(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int tx, int ty, const char *why)
+{
+    if (!merc || !MapTileInBounds(tx, ty)) return;
+    const int oldX = merc->MoveSx, oldY = merc->MoveSy;
+    if (MapTileInBounds(oldX, oldY)) TileMap[oldX][oldY].occupied = false;
+    merc->targetid = -1;
+    st.lastTarget = -1;
+    const DWORD now = timeGetTime();
+    const long long dx = owner ? (owner->MoveSx - oldX) : 0;
+    const long long dy = owner ? (owner->MoveSy - oldY) : 0;
+    TransArea(0, merc, tx, ty);
+    TileMap[tx][ty].occupied = true;
+    merc->OldMoveSx = tx; merc->OldMoveSy = ty;
+    merc->WalkTime = global_time;
+    st.followGoalX = -1; st.followGoalY = -1;
+    if (owner) { st.followOwnerX = owner->MoveSx; st.followOwnerY = owner->MoveSy; }
+    st.followPlanTick = now;
+    st.lastTeleportTick = now;
+    const bool yielded = (why && strcmp(why, "yield") == 0);
+    if (yielded) st.lastYieldTick = now;
+    Log("teleport owner=%s npc=%d from=(%d,%d) to=(%d,%d) why=%s owner_dist_tiles=%.1f",
+        st.ownerName.c_str(), st.npcId, oldX, oldY, tx, ty, why ? why : "?", sqrt((double)(dx * dx + dy * dy)));
+    Audit(yielded ? "FOLLOW_YIELD" : "FOLLOW_TELEPORT", st.ownerName,
+          "npc=" + std::to_string(st.npcId) + " from=" + std::to_string(oldX) + "," + std::to_string(oldY) +
+          " to=" + std::to_string(tx) + "," + std::to_string(ty) + " why=" + (why ? why : "?"));
+}
+
+// Snap the merc to its current authoritative tile and stop any in-flight path
+// (mode -> stop/hold, owner dead, plan failure).  TransArea clears moveFlag and
+// pathcount on the client as well, so "停手" really stops on the spot.
+void HaltMercMovement(CHARLIST *merc, const char *why)
+{
+    if (!merc) return;
+    if (merc->MoveLength <= merc->MovePathCount)
+    {
+        merc->MoveLength = 0;
+        merc->MovePathCount = 0;
+        return;
+    }
+    const int tx = merc->MoveSx, ty = merc->MoveSy;
+    if (!MapTileInBounds(tx, ty))
+    {
+        merc->MoveLength = 0;
+        merc->MovePathCount = 0;
+        return;
+    }
+    TileMap[tx][ty].occupied = true;
+    TransArea(0, merc, tx, ty);
+    merc->OldMoveSx = tx; merc->OldMoveSy = ty;
+    merc->WalkTime = global_time;
+    Log("halt npc=%d at=(%d,%d) why=%s", merc->GetServerID(), tx, ty, why ? why : "?");
+}
+
+// Common mode-switch side effects for chat / admin / player protocol.
+void ApplyModeChange(OwnerState &st, int m, const char *why)
+{
+    st.row.mode = m;
+    st.dirty = true;
+    if (st.npcId < 0 || st.npcId >= MAX_NPC_LIST) return;
+    CHARLIST *merc = &NPCList[st.npcId];
+    if (!MercenaryIsEntity(merc)) return;
+    if (m == MERC_MODE_STOP || m == MERC_MODE_HOLD)
+    {
+        merc->targetid = -1;
+        st.lastTarget = -1;
+        HaltMercMovement(merc, why);
+    }
+    else
+    {
+        // follow / attack: replan immediately on the next tick
+        st.followOwnerX = -1; st.followOwnerY = -1;
+    }
+}
+
 void DespawnEntity(OwnerState &st)
 {
     if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
@@ -844,12 +1204,17 @@ bool SpawnEntity(OwnerState &st)
     }
     if (slot < 0) { Log("no free NPC slot for owner=%s", st.ownerName.c_str()); return false; }
 
-    int tileX = owner->MoveSx + 1;
-    int tileY = owner->MoveSy;
-    if (tileX < 0) tileX = owner->MoveSx;
-    // Try a few adjacent tiles without changing map collision state permanently.
-    NPC_AdjustPosition(1, &tileX, &tileY);
-    if (tileX < 0 || tileY < 0) { tileX = owner->MoveSx; tileY = owner->MoveSy; }
+    // task-136: never fall back to the owner's tile.  Prefer a free side/back
+    // slot 1-3 tiles around the owner, then widen to 4-6; if the map is truly
+    // packed the spawn stays pending and retries next tick instead of overlapping.
+    int tileX = -1, tileY = -1;
+    if (!PickMercSlot(owner, NULL, 1, 3, false, tileX, tileY))
+        PickMercSlot(owner, NULL, 4, 6, false, tileX, tileY);
+    if (tileX < 0 || tileY < 0)
+    {
+        Log("no free spawn tile near owner=%s at=(%d,%d); spawn pending", st.ownerName.c_str(), owner->MoveSx, owner->MoveSy);
+        return false;
+    }
 
     int seedNpcIndex = (st.row.mercClass >= 1 && st.row.mercClass <= 4) ? kClassNpcIndex[st.row.mercClass] : 1;
     if (!NPC_Create(slot, seedNpcIndex, tileX, tileY, -1, 0, GT_MERCENARY))
@@ -900,6 +1265,12 @@ bool SpawnEntity(OwnerState &st)
     n->Get_Wool = 0;
     n->Get_beewax = 0;
     n->MoveP = (n->MoveP > 0) ? n->MoveP : 20;
+    // task-136: calibrate the spawn MoveP to the player's normal walk cadence so
+    // the first follow move never uses the class-template speed.
+    SetMercMovePowerForDelay(n, kPlayerWalkMs);
+    // NPC_Create() leaves its own tile unoccupied; mark it so other pathing
+    // (and our own slot search) treats the mercenary as an occupant.
+    if (MapTileInBounds(tileX, tileY)) TileMap[tileX][tileY].occupied = true;
     // Keep the viewtype already broadcast by NPC_Create (normal standing NPC).
     n->targetid = -1;
     n->attacked = -1;
@@ -910,11 +1281,16 @@ bool SpawnEntity(OwnerState &st)
     st.lastPersistTick = timeGetTime();
     st.dirty = true;
     st.nextAttackTick = 0;
+    st.followGoalX = -1; st.followGoalY = -1;
+    st.followOwnerX = owner->MoveSx; st.followOwnerY = owner->MoveSy;
+    st.followPlanTick = timeGetTime();
 
     BroadcastMercName(slot);
-    Log("spawned owner=%s cn=%d npc=%d name=%s class=%s lv=%d hp=%d", st.ownerName.c_str(), st.ownerCn, slot,
-        st.row.name.c_str(), ClassName(st.row.mercClass).c_str(), st.row.level, n->Hp);
-    Audit("SPAWN", st.ownerName, "npc=" + std::to_string(slot) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level));
+    Log("spawned owner=%s cn=%d npc=%d name=%s class=%s lv=%d hp=%d tile=(%d,%d) owner_tile=(%d,%d) movep=%d",
+        st.ownerName.c_str(), st.ownerCn, slot, st.row.name.c_str(), ClassName(st.row.mercClass).c_str(), st.row.level, n->Hp,
+        tileX, tileY, owner->MoveSx, owner->MoveSy, (int)n->MoveP);
+    Audit("SPAWN", st.ownerName, "npc=" + std::to_string(slot) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level) +
+          " tile=" + std::to_string(tileX) + "," + std::to_string(tileY) + " owner_tile=" + std::to_string(owner->MoveSx) + "," + std::to_string(owner->MoveSy));
     return true;
 }
 
@@ -999,10 +1375,29 @@ bool IsMonsterForMerc(const CHARLIST *m)
     return false;
 }
 
+// task-136: active-attack safety - never take a monster another player is
+// already fighting (owner not involved) and never grab a monster whose current
+// target is another player/other mercenary.  Only ordinary monsters pass
+// IsMonsterForMerc(), so players / friendly NPCs / GM / pets are never targets.
+bool OtherPlayerHuntingMonster(const CHARLIST *owner, const CHARLIST *monster)
+{
+    if (!owner || !monster) return false;
+    const int wire = monster->GetServerID() + 10000;
+    for (int i = DRAGON_CONNECTIONS_START; i < DRAGON_MAX_CONNECTIONS_; ++i)
+    {
+        CHARLIST *ch = CheckServerId((WORD)i);
+        if (!ch || !ch->Name[0] || ch->bAlive >= DEAD_) continue;
+        if (ch == owner) continue;
+        if (ch->targetid == wire) return true;
+    }
+    return false;
+}
+
 int FindCombatTarget(OwnerState &st, CHARLIST *owner, CHARLIST *merc)
 {
     const int aggroPx = g_cfg.aggroRangeTiles * TILE_SIZE;
     const long long aggro2 = (long long)aggroPx * aggroPx;
+    const bool activeSeek = (st.row.mode == MERC_MODE_ATTACK); // task-136: 主动攻击
     // 1) explicit owner target (player attacking a monster)
     int best = -1;
     long long bestD = aggro2 + 1;
@@ -1023,8 +1418,20 @@ int FindCombatTarget(OwnerState &st, CHARLIST *owner, CHARLIST *merc)
         CHARLIST *m = &NPCList[i];
         if (!IsMonsterForMerc(m)) continue;
         bool engaged = (m->targetid == (int)owner->GetServerID()) || (m->targetid == mercServerId) || (m->targetid == merc->GetServerID() + 10000);
-        if (!engaged && st.row.mode != MERC_MODE_FOLLOW) continue;
         if (!engaged && st.lastTarget == i + 10000) engaged = true;
+        if (!engaged && activeSeek)
+        {
+            // Attack mode: any whitelisted monster inside AggroRangeTiles of the
+            // owner is a candidate, except a monster another player is fighting
+            // or one that is already chasing somebody else.
+            long long ox = m->X - owner->X, oy = m->Y - owner->Y;
+            if (ox * ox + oy * oy > aggro2) continue;
+            if (OtherPlayerHuntingMonster(owner, m)) continue;
+            const int mt = m->targetid;
+            if (mt >= 10000) { if (mt != mercServerId) continue; }
+            else if (mt >= 0 && mt != (int)owner->GetServerID()) continue;
+            engaged = true;
+        }
         if (!engaged) continue;
         long long dx = m->X - owner->X, dy = m->Y - owner->Y;
         if (dx * dx + dy * dy > aggro2) continue;
@@ -1039,6 +1446,12 @@ void MoveToward(CHARLIST *n, int tx, int ty)
 {
     if (!n) return;
     if (n->MoveLength > 0 && n->MovePathCount < n->MoveLength) return; // already walking
+    // task-136: chase at the player's cadence too (run for long paths, walk for
+    // short ones) instead of the class template's native sprite speed.
+    {
+        const int d = (std::max)(abs(tx - n->MoveSx), abs(ty - n->MoveSy));
+        SetMercMovePowerForDelay(n, d > 5 ? kPlayerRunMs : kPlayerWalkMs);
+    }
     if (NPC_MakePath(n, tx, ty, 2))
     {
         SendModifyPositionNPC(connections, n->GetServerID());
@@ -1686,7 +2099,8 @@ bool MercenaryHandleChat(int cn, const char *text)
     std::string msg;
     if (cmd.empty() || cmd == "help")
     {
-        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop");
+        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop | attack");
+        SendNotice(cn, "模式：跟随(默认)/停留/停手/攻击(主动打附近怪物，仅怪物，不攻击玩家/友方/NPC)；攻击模式无目标时跟随，主人停手/死亡即停手。");
         SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
         SendNotice(cn, "医院治疗/复活需站在医院治疗师（#79）8 格内；酒吧雇佣需站在「独酌」佣兵 8 格内。");
         SendNotice(cn, "UI: /merc ui (GM only); exp=25% owner base (no 100x)");
@@ -1743,13 +2157,12 @@ bool MercenaryHandleChat(int cn, const char *text)
         if (ComputeHealPlayer(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "healplayer failed: " + msg);
         return true;
     }
-    if (cmd == "follow" || cmd == "hold" || cmd == "stop")
+    if (cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
     {
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) { SendNotice(cn, "no active mercenary"); return true; }
-        int m = (cmd == "hold") ? MERC_MODE_HOLD : (cmd == "stop" ? MERC_MODE_STOP : MERC_MODE_FOLLOW);
-        st->row.mode = m;
-        st->dirty = true;
-        if (m == MERC_MODE_STOP && st->npcId >= 0 && st->npcId < MAX_NPC_LIST) NPCList[st->npcId].targetid = -1;
+        int m = ParseModeToken(cmd);
+        if (m < 0) { SendNotice(cn, "unknown mode"); return true; }
+        ApplyModeChange(*st, m, "chat");
         DbSaveRow(st->ownerName, st->row);
         Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m));
         SendNotice(cn, std::string("mode=") + ModeName(m));
@@ -1765,7 +2178,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -1895,9 +2308,10 @@ std::string MercenaryAdminCommand(const char *args)
         std::string ms; iss >> ms; ms = Lower(ms);
         std::string src; iss >> src; src = Lower(src); // task-118: optional caller tag ("ui" from the panel)
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) return "ERR no active mercenary";
-        int m = ms == "hold" ? MERC_MODE_HOLD : (ms == "stop" ? MERC_MODE_STOP : (ms == "follow" ? MERC_MODE_FOLLOW : -1));
-        if (m < 0) return "ERR mode must be follow|hold|stop";
-        st->row.mode = m; st->dirty = true; DbSaveRow(st->ownerName, st->row);
+        int m = ParseModeToken(ms);
+        if (m < 0) return "ERR mode must be follow|hold|stop|attack";
+        ApplyModeChange(*st, m, (src == "ui") ? "ui" : "admin");
+        DbSaveRow(st->ownerName, st->row);
         Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m) + " by=" + (src == "ui" ? "ui" : "admin"));
         return std::string("OK mode=") + ModeName(m);
     }
@@ -2089,6 +2503,65 @@ void TryCastHeal(OwnerState &st, CHARLIST *owner, CHARLIST *merc, DWORD now)
     SendNotice(st.ownerCn, "[祭司·治疗术] 恢复 " + std::to_string(actual) + " HP (精力-25, CD 6s)");
 }
 
+// task-136: follow controller for FOLLOW and attack-with-no-target.
+//  - far  (dist^2 > FollowTeleportTiles^2) => instant relocate to a free slot 1-3
+//    tiles around the owner (never the owner's tile; side/back preferred);
+//  - near (inside FollowGapTiles and not moving) => rest, no per-tick jitter;
+//  - otherwise walk/run to a free side/back slot via PlanMercMoveTo(), whose
+//    MoveP is calibrated to the player's own 711/426 ms run/walk cadence;
+//  - while chasing a moving owner, re-path only when the current path has <=2
+//    steps left (mirrors the original monster chase cadence) so the merc keeps
+//    up instead of arriving on the owner's old tile.
+// The player-proximity yield is handled by the caller for every mode.
+void FollowTick(OwnerState &st, CHARLIST *owner, CHARLIST *merc, DWORD now)
+{
+    (void)now;
+    if (!owner || !merc) return;
+    const long long dx = (long long)owner->MoveSx - merc->MoveSx;
+    const long long dy = (long long)owner->MoveSy - merc->MoveSy;
+    const long long d2 = dx * dx + dy * dy;
+    const long long tele = (long long)g_cfg.followTeleportTiles;
+    if (d2 > tele * tele)
+    {
+        int gx = -1, gy = -1;
+        if (PickMercSlot(owner, merc, 1, 3, false, gx, gy))
+        {
+            TeleportMercTo(st, owner, merc, gx, gy, "far");
+            return;
+        }
+        if (PickMercSlot(owner, merc, 4, 6, false, gx, gy))
+        {
+            TeleportMercTo(st, owner, merc, gx, gy, "far_wide");
+            return;
+        }
+        return;
+    }
+
+    const long long gap = (long long)g_cfg.followGapTiles * g_cfg.followGapTiles;
+    const bool moving = (merc->MoveLength > merc->MovePathCount);
+    const int remaining = (int)merc->MoveLength - (int)merc->MovePathCount;
+    if (d2 <= gap)
+    {
+        // Resting state: inside the follow gap.  An approach already in flight
+        // is allowed to finish - it ends on a free side/back slot, never on the
+        // owner - and once idle the merc stays put (no back-and-forth jitter).
+        return;
+    }
+
+    int gx = -1, gy = -1;
+    const int maxR = (g_cfg.followStopTiles < 3) ? g_cfg.followStopTiles : 3;
+    if (!PickMercSlot(owner, merc, 1, maxR, false, gx, gy)) return;
+    if (moving)
+    {
+        const int ownerMoved = abs(owner->MoveSx - st.followOwnerX) + abs(owner->MoveSy - st.followOwnerY);
+        if (remaining <= 2 && (ownerMoved >= 1 || st.followGoalX != gx || st.followGoalY != gy))
+            PlanMercMoveTo(st, owner, merc, gx, gy, "chase");
+        return;
+    }
+    if (gx == merc->MoveSx && gy == merc->MoveSy) return;
+    PlanMercMoveTo(st, owner, merc, gx, gy, "follow");
+}
+
 void MercenaryTick(void)
 {
     EnsureInitialized();
@@ -2204,13 +2677,47 @@ void MercenaryTick(void)
             }
         }
 
+        // task-136: 主人死亡 / 幽灵 / 观察(GM隐身态) => 佣兵停手待命 (requirements §4.3).
+        {
+            const bool ownerInactive = (owner->bAlive >= DEAD_) || (owner->Hp <= 0) ||
+                                       (owner->GetState() == CON_STONE) || GmDevSelfIsGmModeOn(st.ownerCn);
+            if (ownerInactive)
+            {
+                st.lastTarget = -1;
+                merc->targetid = -1;
+                HaltMercMovement(merc, "owner_inactive");
+                continue;
+            }
+        }
+
+        // task-136: non-overlap invariant for EVERY mode.  If any player stands on
+        // the merc tile or is about to step onto it, the merc side-steps (instant
+        // short relocate) to a free side/back tile around the owner.
+        if (AnyPlayerStepOnMerc(owner, merc))
+        {
+            int yx = -1, yy = -1;
+            bool ok = PickMercSlot(owner, merc, 2, 3, true, yx, yy);
+            if (!ok) ok = PickMercSlot(owner, merc, 1, 4, true, yx, yy);
+            if (ok && MapTileInBounds(yx, yy))
+            {
+                TeleportMercTo(st, owner, merc, yx, yy, "yield");
+                continue;
+            }
+        }
+
+        // 停手: no target, no movement, no heals/skills; cancel any in-flight path now.
         if (st.row.mode == MERC_MODE_STOP)
         {
             merc->targetid = -1;
+            st.lastTarget = -1;
+            HaltMercMovement(merc, "mode_stop");
             continue;
         }
 
-        // Attack: only owner's/merc's attackers or owner's current target; never pull neutral monsters.
+        // Follow (mode 0) assists the owner's target / monsters attacking owner or
+        // merc.  Hold (1) stays put and only assists engaged monsters.  Attack (3)
+        // additionally seeks any whitelisted monster in AggroRangeTiles.  STOP
+        // was handled above; neutral monsters are never pulled in follow/hold.
         int targetId = FindCombatTarget(st, owner, merc);
         if (targetId >= 0)
         {
@@ -2237,13 +2744,9 @@ void MercenaryTick(void)
         {
             st.lastTarget = -1;
             merc->targetid = -1;
-            if (st.row.mode == MERC_MODE_FOLLOW)
-            {
-                long long dx = owner->MoveSx - merc->MoveSx, dy = owner->MoveSy - merc->MoveSy;
-                long long gap = (long long)g_cfg.followGapTiles * g_cfg.followGapTiles;
-                if (dx * dx + dy * dy > gap)
-                    MoveToward(merc, owner->MoveSx, owner->MoveSy);
-            }
+            // Follow in FOLLOW (0) and ATTACK (3, when no monster target); HOLD stays put.
+            if (st.row.mode == MERC_MODE_FOLLOW || st.row.mode == MERC_MODE_ATTACK)
+                FollowTick(st, owner, merc, now);
         }
         // Priest heal is independent of having an attack target (low-HP trigger).
         TryCastHeal(st, owner, merc, now);
@@ -2310,6 +2813,7 @@ std::string PlayerOkText(const std::string &raw)
         if (m == "follow") return "已切换为「跟随」模式。";
         if (m == "hold") return "已切换为「停留」模式。";
         if (m == "stop") return "已切换为「停手」模式。";
+        if (m == "attack") return "已切换为「攻击」模式：主动攻击附近怪物，无目标时跟随。";
         return "模式已切换：" + m;
     }
     return raw;
@@ -2491,7 +2995,7 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
         }
         return true;
     }
-    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop")
+    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
     {
         std::string ms;
         if (cmd == "mode") { std::istringstream rs(rest); rs >> ms; }
@@ -2503,11 +3007,9 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
             Audit("PLAYER_MODE_DENY", st->ownerName, auditBase + " ok=0 reason=no_active");
             return true;
         }
-        const int m = ms == "hold" ? MERC_MODE_HOLD : (ms == "stop" ? MERC_MODE_STOP : (ms == "follow" ? MERC_MODE_FOLLOW : -1));
-        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop。"; return true; }
-        st->row.mode = m;
-        st->dirty = true;
-        if (m == MERC_MODE_STOP && st->npcId >= 0 && st->npcId < MAX_NPC_LIST) NPCList[st->npcId].targetid = -1;
+        const int m = ParseModeToken(ms);
+        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop/attack（跟随/停留/停手/攻击）。"; return true; }
+        ApplyModeChange(*st, m, "player");
         const bool saved = DbSaveRow(st->ownerName, st->row);
         Audit("PLAYER_MODE", st->ownerName, auditBase + std::string(" mode=") + ModeName(m) + " saved=" + (saved ? "1" : "0"));
         reply = saved ? ("OK " + PlayerOkText(std::string("mode=") + ModeName(m)))

@@ -108,7 +108,7 @@ struct MercDetail
 
 enum
 {
-    A_NONE = 0, A_HIRE, A_CLOSE, A_FOLLOW, A_HOLD, A_STOP, A_DISMISS, A_REFRESH, A_REVIVE,
+    A_NONE = 0, A_HIRE, A_CLOSE, A_FOLLOW, A_HOLD, A_STOP, A_ATTACK, A_DISMISS, A_REFRESH, A_REVIVE,
     A_HEAL_MERC, A_HEAL_PLAYER
 };
 
@@ -490,6 +490,7 @@ std::string LocalizeMercOk(const std::string &raw)
         if (m == "follow") return "已切换为「跟随」模式。";
         if (m == "hold") return "已切换为「停留」模式。";
         if (m == "stop") return "已切换为「停手」模式。";
+        if (m == "attack") return "已切换为「攻击」模式：主动攻击附近怪物，无目标时跟随。";
         return "模式已切换：" + m;
     }
     return raw;
@@ -543,6 +544,7 @@ const char *ModeCn(const std::string &m)
 {
     if (m == "hold") return "停留";
     if (m == "stop") return "停手";
+    if (m == "attack") return "攻击";
     return "跟随";
 }
 
@@ -573,10 +575,13 @@ void BuildButtons(std::vector<Button> &out)
         out.push_back(b);
         b = Button(); b.x = kRightX + 176; b.y = 428; b.w = 82; b.h = 32; b.act = A_STOP; b.label = "停手"; b.active = (g_d.mode == "stop");
         out.push_back(b);
-        b = Button(); b.x = kRightX + 264; b.y = 428; b.w = 94; b.h = 32; b.act = A_DISMISS; b.active = false;
+        // task-136: attack mode button (active monster seeking; never PvP).
+        b = Button(); b.x = kRightX + 264; b.y = 428; b.w = 82; b.h = 32; b.act = A_ATTACK; b.label = "攻击"; b.active = (g_d.mode == "attack");
+        out.push_back(b);
+        b = Button(); b.x = kRightX + 352; b.y = 428; b.w = 92; b.h = 32; b.act = A_DISMISS; b.active = false;
         b.label = (g_confirmDismiss && timeGetTime() < g_confirmUntil) ? "确认解雇?" : "解雇";
         out.push_back(b);
-        b = Button(); b.x = kRightX + 364; b.y = 428; b.w = 82; b.h = 32; b.act = A_REFRESH; b.label = "刷新"; b.active = false;
+        b = Button(); b.x = kRightX + 450; b.y = 428; b.w = 82; b.h = 32; b.act = A_REFRESH; b.label = "刷新"; b.active = false;
         out.push_back(b);
 
         if (g_d.state == "dead")
@@ -623,6 +628,7 @@ void OnAction(int act)
     case A_FOLLOW: MercRun("MODE", "follow ui"); return;
     case A_HOLD: MercRun("MODE", "hold ui"); return;
     case A_STOP: MercRun("MODE", "stop ui"); return;
+    case A_ATTACK: MercRun("MODE", "attack ui"); return;
     case A_REFRESH:
         if (g_win != MW_GM)
         {
@@ -867,6 +873,7 @@ void OrigButtonL(HDC hdc, const drt::RGB565View &v, const Button &b, bool hover,
     if (b.disabled) face = RGB(50, 44, 38);
     else if (pressed) face = RGB(108, 52, 28);
     else if (hover) face = RGB(158, 96, 44);
+    else if (b.active) face = RGB(152, 92, 38); // task-136: current-mode highlight
     else if (b.primary) face = RGB(122, 68, 32);
     FillL(v, b.x + 2, b.y + 3, b.w, b.h, RGB(6, 5, 4));
     BoxL(v, b.x, b.y, b.w, b.h, face, edge);
@@ -880,7 +887,10 @@ void OrigButtonL(HDC hdc, const drt::RGB565View &v, const Button &b, bool hover,
     if (b.disabled) tc = RGB(146, 136, 120);
     else if (pressed) tc = RGB(255, 240, 204);
     else if (hover) tc = RGB(255, 244, 214);
+    else if (b.active) tc = RGB(255, 240, 170);
     TextCenteredL(hdc, v, b.x + 4, b.y + 2, b.w - 8, b.h - 5, b.label, tc, g_fontBold);
+    if (b.active && !b.disabled)
+        FillL(v, b.x + 3, b.y + b.h - 5, b.w - 6, 2, RGB(255, 214, 120)); // accent bar = selected mode
 }
 
 void BuildClassButtons(std::vector<Button> &out)
@@ -900,6 +910,22 @@ void BuildClassButtons(std::vector<Button> &out)
     out.push_back(b);
     b = Button(); b.x = kCwX + kCwW - 166; b.y = kCwY + 486; b.w = 132; b.h = 42; b.act = A_CLOSE; b.label = "关闭";
     out.push_back(b);
+
+    // task-136: mode controls in the player-facing class window, next to the
+    // hire/close row.  Only shown while a live mercenary is active; the current
+    // mode is highlighted (OrigButtonL active style).
+    if (g_d.have && g_d.state == "active")
+    {
+        const int mx = kCwX + 540, my = kCwY + 414;
+        b = Button(); b.x = mx; b.y = my; b.w = 108; b.h = 32; b.act = A_FOLLOW; b.label = "跟随"; b.active = (g_d.mode == "follow");
+        out.push_back(b);
+        b = Button(); b.x = mx + 114; b.y = my; b.w = 108; b.h = 32; b.act = A_HOLD; b.label = "停留"; b.active = (g_d.mode == "hold");
+        out.push_back(b);
+        b = Button(); b.x = mx; b.y = my + 36; b.w = 108; b.h = 32; b.act = A_STOP; b.label = "停手"; b.active = (g_d.mode == "stop");
+        out.push_back(b);
+        b = Button(); b.x = mx + 114; b.y = my + 36; b.w = 108; b.h = 32; b.act = A_ATTACK; b.label = "攻击"; b.active = (g_d.mode == "attack");
+        out.push_back(b);
+    }
 }
 
 void BuildHospitalButtons(std::vector<Button> &out)
@@ -1007,7 +1033,7 @@ void RenderClass()
         TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
         if (g_d.have && g_d.cls == cls && g_d.state == "active")
         {
-            TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手」间切换。", cGreen, g_fontSmall);
+            TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手/攻击」间切换。", cGreen, g_fontSmall);
             const std::string other = SavedAllSummary();
             if (!other.empty())
                 TextFontL(hdc, view, x + 40, y + 490, "已保存其他职业：" + other + "（重雇自动恢复）", cMuted, g_fontSmall);
@@ -1028,6 +1054,11 @@ void RenderClass()
                 TextFontL(hdc, view, x + 40, y + 490, "该职业已保存 " + SavedDetailText(*sv) + "，重雇自动恢复。", cGreen, g_fontSmall);
             else
                 TextFontL(hdc, view, x + 40, y + 490, "该职业尚未雇佣：将新建 Lv.1 佣兵；已保存的其他职业档案不受影响。", cMuted, g_fontSmall);
+        }
+        if (g_d.have && g_d.state == "active")
+        {
+            // task-136: header for the class-window mode control grid (right of the merc block)
+            TextFontL(hdc, view, x + 540, y + 394, "佣兵模式（点击切换）", cGold, g_fontBold);
         }
     }
 
@@ -1230,7 +1261,7 @@ void Render()
         }
         else
         {
-            TextL(hdc, view, kRightX, 208, "聊天命令：/merc hire|status|dismiss|revive|follow|hold|stop", cMuted, false);
+        TextL(hdc, view, kRightX, 208, "聊天命令：/merc hire|status|dismiss|revive|follow|hold|stop|attack", cMuted, false);
             TextL(hdc, view, kRightX, 232, "本面板只读展示；所有操作由服务端校验后生效。", cMuted, false);
         }
     }

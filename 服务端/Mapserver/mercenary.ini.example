@@ -12,6 +12,14 @@ DbName=
 ExpPercent=25
 MaxLevel=100
 FollowGapTiles=4
+; task-136: follow movement.  Inside FollowGapTiles the merc rests on a free
+; side/back tile (never on the owner's tile).  Farther than FollowTeleportTiles
+; it is relocated instantly to a free slot 1-3 tiles around the owner instead
+; of sprinting/chasing.  FollowStopTiles = preferred slot radius (1-3, default 2).
+; Near-speed = the player's own AniTable cadence: walk 711 ms/tile, run 426 ms/tile.
+; (FollowTeleportTiles is clamped to FollowGapTiles+2 .. 30; FollowStopTiles 1..3.)
+FollowTeleportTiles=10
+FollowStopTiles=2
 AggroRangeTiles=10
 BarNpcNo=76
 HospitalNpcNo=79

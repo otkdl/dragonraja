@@ -1,0 +1,291 @@
+{
+ "total": 57,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "A01 MERC_MODE_ATTACK=3 defined",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A02 ModeName maps attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A03 ParseModeToken accepts attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A04 chat /merc attack accepted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A05 admin MODE accepts attack + audit",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A06 player MODE accepts attack + audit",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A07 player OK text for attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A08 attack only whitelisted monsters",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A09 attack skips other players' mobs",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A10 STOP still short-circuits before target/attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A11 attack-with-no-target follows",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A12 owner death / ghost / observe stop",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A13 mode switch halts stop/hold",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A14 far teleport config + clamp",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A15 teleport uses CMD_SERVER_MAGIC_POSITION (TransArea)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A16 far branch relocates 1-3 tiles around owner",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A17 spawn never falls back to owner tile",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A18 old follow-to-owner-tile removed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A19 yield for player walking onto merc",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A20 player cadence 711/426 referenced",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A21 MoveP calibrated per move (not template speed)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A22 follow re-paths only near path end (<=2)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A23 slot picker excludes owner + occupied + actors",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A24 spawn marks its tile occupied",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A25 GM panel has 攻击 button",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A26 class (player) window has 攻击 button",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A27 class window shows mode controls only when active",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A28 A_ATTACK click -> MODE attack ui",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A29 client labels attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A30 active mode highlighted",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A31 admin tool accepts attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A32 GM mode row has room for 4 mode buttons",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "A33 help texts mention attack",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "B01 player walk=711 / run=426 ms per tile",
+   "ok": true,
+   "detail": "walk=711 run=426"
+  },
+  {
+   "name": "B02 old template-MoveP speeds mismatch player walk",
+   "ok": true,
+   "detail": "old per-tile ms by MoveP: MoveP=10 -> {1: 5330, 2: 1810, 3: 1705, 4: 1705}; MoveP=20 -> {1: 2665, 2: 905, 3: 852, 4: 852}; MoveP=50 -> {1: 1066, 2: 362, 3: 341, 4: 341}; MoveP=80 -> {1: 666, 2: 226, 3: 213, 4: 213}; player walk=711 run=426"
+  },
+  {
+   "name": "B03 MoveP calibration lands on player cadence",
+   "ok": true,
+   "detail": "spr81 wanted=711 -> MoveP=75 delay=710.7; spr84 wanted=711 -> MoveP=25 delay=724.0; spr85 wanted=711 -> MoveP=24 delay=710.4; spr83 wanted=711 -> MoveP=24 delay=710.4; spr81 wanted=426 -> MoveP=125 delay=426.4; spr84 wanted=426 -> MoveP=42 delay=431.0; spr85 wanted=426 -> MoveP=40 delay=426.2; spr83 wanted=426 -> MoveP=40 delay=426.2"
+  },
+  {
+   "name": "B04 run cadence equals player run (no faster catch-up)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "C01 spawn slot is free, 1-3 tiles, not owner tile",
+   "ok": true,
+   "detail": "(20, 17)"
+  },
+  {
+   "name": "C02 walk-follow: no overlap at any 50ms step",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "C03 walk-follow: settles 1-4 tiles from owner (not stacked)",
+   "ok": true,
+   "detail": "tile dist=2 owner=[27, 20] merc=[25, 18]"
+  },
+  {
+   "name": "C04 resting is jitter-free (no new move while owner idle)",
+   "ok": true,
+   "detail": "moves before=5 after=5"
+  },
+  {
+   "name": "C05 run-follow: matches player run, no far teleport while running in the open",
+   "ok": true,
+   "detail": "far_teleports=0 yields=0 max_gap=9.4 final=[40, 20]/[38, 18] moves=9"
+  },
+  {
+   "name": "C06 run-follow: settles beside owner afterwards",
+   "ok": true,
+   "detail": "final dist=2 owner=[40, 20] merc=[38, 18]"
+  },
+  {
+   "name": "C07 far (>10 tiles) => instant relocate to 1-3 tile free slot",
+   "ok": true,
+   "detail": "(1200, (20, 18), (32, 17), 'far') owner=[35, 20]"
+  },
+  {
+   "name": "C08 far relocate leaves no overlap",
+   "ok": true,
+   "detail": "merc=[32, 17] owner=[35, 20]"
+  },
+  {
+   "name": "C09 owner walks onto merc => yield, no same-tile overlap at any step",
+   "ok": true,
+   "detail": "yields=1 violations=[] owner=[20, 24] merc=[18, 22]"
+  },
+  {
+   "name": "C10 after yield merc is on a different tile (1-4 away)",
+   "ok": true,
+   "detail": "owner=[20, 24] merc=[18, 22]"
+  },
+  {
+   "name": "C11 obstacle/NPC avoidance: never on wall or NPC tile; follows around wall",
+   "ok": true,
+   "detail": "violations=[] final owner=[30, 20] merc=[28, 22] dist=2"
+  },
+  {
+   "name": "C12 obstacle case did not require overlapping rescue",
+   "ok": true,
+   "detail": "yields=0 teleports=[]"
+  },
+  {
+   "name": "C13 reverse-direction run: no overlap, settles 1-4 away",
+   "ok": true,
+   "detail": "violations=[] final owner=[18, 20] merc=[20, 19] yields=0 moves=5"
+  },
+  {
+   "name": "D01 ATTACK skips human/guard/other-merc/player-hunted monsters",
+   "ok": true,
+   "detail": "picked=(104, 'ANIMAL')"
+  },
+  {
+   "name": "D02 ATTACK never picks other player's mob (102)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D03 ATTACK ignores neutral monster outside AggroRangeTiles",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D04 FOLLOW does not pull neutral monsters",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D05 FOLLOW assists an owner-engaged monster",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D06 ATTACK with no monster => no target (falls back to follow)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "D07 STOP has no active seek (mode 2 not in activeSeek)",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}
