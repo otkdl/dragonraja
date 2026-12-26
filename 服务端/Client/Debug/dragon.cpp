@@ -1,4 +1,4 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include <Stdio.h>
 #include <Process.h>
 #include <Direct.h>
