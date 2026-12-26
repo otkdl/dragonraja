@@ -1,0 +1,151 @@
+// ---- task-152: native player AniTable driven playback ------------------------------
+// tick tables: index = tick, value = unique-frame slot of the state sheet.
+static const int kIdleTicks[16] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1};
+static const int kWalkTicks[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+static const int kBattleWalkTicks[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+static const int kBattleTicks[12] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 1, 1, 1};
+static const int kRunTicks[12] = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+static const int kHurtTicks[6] = {0, 1, 1, 1, 0, 0};
+// class attack sequences: the native player weapon action for the merc's class
+// (8 ticks = 533 ms, exactly the native action nCount):
+//   warrior  attack_sword1  (action 4)  cFrames 19,19,19,21,22,22,22,22
+//   mage/priest attack_bong_down (action 6) cFrames 27,27,28,28,28,29,30,30
+//   rogue    attack_pensing2 (action 11) cFrames 41,41,41,41,41,42,40,40
+static const int kAttackSword1[8] = {0, 0, 0, 1, 2, 2, 2, 2};
+static const int kAttackBongDown[8] = {0, 0, 1, 1, 1, 2, 3, 3};
+static const int kAttackPensing2[8] = {0, 0, 0, 0, 0, 1, 2, 2};
+// die: male 18 ticks (53x2, 51x3, 50x2, 52x11 held); female 14 ticks (24x4, 51x3, 50x4, 52x3 held)
+static const int kDieMale[18] = {0, 0, 1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
+static const int kDieFemale[14] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3};
+
+static bool IsOneShotNative(int s)
+{
+    return s == ST_ATTACK || s == ST_HURT;
+}
+
+static int NativeTickCount(int state, int cls)
+{
+    switch (state)
+    {
+        case ST_IDLE: return 16;
+        case ST_WALK: return 12;
+        case ST_BATTLE_WALK: return 12;
+        case ST_BATTLE: return 12;
+        case ST_RUN: return 12;
+        case ST_HURT: return 6;
+        case ST_ATTACK: return 8;
+        case ST_DIE: return (cls == 3 || cls == 4) ? 14 : 18;
+        default: return 12;
+    }
+}
+
+static const int *NativeTickTable(int state, int cls, int *len)
+{
+    switch (state)
+    {
+        case ST_IDLE: *len = 16; return kIdleTicks;
+        case ST_WALK: *len = 12; return kWalkTicks;
+        case ST_BATTLE_WALK: *len = 12; return kBattleWalkTicks;
+        case ST_BATTLE: *len = 12; return kBattleTicks;
+        case ST_RUN: *len = 12; return kRunTicks;
+        case ST_HURT: *len = 6; return kHurtTicks;
+        case ST_ATTACK:
+            *len = 8;
+            if (cls == 1) return kAttackSword1;
+            if (cls == 4) return kAttackPensing2;
+            return kAttackBongDown;
+        case ST_DIE:
+            if (cls == 3 || cls == 4) { *len = 14; return kDieFemale; }
+            *len = 18; return kDieMale;
+        default: *len = 16; return kIdleTicks;
+    }
+}
+
+static int BaseStance()
+{
+    return OwnerInBattle() ? ST_BATTLE : ST_IDLE;
+}
+
+// Map the mercenary's wire action (ANIMATION_TYPE_MON1: 0 none, 1 battle_walk,
+// 2 attacked, 3 die, 4 battle_attack, 5 magic, 6 standup, 7 casting, 8-10 attack2/3/just)
+// onto the native player action timeline.  Player action codes are accepted too
+// (ACTION_RUN=12 and ACTION_ATTACKED=13 never collide with the MON1 enum).
+// Note: action 2 is BOTH MON1_ATTACKED and ACTION_BATTLE_WALK_OWNHAND; for MON1
+// entities (all mercenaries are NPC/MON1 on the wire) it is a hurt flinch.
+static int DesiredNativeState(CCharacter *ch)
+{
+    const int action = (int)ch->nCurrentAction;
+    if (action == ACTION_DIE || action == MON1_DIE) return ST_DIE;
+    if (action == ACTION_ATTACKED) return ST_HURT;
+    if (action == 2 && ch->animationType == ANIMATION_TYPE_MON1) return ST_HURT;
+    if (action == ACTION_RUN) return ST_RUN;
+    if (action == ACTION_BASIC_WALK || action == 2 || action == ACTION_BATTLE_WALK_TWOHAND)
+        return OwnerInBattle() ? ST_BATTLE_WALK : ST_WALK;
+    if (IsAttackAction(action)) return ST_ATTACK;
+    return BaseStance();
+}
+
+// Per-entity native clock: tick = elapsed * 15 / 1000 (66.67 ms/tick, the AniTable
+// rate nCount/15.0 printed in char.cpp:2759).  Reset on state change or when the
+// engine re-triggers the same action (nCurrentFrame reset to 0).  Attack/hurt are
+// allowed to finish their native 8/6 ticks even when the merc table's shorter
+// action count has already fallen back to the base action; die holds its last frame.
+struct MercAnimMemo { CCharacter *ch; int state; DWORD t0; int lastCf; };
+static MercAnimMemo g_memo[16];
+
+int MercPose(CCharacter *ch, int *slot)
+{
+    *slot = 0;
+    const int cls = ClassFromChar(ch);
+    const int want = DesiredNativeState(ch);
+    const DWORD now = GetTickCount();
+    const int cf = (int)ch->nCurrentFrame;
+    MercAnimMemo *m = 0;
+    for (int i = 0; i < 16; ++i) if (g_memo[i].ch == ch) { m = &g_memo[i]; break; }
+    if (!m)
+    {
+        for (int i = 0; i < 16; ++i) if (g_memo[i].ch == 0) { m = &g_memo[i]; break; }
+        if (!m) m = &g_memo[0];
+        m->ch = ch; m->state = want; m->t0 = now; m->lastCf = cf;
+    }
+    if (m->state != want)
+    {
+        bool keep = false;
+        if (IsOneShotNative(m->state))
+        {
+            const DWORD elapsed = now - m->t0;
+            const int len = NativeTickCount(m->state, cls);
+            if (elapsed < (DWORD)(len * 67)) keep = true; // let the full native one-shot play
+        }
+        if (!keep) { m->state = want; m->t0 = now; }
+    }
+    else if (cf == 0 && m->lastCf != 0)
+    {
+        m->t0 = now; // same action re-triggered (CharDoAni sets nCurrentFrame=0)
+    }
+    m->lastCf = cf;
+
+    const DWORD elapsed = now - m->t0;
+    int tick = (int)(elapsed * 15u / 1000u);
+    int state = m->state;
+    const int len = NativeTickCount(state, cls);
+    if (state == ST_DIE)
+    {
+        if (tick >= len) tick = len - 1; // hold the lying frame
+    }
+    else if (IsOneShotNative(state))
+    {
+        if (tick >= len)
+        {
+            state = BaseStance();
+            m->state = state; m->t0 = now; tick = 0;
+        }
+    }
+    if (tick < 0) tick = 0;
+    int tlen = 0;
+    const int *tab = NativeTickTable(state, cls, &tlen);
+    if (tlen > 0) tick %= tlen;
+    *slot = tab[tick];
+    return state;
+}
+

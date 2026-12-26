@@ -1,0 +1,648 @@
+{
+ "classes": {
+  "warrior": {
+   "idle": {
+    "warrior": [
+     {
+      "d": 0,
+      "footCxRaw": [
+       102.0,
+       102.0,
+       102.0
+      ],
+      "bottomRows": [
+       364.0,
+       364.0,
+       363.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 1.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.3
+     },
+     {
+      "d": 1,
+      "footCxRaw": [
+       92.5,
+       92.0,
+       92.0
+      ],
+      "bottomRows": [
+       375.0,
+       375.0,
+       375.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 2,
+      "footCxRaw": [
+       85.0,
+       84.0,
+       84.0
+      ],
+      "bottomRows": [
+       375.0,
+       375.0,
+       375.0
+      ],
+      "footCxSpreadRaw": 1.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.3,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 3,
+      "footCxRaw": [
+       82.5,
+       82.5,
+       82.0
+      ],
+      "bottomRows": [
+       363.0,
+       363.0,
+       363.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 4,
+      "footCxRaw": [
+       90.0,
+       90.0,
+       90.0
+      ],
+      "bottomRows": [
+       352.0,
+       352.0,
+       352.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 5,
+      "footCxRaw": [
+       99.0,
+       99.0,
+       99.5
+      ],
+      "bottomRows": [
+       360.0,
+       360.0,
+       360.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 6,
+      "footCxRaw": [
+       102.5,
+       104.0,
+       104.0
+      ],
+      "bottomRows": [
+       367.0,
+       367.0,
+       367.0
+      ],
+      "footCxSpreadRaw": 1.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.46,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 7,
+      "footCxRaw": [
+       108.5,
+       106.5,
+       106.0
+      ],
+      "bottomRows": [
+       371.0,
+       371.0,
+       371.0
+      ],
+      "footCxSpreadRaw": 2.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.76,
+      "bottomSpreadWorldPx": 0.0
+     }
+    ]
+   },
+   "sheets": 33,
+   "bytesOk": 33,
+   "nonEmpty": 264
+  },
+  "mage": {
+   "idle": {
+    "mage": [
+     {
+      "d": 0,
+      "footCxRaw": [
+       102.0,
+       102.0,
+       102.0
+      ],
+      "bottomRows": [
+       364.0,
+       364.0,
+       363.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 1.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.3
+     },
+     {
+      "d": 1,
+      "footCxRaw": [
+       92.5,
+       92.0,
+       92.0
+      ],
+      "bottomRows": [
+       375.0,
+       375.0,
+       375.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 2,
+      "footCxRaw": [
+       85.0,
+       84.0,
+       84.0
+      ],
+      "bottomRows": [
+       375.0,
+       375.0,
+       375.0
+      ],
+      "footCxSpreadRaw": 1.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.3,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 3,
+      "footCxRaw": [
+       82.5,
+       82.5,
+       82.0
+      ],
+      "bottomRows": [
+       363.0,
+       363.0,
+       363.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 4,
+      "footCxRaw": [
+       90.0,
+       90.0,
+       90.0
+      ],
+      "bottomRows": [
+       352.0,
+       352.0,
+       352.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 5,
+      "footCxRaw": [
+       99.0,
+       99.0,
+       99.5
+      ],
+      "bottomRows": [
+       360.0,
+       360.0,
+       360.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 6,
+      "footCxRaw": [
+       102.5,
+       104.0,
+       104.0
+      ],
+      "bottomRows": [
+       367.0,
+       367.0,
+       367.0
+      ],
+      "footCxSpreadRaw": 1.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.46,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 7,
+      "footCxRaw": [
+       108.5,
+       106.5,
+       106.0
+      ],
+      "bottomRows": [
+       371.0,
+       371.0,
+       371.0
+      ],
+      "footCxSpreadRaw": 2.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.76,
+      "bottomSpreadWorldPx": 0.0
+     }
+    ]
+   },
+   "sheets": 34,
+   "bytesOk": 34,
+   "nonEmpty": 272
+  },
+  "priest": {
+   "idle": {
+    "priest": [
+     {
+      "d": 0,
+      "footCxRaw": [
+       100.5,
+       100.5,
+       100.5
+      ],
+      "bottomRows": [
+       364.0,
+       364.0,
+       364.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 1,
+      "footCxRaw": [
+       93.5,
+       95.0,
+       95.0
+      ],
+      "bottomRows": [
+       372.0,
+       372.0,
+       372.0
+      ],
+      "footCxSpreadRaw": 1.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.46,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 2,
+      "footCxRaw": [
+       88.0,
+       89.0,
+       89.0
+      ],
+      "bottomRows": [
+       372.0,
+       372.0,
+       372.0
+      ],
+      "footCxSpreadRaw": 1.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.3,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 3,
+      "footCxRaw": [
+       87.0,
+       87.0,
+       86.5
+      ],
+      "bottomRows": [
+       364.0,
+       364.0,
+       364.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 4,
+      "footCxRaw": [
+       89.0,
+       89.0,
+       89.0
+      ],
+      "bottomRows": [
+       352.0,
+       352.0,
+       352.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 5,
+      "footCxRaw": [
+       96.5,
+       95.0,
+       95.0
+      ],
+      "bottomRows": [
+       356.0,
+       356.0,
+       356.0
+      ],
+      "footCxSpreadRaw": 1.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.46,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 6,
+      "footCxRaw": [
+       101.5,
+       101.5,
+       101.5
+      ],
+      "bottomRows": [
+       360.0,
+       360.0,
+       360.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 7,
+      "footCxRaw": [
+       105.5,
+       105.5,
+       105.5
+      ],
+      "bottomRows": [
+       368.0,
+       368.0,
+       368.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     }
+    ]
+   },
+   "sheets": 34,
+   "bytesOk": 34,
+   "nonEmpty": 272
+  },
+  "rogue": {
+   "idle": {
+    "rogue": [
+     {
+      "d": 0,
+      "footCxRaw": [
+       100.5,
+       100.5,
+       100.5
+      ],
+      "bottomRows": [
+       364.0,
+       364.0,
+       364.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 1,
+      "footCxRaw": [
+       93.5,
+       95.0,
+       95.0
+      ],
+      "bottomRows": [
+       372.0,
+       372.0,
+       372.0
+      ],
+      "footCxSpreadRaw": 1.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.46,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 2,
+      "footCxRaw": [
+       88.0,
+       89.0,
+       89.0
+      ],
+      "bottomRows": [
+       372.0,
+       372.0,
+       372.0
+      ],
+      "footCxSpreadRaw": 1.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.3,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 3,
+      "footCxRaw": [
+       87.0,
+       87.0,
+       86.5
+      ],
+      "bottomRows": [
+       364.0,
+       364.0,
+       364.0
+      ],
+      "footCxSpreadRaw": 0.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.15,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 4,
+      "footCxRaw": [
+       89.0,
+       89.0,
+       89.0
+      ],
+      "bottomRows": [
+       352.0,
+       352.0,
+       352.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 5,
+      "footCxRaw": [
+       96.5,
+       95.0,
+       95.0
+      ],
+      "bottomRows": [
+       356.0,
+       356.0,
+       356.0
+      ],
+      "footCxSpreadRaw": 1.5,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.46,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 6,
+      "footCxRaw": [
+       101.5,
+       101.5,
+       101.5
+      ],
+      "bottomRows": [
+       360.0,
+       360.0,
+       360.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     },
+     {
+      "d": 7,
+      "footCxRaw": [
+       105.5,
+       105.5,
+       105.5
+      ],
+      "bottomRows": [
+       368.0,
+       368.0,
+       368.0
+      ],
+      "footCxSpreadRaw": 0.0,
+      "bottomSpreadRaw": 0.0,
+      "footCxSpreadWorldPx": 0.0,
+      "bottomSpreadWorldPx": 0.0
+     }
+    ]
+   },
+   "sheets": 33,
+   "bytesOk": 33,
+   "nonEmpty": 264
+  }
+ },
+ "pass": true,
+ "fail": [],
+ "summary": {
+  "warrior": {
+   "idleSlots": [
+    1,
+    2,
+    3
+   ],
+   "idleTicks": 16,
+   "worstIdleFootCxSpreadRaw": 2.5,
+   "worstIdleBottomSpreadRaw": 1.0,
+   "worstIdleFootCxSpreadWorldPx": 0.76,
+   "worstIdleBottomSpreadWorldPx": 0.304,
+   "sheets": 33,
+   "nonEmptyCells": 264,
+   "allByteSizesOk": true
+  },
+  "mage": {
+   "idleSlots": [
+    1,
+    2,
+    3
+   ],
+   "idleTicks": 16,
+   "worstIdleFootCxSpreadRaw": 2.5,
+   "worstIdleBottomSpreadRaw": 1.0,
+   "worstIdleFootCxSpreadWorldPx": 0.76,
+   "worstIdleBottomSpreadWorldPx": 0.304,
+   "sheets": 34,
+   "nonEmptyCells": 272,
+   "allByteSizesOk": true
+  },
+  "priest": {
+   "idleSlots": [
+    1,
+    2,
+    3
+   ],
+   "idleTicks": 16,
+   "worstIdleFootCxSpreadRaw": 1.5,
+   "worstIdleBottomSpreadRaw": 0.0,
+   "worstIdleFootCxSpreadWorldPx": 0.456,
+   "worstIdleBottomSpreadWorldPx": 0.0,
+   "sheets": 34,
+   "nonEmptyCells": 272,
+   "allByteSizesOk": true
+  },
+  "rogue": {
+   "idleSlots": [
+    1,
+    2,
+    3
+   ],
+   "idleTicks": 16,
+   "worstIdleFootCxSpreadRaw": 1.5,
+   "worstIdleBottomSpreadRaw": 0.0,
+   "worstIdleFootCxSpreadWorldPx": 0.456,
+   "worstIdleBottomSpreadWorldPx": 0.0,
+   "sheets": 33,
+   "nonEmptyCells": 264,
+   "allByteSizesOk": true
+  }
+ }
+}
