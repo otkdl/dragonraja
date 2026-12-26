@@ -720,11 +720,21 @@ static int DesiredNativeState(CCharacter *ch)
 }
 
 // Per-entity native clock: tick = elapsed * 15 / 1000 (66.67 ms/tick, the AniTable
-// rate nCount/15.0 printed in char.cpp:2759).  Reset on state change or when the
-// engine re-triggers the same action (nCurrentFrame reset to 0).  Attack/hurt are
-// allowed to finish their native 8/6 ticks even when the merc table's shorter
-// action count has already fallen back to the base action; die holds its last frame.
-struct MercAnimMemo { CCharacter *ch; int state; DWORD t0; int lastCf; };
+// rate nCount/15.0 printed in char.cpp:2759).
+// task-160 (MERC-ANIM-WARRIOR-FIX): the clock is reset ONLY by a state change.
+// It must NOT be reset when the engine's nCurrentFrame returns to 0: for a MON1
+// mercenary that counter loops on the mercenary's OWN 081/084/085/083AniTable counts
+// (e.g. 081 action0 nCount=16 -> wraps every 16 engine frames, and also increments on
+// skipped frames, CharProcFrameCount runs on the SKIP path too).  Resetting t0 on
+// "cf == 0" restarted the native timeline at an arbitrary phase every wrap, so the
+// 12-tick battle loop / 16-tick idle / 12-tick walk never got past their first ticks
+// -> the user-visible "战斗姿态闲置是静态的 / 战士缺动画".  Loops now advance purely by
+// the wall clock (idle 1067ms, battle 800ms, walk/run 800ms); attack/hurt finish
+// their native 8/6 ticks even if the mercenary table's shorter action count has
+// already returned to the base action; die holds its last frame.  A new one-shot
+// after the previous one finished is a state change (base -> attack/hurt) and
+// therefore restarts the clock.
+struct MercAnimMemo { CCharacter *ch; int state; DWORD t0; };
 static MercAnimMemo g_memo[16];
 
 int MercPose(CCharacter *ch, int *slot)
@@ -740,7 +750,7 @@ int MercPose(CCharacter *ch, int *slot)
     {
         for (int i = 0; i < 16; ++i) if (g_memo[i].ch == 0) { m = &g_memo[i]; break; }
         if (!m) m = &g_memo[0];
-        m->ch = ch; m->state = want; m->t0 = now; m->lastCf = cf;
+        m->ch = ch; m->state = want; m->t0 = now;
     }
     if (m->state != want)
     {
@@ -753,11 +763,7 @@ int MercPose(CCharacter *ch, int *slot)
         }
         if (!keep) { m->state = want; m->t0 = now; }
     }
-    else if (cf == 0 && m->lastCf != 0)
-    {
-        m->t0 = now; // same action re-triggered (CharDoAni sets nCurrentFrame=0)
-    }
-    m->lastCf = cf;
+    // task-160: deliberately NO nCurrentFrame==0 reset here (see comment above).
 
     const DWORD elapsed = now - m->t0;
     int tick = (int)(elapsed * 15u / 1000u);
@@ -780,6 +786,34 @@ int MercPose(CCharacter *ch, int *slot)
     const int *tab = NativeTickTable(state, cls, &tlen);
     if (tlen > 0) tick %= tlen;
     *slot = tab[tick];
+    // ---- task-160 diagnostic (env DR_MERC_ANIM_DIAG=1; removed/shipped-off in final) ----
+    {
+        static int s_diag = -1;
+        if (s_diag < 0) { const char *e = getenv("DR_MERC_ANIM_DIAG"); s_diag = (e && e[0] == '1') ? 1 : 0; }
+        if (s_diag)
+        {
+            static FILE *fp = 0;
+            if (!fp) fp = fopen("./merc-anim-diag.log", "a");
+            if (fp)
+            {
+                static int lastKey = -1, call = 0;
+                const int mode = GmDevMercOwnerMode();
+                const int bp = GetBattlePeace();
+                const int pa = (Hero != 0) ? (int)Hero->peacests : 0;
+                const int ha = (Hero != 0) ? (int)Hero->nCurrentAction : 0;
+                const int key = state * 100000 + tick * 1000 + (*slot) * 100 + cf * 10;
+                ++call;
+                if (key != lastKey || (call % 40) == 0)
+                {
+                    lastKey = key;
+                    fprintf(fp, "t=%lu ch=%p cls=%d act=%d atype=%d cf=%d want=%d state=%d tick=%d slot=%d elapsed=%d mode=%d bp=%d peace=%d heroAct=%d path=%d\n",
+                        (unsigned long)now, (void *)ch, cls, (int)ch->nCurrentAction, (int)ch->animationType,
+                        cf, want, state, tick, *slot, (int)elapsed, mode, bp, pa, ha, (int)ch->pathcount);
+                    fflush(fp);
+                }
+            }
+        }
+    }
     return state;
 }
 
@@ -812,7 +846,7 @@ void GmDevMercVisual_Reload()
     }
     for (int i = 0; i < 16; ++i)
     {
-        g_memo[i].ch = 0; g_memo[i].state = 0; g_memo[i].t0 = 0; g_memo[i].lastCf = 0;
+        g_memo[i].ch = 0; g_memo[i].state = 0; g_memo[i].t0 = 0;
     }
     g_envState = -1;
 }
