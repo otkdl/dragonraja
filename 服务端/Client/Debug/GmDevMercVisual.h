@@ -17,6 +17,12 @@ class CCharacter;
 // True when the character is a bar NPC or a hired mercenary with loaded art.
 bool GmDevMercVisual_ShouldOverride(CCharacter *ch);
 
+// True when the character is a hired mercenary entity (Merc-Warrior..Merc-Rogue),
+// not a bar NPC.  Used by the client corpse lifecycle: a dead mercenary keeps its
+// lying body on screen (gameproc) and is removed at once when the server removes it
+// on REVIVE/DISMISS (network).
+bool GmDevMercVisual_IsMercenary(CCharacter *ch);
+
 // Draws the bar NPC / mercenary entity.  x,y are the NPC screen position from
 // h_DisplayNPC (already Mapx/Mapy-subtracted; ch->height is applied here).
 // shadow!=0 -> body pass; shadow==0 -> the early shadow pass (soft oval).

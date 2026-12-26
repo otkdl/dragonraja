@@ -538,9 +538,15 @@ int MercPose(CCharacter *ch, int *bob)
     const int action = (int)ch->nCurrentAction;
     // task-141 ext: run / hurt / die, from the native AniTable actions 12 / 13 / 14.
     //   die  : one-shot 4-phase fall 53 -> 51 -> 50 -> 52 (lying), last phase held; never loops back to idle.
+    //   task-143: a hired mercenary is an NPC on the wire, so its death arrives as
+    //   MON1_DIE (RecvCMD_CHARACTER_CONDITION -> CharDoAni(..., MON1_DIE)) and a
+    //   re-entering viewer restores the last MON1_DIE frame.  Map that action to
+    //   the same ST_DIE1..4 phases so the corpse falls and holds the lying frame
+    //   until REVIVE/DISMISS removes it.  The 9 MON1_DIE frames of the merc
+    //   tables (e.g. 081AniTable.bin) spread as 0-1,2-3,4-5,6-8.
     //   hurt : ACTION_ATTACKED -> 2-phase flinch (51 -> 50), 8 directions.
     //   run  : ACTION_RUN -> 2 alternating run strides (native run frames 44-49), looped; no longer reuses walk.
-    if (action == ACTION_DIE)
+    if (action == ACTION_DIE || action == MON1_DIE)
     {
         int cnt = 4;
         if (action >= 0 && action < MAX_ANIMATION)
@@ -619,6 +625,11 @@ int MercPose(CCharacter *ch, int *bob)
 }
 
 } // namespace
+
+bool GmDevMercVisual_IsMercenary(CCharacter *ch)
+{
+    return ClassFromChar(ch) != 0 && !GmDevMercIsBarNpc(ch);
+}
 
 const char *GmDevMercVisual_ClassStem(int cls)
 {

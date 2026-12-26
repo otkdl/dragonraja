@@ -7,6 +7,7 @@
 #include "GmDevTeleport.h"
 #endif
 #include "GmDevMerc.h"
+#include "GmDevMercVisual.h"
 #include "CombatShotClient.h"
 #include "QuestTrace.h"
 #include "AutoPlay.h"
@@ -1347,7 +1348,11 @@ void CharacterProcCheck( void )
 				break;	
 
 			case ANIMATION_TYPE_MON1  : 
-					if( ch->dieani == 1 )
+					// task-143 (D-01): a dead hired mercenary keeps its lying body on
+					// screen until the server removes it (REVIVE/DISMISS).  The legacy
+					// corpse timer would otherwise delete it after ~16s.  Other NPCs
+					// keep the original dieani==1 removal.
+					if( ch->dieani == 1 && !GmDevMercVisual_IsMercenary(ch) )
 					{	
 					  tempch= ch->lpNext;
 					  DeleteCharacter(  &g_CharacterList,  ch );

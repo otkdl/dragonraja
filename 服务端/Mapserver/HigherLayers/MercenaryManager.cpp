@@ -2037,6 +2037,15 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
     st->dirty = true;
     st->row.mode = MERC_MODE_FOLLOW;
     DbSaveRow(st->ownerName, st->row);
+    // task-143 (D-01): a dead mercenary must not disappear.  Stop the generic NPC
+    // corpse countdown (NPC_CheckRemove) from ever hiding/removing this entity and
+    // tell every viewer about CON_DEATH right now.  Before this change the dead
+    // branch of MercenaryTick below deleted the entity ~0.8s after death, so the
+    // client never had time to show the fall / lying pose.  The body now stays as
+    // DEAD_ until REVIVE (delete + respawn) or DISMISS (DespawnEntity).
+    victim->deadcount = 0;
+    victim->MoveLength = victim->MovePathCount = 0;
+    SendCharacterCondition(victim, 0);
     // task-113: admin KILL / KILL test path passes no killer -> mark it as a test kill
     // instead of the misleading "unknown"; real monster/player kills carry the killer.
     std::string killerName = killerPtr ? ((CHARLIST *)killerPtr)->Name : "admin-test";
@@ -2616,12 +2625,29 @@ void MercenaryTick(void)
             st.dirty = true;
         }
 
-        // Dead state persistence/cleanup (also catches deaths not routed through hook).
+        // task-143 (D-01): keep the dead body lying where it fell until REVIVE or
+        // DISMISS instead of deleting it ~0.8s after death.  MercenaryOnMercDeath
+        // already zeroed deadcount so NPC_CheckRemove cannot remove it; re-assert
+        // that here in case a generic path touched the countdown.  A DEAD_ entity
+        // is skipped by all AI/battle/follow code above and by this tick (continue),
+        // so it stays inert and unavailable.  Only a truly missing body (relogin /
+        // external removal) falls back to the old cleanup, or is forgotten.
         if (st.row.exists && st.row.state == MERC_STATE_DEAD)
         {
-            if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && NPCList[st.npcId].bAlive != REMOVE_)
+            const bool hasSlot = (st.npcId >= 0 && st.npcId < MAX_NPC_LIST);
+            CHARLIST *corpse = hasSlot ? &NPCList[st.npcId] : NULL;
+            if (corpse && corpse->bAlive == DEAD_ && MercenaryIsEntity(corpse))
+            {
+                corpse->deadcount = 0;
+                corpse->MoveLength = corpse->MovePathCount = 0;
+            }
+            else if (corpse && corpse->bAlive != REMOVE_ && MercenaryIsEntity(corpse))
             {
                 DeleteNpc(st.npcId);
+                st.npcId = -1;
+            }
+            else
+            {
                 st.npcId = -1;
             }
             continue;
