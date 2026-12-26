@@ -1,4 +1,4 @@
-﻿// MercenaryManager.cpp -- task-79 first vertical slice.
+// MercenaryManager.cpp -- task-79 first vertical slice.
 // Server-only, isolated-DB oriented.  See MercenaryManager.h header comment.
 #include "..\stdafx.h"
 #include "MercenaryManager.h"
@@ -685,6 +685,31 @@ void UnlockSkills(OwnerState &st, int oldLevel, int newLevel)
     }
 }
 
+// task-118 (D1): HpMax is derived from class+level (MaxHpFor), but it used to be
+// written only at SpawnEntity/HIRE/REVIVE.  A mercenary that levelled up kept the
+// old Lv.1 entity cap, so the panel/DETAIL (row-based) and the live entity (used by
+// combat and TryCastHeal) disagreed.  Re-derive the cap from the row and keep the
+// current damage: the entity gains exactly the HpMax delta, clamped to the new cap.
+void SyncEntityStats(OwnerState &st)
+{
+    if (st.npcId < 0 || st.npcId >= MAX_NPC_LIST) return;
+    CHARLIST *n = &NPCList[st.npcId];
+    if (!MercenaryIsEntity(n) || n->bAlive != ALIVE_) return;
+    const int wantMax = MaxHpFor(st.row);
+    n->SetLevel(st.row.level);
+    if (n->HpMax <= 0) n->HpMax = wantMax;
+    if (n->HpMax == wantMax) return;
+    int hp = n->Hp + (wantMax - n->HpMax);
+    if (hp < 1) hp = 1;
+    if (hp > wantMax) hp = wantMax;
+    Log("level stats sync owner=%s npc=%d lv=%d hp=%d->%d maxhp=%d->%d", st.ownerName.c_str(), st.npcId,
+        st.row.level, n->Hp, hp, n->HpMax, wantMax);
+    n->HpMax = wantMax;
+    n->Hp = hp;
+    st.row.hp = hp;
+    st.dirty = true;
+}
+
 void GrantExp(OwnerState &st, long long gain, const char *reason)
 {
     if (gain <= 0 || !st.row.exists || st.row.state != MERC_STATE_ACTIVE) return;
@@ -708,6 +733,7 @@ void GrantExp(OwnerState &st, long long gain, const char *reason)
         Audit("LEVEL_UP", st.ownerName, "lv=" + std::to_string(st.row.level) + " reason=" + std::string(reason));
         SendNotice(st.ownerCn, std::string("level up: Lv.") + std::to_string(st.row.level) + " (" + st.row.name + ")");
         UnlockSkills(st, oldLevel, st.row.level);
+        SyncEntityStats(st);
     }
 }
 
@@ -1165,11 +1191,12 @@ std::string MercenaryAdminCommand(const char *args)
     if (cmd == "mode")
     {
         std::string ms; iss >> ms; ms = Lower(ms);
+        std::string src; iss >> src; src = Lower(src); // task-118: optional caller tag ("ui" from the panel)
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) return "ERR no active mercenary";
         int m = ms == "hold" ? MERC_MODE_HOLD : (ms == "stop" ? MERC_MODE_STOP : (ms == "follow" ? MERC_MODE_FOLLOW : -1));
         if (m < 0) return "ERR mode must be follow|hold|stop";
         st->row.mode = m; st->dirty = true; DbSaveRow(st->ownerName, st->row);
-        Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m) + " by=admin");
+        Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m) + " by=" + (src == "ui" ? "ui" : "admin"));
         return std::string("OK mode=") + ModeName(m);
     }
     if (cmd == "kill")
@@ -1424,6 +1451,10 @@ void MercenaryTick(void)
         merc->HostName[NM_LENGTH - 1] = 0;
         merc->generationtype = GT_MERCENARY;
         merc->Race = HUMAN;
+
+        // task-118 (D1): safety net for any other level/stat change: keep the live entity
+        // in step with the row-derived cap before syncing HP / casting skills below.
+        SyncEntityStats(st);
 
         // task-113: keep DB hp in step with the live entity (persisted on the throttled
         // dirty save below / offline / death / revive).  Also tick the M1 energy pool.
