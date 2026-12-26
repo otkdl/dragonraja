@@ -10,6 +10,7 @@
 #include "CombatShotServer.h"
 #include "../../Library/Shared/CombatShotProtocol.h"
 #include "../../Library/Shared/BattleSkillSafety.h"
+#include "../../Library/Shared/MercenaryMagicPolicy.h"
 
 #include "PhysicalAttack.h"
 #include "AttackMagic.h"
@@ -1819,7 +1820,19 @@ bool CBattleManager::FilterMagic(CHARLIST* pCaster, CHARLIST* pTarget, int nX, i
 	// NPC인 경우라면 이로운 마법을 사용한 경우 마법 적용 불가
 	if (pTarget->IsNpc())
 	{ 
-		if (!IsHarmfulMagic(nMagic))
+		// task-157 (MERC-BUFF-MAGIC): a hired mercenary is a friendly castable
+		// target only for recovery/protection/assistance magic.  Harmful and
+		// extra-group magic still cannot target it; all other NPCs keep the
+		// original rule (beneficial magic on a plain NPC stays rejected).
+		if (MercenaryIsEntity(pTarget))
+		{
+			if (!MercenaryMagicPolicy::IsFriendlyMagicType(Magic_Ref[nMagic].magic_Type))
+			{
+				pCaster->Message(MK_NORMAL, 1, 17);
+				return false;
+			}
+		}
+		else if (!IsHarmfulMagic(nMagic))
 		{
 			pCaster->Message(MK_NORMAL, 1, 17);
 			return false;
@@ -2085,20 +2098,28 @@ bool CBattleManager::FilterPlayerMagicResult(BYTE nMagic, CHARLIST* pCaster, CHA
 	// NPC인 경우라면
 	if (pTarget->IsNpc())
 	{ 
-		switch (pTarget->Race)
+		// task-157 (MERC-BUFF-MAGIC): a mercenary is a friendly target for
+		// recovery/protection/assistance magic.  It runs through the common
+		// alive (IsBugMon) and colleague checks below, so a dead mercenary is
+		// rejected and can never be revived by ordinary healing.
+		if (!(MercenaryIsEntity(pTarget) &&
+		      MercenaryMagicPolicy::IsFriendlyMagicType(nType)))
 		{
-		case HUMAN:      return false;
-		case GUARDSTONE: return true; // 완치의 기적이 가능하도록 함
-		}
-		// 위의 경우를 제외하고는 NPC는 이로운 마법 적용이 불가능  
-		if (!IsHarmfulMagic(nMagic))  
-		{
-			return false;
-		}
-		
-		switch (pTarget->Race)
-		{
-		case SEALSTONE:  return IsBreak(pCaster, pTarget);
+			switch (pTarget->Race)
+			{
+			case HUMAN:      return false;
+			case GUARDSTONE: return true; // 완치의 기적이 가능하도록 함
+			}
+			// 위의 경우를 제외하고는 NPC는 이로운 마법 적용이 불가능  
+			if (!IsHarmfulMagic(nMagic))  
+			{
+				return false;
+			}
+			
+			switch (pTarget->Race)
+			{
+			case SEALSTONE:  return IsBreak(pCaster, pTarget);
+			}
 		}
 	} 
 	// 카운셀러인 경우라면
