@@ -1,4 +1,4 @@
-﻿// MercenaryManager.cpp -- task-79 first vertical slice.
+// MercenaryManager.cpp -- task-79 first vertical slice.
 // Server-only, isolated-DB oriented.  See MercenaryManager.h header comment.
 #include "..\stdafx.h"
 #include "MercenaryManager.h"
@@ -83,7 +83,8 @@ struct OwnerState
     std::string ownerName;
     int ownerCn = -1;
     int ownerCharId = 0;
-    MercRow row;
+    MercRow row;                       // current view: active/dead row, else most recent archive
+    std::map<int, MercRow> saved;      // task-129: archived rows by class (state=none), excluding row
     int npcId = -1;
     DWORD nextAttackTick = 0;
     DWORD lastPersistTick = 0;
@@ -104,6 +105,8 @@ std::string g_auditPath;
 DWORD g_lastInitTick = 0;
 bool g_inited = false;
 bool g_dbWarned = false;
+bool g_schemaChecked = false;
+bool g_schemaPerClass = false;
 bool g_needReloadConfig = false;
 DWORD g_lastAutoSaveTick = 0;
 
@@ -349,14 +352,16 @@ bool DbExec(const std::string &sql, bool quiet = false)
     return true;
 }
 
-bool DbLoadRow(const std::string &owner, MercRow &row)
+// task-129: one owner can now own several saved class records.  Load every row,
+// ordered with the current (active/dead) row first; archived rows are state=none.
+bool DbLoadRows(const std::string &owner, std::vector<MercRow> &rows)
 {
-    row = MercRow();
+    rows.clear();
     if (!hDBC) return false;
-    char q[1024];
+    char q[1200];
     snprintf(q, sizeof(q),
              "SELECT owner_char_id, merc_class, name, level, exp, state, mode, hp, eq1,eq2,eq3,eq4,eq5,eq6,eq7,eq8 "
-             "FROM %s WHERE owner_name='%s' LIMIT 1",
+             "FROM %s WHERE owner_name='%s' ORDER BY (CASE WHEN state<>0 THEN 0 ELSE 1 END), merc_class ASC",
              MercTableName().c_str(), SqlEscape(owner).c_str());
     SqlStmt s;
     if (!s.ok) return false;
@@ -373,27 +378,90 @@ bool DbLoadRow(const std::string &owner, MercRow &row)
         }
         return false;
     }
-    r = SQLFetch(s.h);
-    if (!SQL_SUCCEEDED(r)) return true; // table OK, no row
-    SQLLEN ind = 0;
-    SQLINTEGER iv = 0;
-    char buf[64] = {0};
-    long long lv = 0;
+    while (SQL_SUCCEEDED(r = SQLFetch(s.h)))
+    {
+        MercRow row;
+        SQLLEN ind = 0;
+        SQLINTEGER iv = 0;
+        char buf[64] = {0};
+        long long lv = 0;
 #define GET_I(col, dst) do { iv = 0; ind = 0; if (SQL_SUCCEEDED(SQLGetData(s.h, col, SQL_C_SLONG, &iv, sizeof(iv), &ind)) && ind != SQL_NULL_DATA) (dst) = (int)iv; } while(0)
-    GET_I(1, row.ownerCharId);
-    GET_I(2, row.mercClass);
-    memset(buf, 0, sizeof(buf));
-    if (SQL_SUCCEEDED(SQLGetData(s.h, 3, SQL_C_CHAR, buf, sizeof(buf), &ind)) && ind != SQL_NULL_DATA) row.name = buf;
-    GET_I(4, row.level);
-    lv = 0; ind = 0;
-    if (SQL_SUCCEEDED(SQLGetData(s.h, 5, SQL_C_SBIGINT, &lv, sizeof(lv), &ind)) && ind != SQL_NULL_DATA) row.exp = lv;
-    GET_I(6, row.state);
-    GET_I(7, row.mode);
-    GET_I(8, row.hp);
-    for (int i = 0; i < 8; ++i) GET_I(9 + i, row.eq[i]);
+        GET_I(1, row.ownerCharId);
+        GET_I(2, row.mercClass);
+        memset(buf, 0, sizeof(buf));
+        if (SQL_SUCCEEDED(SQLGetData(s.h, 3, SQL_C_CHAR, buf, sizeof(buf), &ind)) && ind != SQL_NULL_DATA) row.name = buf;
+        GET_I(4, row.level);
+        lv = 0; ind = 0;
+        if (SQL_SUCCEEDED(SQLGetData(s.h, 5, SQL_C_SBIGINT, &lv, sizeof(lv), &ind)) && ind != SQL_NULL_DATA) row.exp = lv;
+        GET_I(6, row.state);
+        GET_I(7, row.mode);
+        GET_I(8, row.hp);
+        for (int i = 0; i < 8; ++i) GET_I(9 + i, row.eq[i]);
 #undef GET_I
-    row.exists = true;
+        row.exists = true;
+        rows.push_back(row);
+    }
     return true;
+}
+
+// Fill st.row (the single active/dead record, else one archived record for the
+// legacy status view) and st.saved (all other archived class records).
+void LoadOwnerRows(OwnerState &st)
+{
+    std::vector<MercRow> rows;
+    st.row = MercRow();
+    st.saved.clear();
+    if (!DbLoadRows(st.ownerName, rows)) return;
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        MercRow r = rows[i];
+        const int key = (r.mercClass >= 1 && r.mercClass <= 4) ? r.mercClass : 1;
+        if (!st.row.exists && r.state != MERC_STATE_NONE)
+        {
+            st.row = r;
+        }
+        else
+        {
+            // Defensive: a legacy/broken DB with two non-archived rows must never
+            // give the owner two active mercenaries in memory.
+            r.state = MERC_STATE_NONE;
+            r.mode = MERC_MODE_FOLLOW;
+            st.saved[key] = r;
+        }
+    }
+    if (!st.row.exists && !st.saved.empty())
+    {
+        std::map<int, MercRow>::iterator it = st.saved.begin();
+        st.row = it->second;
+        st.saved.erase(it);
+    }
+}
+
+// task-129: true when the mercenary table has the multi-class PK
+// (owner_name, merc_class).  The old single-row-per-owner schema must not be used
+// for a cross-class replace: its PK would overwrite the old mercenary row.
+bool SchemaSupportsPerClass()
+{
+    if (g_schemaChecked) return g_schemaPerClass;
+    g_schemaChecked = true;
+    g_schemaPerClass = false;
+    if (!hDBC) return false;
+    char q[640];
+    if (g_cfg.dbName.empty())
+        snprintf(q, sizeof(q), "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mercenary' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='merc_class'");
+    else
+        snprintf(q, sizeof(q), "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='%s' AND TABLE_NAME='mercenary' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='merc_class'", g_cfg.dbName.c_str());
+    SqlStmt s;
+    if (!s.ok) return false;
+    if (!SQL_SUCCEEDED(SQLExecDirect(s.h, (SQLCHAR *)q, SQL_NTS))) return false;
+    if (!SQL_SUCCEEDED(SQLFetch(s.h))) return false;
+    SQLINTEGER cnt = 0;
+    SQLLEN ind = 0;
+    if (SQL_SUCCEEDED(SQLGetData(s.h, 1, SQL_C_SLONG, &cnt, sizeof(cnt), &ind)) && ind != SQL_NULL_DATA)
+        g_schemaPerClass = (cnt > 0);
+    Log("schema multi-class=%d (db=%s, PK has merc_class=%d)", g_schemaPerClass ? 1 : 0,
+        g_cfg.dbName.empty() ? "(current)" : g_cfg.dbName.c_str(), (int)cnt);
+    return g_schemaPerClass;
 }
 
 bool DbSaveRow(const std::string &owner, const MercRow &row)
@@ -459,6 +527,7 @@ void LoadConfig()
     if (g_cfg.aggroRangeTiles < 1) g_cfg.aggroRangeTiles = 1;
     if (g_cfg.maxPerMap < 1) g_cfg.maxPerMap = 1;
     if (g_cfg.attackIntervalMs < 300) g_cfg.attackIntervalMs = 300;
+    g_schemaChecked = false; // task-129: re-probe the DB schema after a config reload
 }
 
 void EnsureInitialized()
@@ -470,8 +539,11 @@ void EnsureInitialized()
         g_auditPath = std::string(GameServerDataPath) + "\\mercenary-audit.jsonl";
     if (g_cfg.autoMigrate)
     {
+        // task-129: fresh installs get the multi-class schema directly.  Existing
+        // single-row-per-owner tables are upgraded in place by the two ALTERs below;
+        // each ALTER fails harmlessly once the target shape is already present.
         std::string sql = std::string("CREATE TABLE IF NOT EXISTS ") + MercTableName() + " ("
-            "owner_name VARCHAR(32) NOT NULL PRIMARY KEY,"
+            "owner_name VARCHAR(32) NOT NULL,"
             "owner_char_id INT NOT NULL DEFAULT 0,"
             "merc_class TINYINT UNSIGNED NOT NULL DEFAULT 1,"
             "name VARCHAR(32) NOT NULL DEFAULT '',"
@@ -482,9 +554,18 @@ void EnsureInitialized()
             "hp INT NOT NULL DEFAULT 0,"
             "eq1 INT NOT NULL DEFAULT 0,eq2 INT NOT NULL DEFAULT 0,eq3 INT NOT NULL DEFAULT 0,eq4 INT NOT NULL DEFAULT 0,"
             "eq5 INT NOT NULL DEFAULT 0,eq6 INT NOT NULL DEFAULT 0,eq7 INT NOT NULL DEFAULT 0,eq8 INT NOT NULL DEFAULT 0,"
-            "created_at DATETIME NULL, updated_at DATETIME NULL, dismissed_at DATETIME NULL"
+            "created_at DATETIME NULL, updated_at DATETIME NULL, dismissed_at DATETIME NULL,"
+            "active_owner VARCHAR(32) GENERATED ALWAYS AS (CASE WHEN state IN (1,2) THEN owner_name ELSE NULL END) STORED,"
+            "PRIMARY KEY (owner_name, merc_class),"
+            "UNIQUE KEY uniq_merc_active_owner (active_owner)"
             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         DbExec(sql, false);
+        const std::string tbl = MercTableName();
+        if (DbExec("ALTER TABLE " + tbl + " DROP PRIMARY KEY, ADD PRIMARY KEY (owner_name, merc_class)", true))
+            Log("AutoMigrate: upgraded PK to (owner_name, merc_class)");
+        if (DbExec("ALTER TABLE " + tbl + " ADD COLUMN active_owner VARCHAR(32) GENERATED ALWAYS AS (CASE WHEN state IN (1,2) THEN owner_name ELSE NULL END) STORED, ADD UNIQUE KEY uniq_merc_active_owner (active_owner)", true))
+            Log("AutoMigrate: added active_owner unique key (at most one active/dead mercenary per owner)");
+        g_schemaChecked = false;
         Log("AutoMigrate=1: mercenary table ensure attempted (explicit sql/mercenary-schema.sql is preferred)");
     }
     Log("enabled=%d auto_migrate=%d db=%s exp_percent=%d max_level=%d bar_npc=%d hospital_npc=%d follow_gap=%d aggro_range=%d",
@@ -675,9 +756,50 @@ std::string RowSummary(const MercRow &r)
     return buf;
 }
 
+std::string EqCsv(const MercRow &r)
+{
+    std::string out;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (i) out += ",";
+        out += std::to_string(r.eq[i]);
+    }
+    return out;
+}
+
+// task-129: compact archive list for DETAIL, "class,level,exp,equipCount,hp" items
+// separated by ';'.  Skills are derived from level, equipment ids stay in the DB
+// row and are restored verbatim when the class is hired again.
+std::string SavedToken(const OwnerState &st, bool includeArchivedCurrent)
+{
+    std::string out;
+    for (std::map<int, MercRow>::const_iterator it = st.saved.begin(); it != st.saved.end(); ++it)
+    {
+        const MercRow &r = it->second;
+        if (!r.exists) continue;
+        int eqc = 0;
+        for (int i = 0; i < 8; ++i) if (r.eq[i] > 0) ++eqc;
+        char b[96];
+        snprintf(b, sizeof(b), "%d,%d,%lld,%d,%d", r.mercClass, r.level, r.exp, eqc, r.hp);
+        if (!out.empty()) out += ";";
+        out += b;
+    }
+    if (includeArchivedCurrent && st.row.exists && st.row.state == MERC_STATE_NONE)
+    {
+        const MercRow &r = st.row;
+        int eqc = 0;
+        for (int i = 0; i < 8; ++i) if (r.eq[i] > 0) ++eqc;
+        char b[96];
+        snprintf(b, sizeof(b), "%d,%d,%lld,%d,%d", r.mercClass, r.level, r.exp, eqc, r.hp);
+        if (!out.empty()) out += ";";
+        out += b;
+    }
+    return out;
+}
+
 void PersistOwner(OwnerState &st, bool forceAudit = false)
 {
-    if (!st.row.exists) return;
+    if (!st.row.exists || st.row.state == MERC_STATE_NONE) { st.dirty = false; return; }
     st.row.ownerCharId = st.ownerCharId;
     bool ok = DbSaveRow(st.ownerName, st.row);
     if (ok)
@@ -946,8 +1068,15 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
 {
     if (!g_cfg.enabled) { msg = "mercenary system disabled"; return false; }
     if (cls < 1 || cls > 4) { msg = "class must be warrior|mage|priest|rogue"; return false; }
-    if (st.row.exists && st.row.state == MERC_STATE_DEAD) { msg = "mercenary is dead; /merc revive first"; return false; }
-    if (st.row.exists && st.row.state == MERC_STATE_ACTIVE) { msg = "already hired (max 1 per character)"; return false; }
+    // task-129: dead current mercenary still blocks a switch (revive or dismiss
+    // first); same-class while active is an idempotent no-op that never resets data.
+    if (st.row.exists && st.row.state == MERC_STATE_DEAD) { msg = "current mercenary is dead; /merc revive or dismiss first"; return false; }
+    if (st.row.exists && st.row.state == MERC_STATE_ACTIVE && st.row.mercClass == cls)
+    {
+        msg = "already active " + st.row.name + " Lv." + std::to_string(st.row.level) + " (no change)";
+        Audit("HIRE_NOOP", st.ownerName, "class=" + ClassName(cls) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level) + " kept=1");
+        return true;
+    }
     if (!forceNpc)
     {
         // task-123: player must be near the bar: either the legacy BarNpcNo (#76)
@@ -972,48 +1101,131 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
         }
         if (!nearOk) { msg = "too far from bar NPC; go near the bar (or use /merc help)"; return false; }
     }
-    std::string oldName;
-    int oldLevel = 0;
-    if (st.row.exists)
+    const bool haveCurrent = st.row.exists;
+    // The old single-row-per-owner PK would turn the archive UPDATE into an
+    // overwrite of the old mercenary.  Refuse BEFORE any write unless the DB has
+    // the multi-class PK (sql/mercenary-schema.sql or AutoMigrate=1).
+    if (haveCurrent && st.row.mercClass != cls && !SchemaSupportsPerClass())
     {
-        oldName = st.row.name; oldLevel = st.row.level;
-        if (st.row.mercClass != cls)
+        msg = "mercenary table needs multi-class migration (sql/mercenary-schema.sql or AutoMigrate=1)";
+        Audit("HIRE_FAIL_SCHEMA", st.ownerName, "old=" + st.row.name + " old_class=" + ClassName(st.row.mercClass) + " want=" + ClassName(cls) + " changed=0");
+        return false;
+    }
+
+    // ---- build the new in-memory state on copies; nothing is touched on failure ----
+    const MercRow oldRow = st.row;
+    const bool replacedActive = haveCurrent && (oldRow.state == MERC_STATE_ACTIVE);
+    std::map<int, MercRow> saved = st.saved;
+    std::string oldDesc;
+    if (haveCurrent)
+    {
+        // Archive the current record (all growth/equip/hp fields stay as-is).
+        MercRow archived = oldRow;
+        archived.state = MERC_STATE_NONE;
+        archived.mode = MERC_MODE_FOLLOW;
+        saved[archived.mercClass] = archived;
+        oldDesc = oldRow.name + " Lv." + std::to_string(oldRow.level);
+    }
+
+    MercRow target;
+    bool restored = false;
+    std::map<int, MercRow>::iterator sit = saved.find(cls);
+    if (sit != saved.end())
+    {
+        target = sit->second;
+        saved.erase(sit);
+        restored = true;
+    }
+    else
+    {
+        target = MercRow();
+        target.exists = true;
+        target.mercClass = cls;
+        target.name = MercName(cls);
+        target.level = 1;
+        target.exp = 0;
+    }
+    target.exists = true;
+    target.mercClass = cls;
+    if (target.name.empty()) target.name = MercName(cls);
+    target.ownerCharId = st.ownerCharId;
+    target.state = MERC_STATE_ACTIVE;
+    target.mode = MERC_MODE_FOLLOW;
+    {
+        // Saved HP is restored and clamped to the class/level cap; a new record or
+        // an archive saved at 0 HP (dead then dismissed) starts at full HP (same as
+        // the M1 dismiss+rehire rule).  level/exp/skills/eq[8] are never modified.
+        const int maxhp = MaxHpFor(target);
+        int hp = target.hp;
+        if (hp <= 0 || hp > maxhp) hp = maxhp;
+        target.hp = hp;
+    }
+
+    // ---- one DB transaction: archive current active row -> upsert target row ----
+    if (hDBC)
+    {
+        if (!DbExec("START TRANSACTION", true))
         {
-            // Different class: archive is replaced in slice 1 (same-class rehire preserves growth).
-            st.row = MercRow();
-            Audit("CLASS_RESET", st.ownerName, "old=" + oldName + " old_lv=" + std::to_string(oldLevel) + " new=" + ClassName(cls));
+            msg = "DB transaction start failed; current mercenary unchanged";
+            Audit("HIRE_ROLLBACK", st.ownerName, "want=" + ClassName(cls) + " reason=begin_failed changed=0");
+            return false;
+        }
+        bool ok = true;
+        if (replacedActive) ok = DbSaveRow(st.ownerName, saved[oldRow.mercClass]); // state=0 + dismissed_at=NOW()
+        if (ok) ok = DbSaveRow(st.ownerName, target);
+        if (ok) ok = DbExec("COMMIT", true);
+        if (!ok)
+        {
+            DbExec("ROLLBACK", true);
+            msg = "DB save failed (transaction rolled back; current mercenary unchanged)";
+            Audit("HIRE_ROLLBACK", st.ownerName, "old=" + oldDesc + " want=" + ClassName(cls) + " reason=write_failed changed=0");
+            return false;
         }
     }
-    if (!st.row.exists)
+    else
     {
-        st.row = MercRow();
-        st.row.exists = true;
-        st.row.mercClass = cls;
-        st.row.name = MercName(cls);
-        st.row.level = 1;
-        st.row.exp = 0;
-        st.row.eq[0] = 0;
+        msg = "DB handle not ready; current mercenary unchanged";
+        return false;
     }
-    st.row.mercClass = cls;
-    st.row.name = MercName(cls);
-    st.row.ownerCharId = st.ownerCharId; // task-113: first hire used to leave 0 until relog
-    st.row.state = MERC_STATE_ACTIVE;
-    st.row.mode = MERC_MODE_FOLLOW;
-    st.row.hp = MaxHpFor(st.row);
+
+    // ---- commit succeeded: swap in-memory state, respawn entity ----
+    st.saved = saved;
+    st.row = target;
     st.energy = 100;
     st.lastEnergyTick = 0;
     for (int i = 0; i < 5; ++i) st.nextSkillTick[i] = 0;
+    st.lastTarget = -1;
+    st.nextAttackTick = 0;
+    st.skillNoticeTick = 0;
     st.dirty = true;
-    if (!DbSaveRow(st.ownerName, st.row))
+    DespawnEntity(st); // the old active entity disappears; saved records have no entity
+    const bool spawned = SpawnEntity(st);
+    const std::string newDesc = target.name + " Lv." + std::to_string(target.level);
+    std::string op;
+    if (replacedActive)
     {
-        msg = "DB save failed (run mercenary schema migration?)";
-        return false;
+        if (restored) { op = "HIRE_REPLACE_RESTORE"; msg = "replaced " + oldDesc + " -> restored " + newDesc + " (old archived; progress kept)"; }
+        else { op = "HIRE_REPLACE_NEW"; msg = "replaced " + oldDesc + " -> new " + newDesc + " (old archived; progress kept)"; }
     }
-    if (st.row.state != MERC_STATE_ACTIVE) st.row.state = MERC_STATE_ACTIVE;
-    bool spawned = SpawnEntity(st);
-    Audit("HIRE", st.ownerName, std::string("class=") + ClassName(cls) + " name=" + st.row.name + " lv=" + std::to_string(st.row.level) +
-          (spawned ? " spawned=1" : " spawned=0"));
-    msg = std::string("hired ") + st.row.name + " Lv." + std::to_string(st.row.level) + (spawned ? "" : " (spawn pending)");
+    else if (restored)
+    {
+        op = "HIRE_RESTORE";
+        msg = "restored " + newDesc + " (progress kept)";
+    }
+    else
+    {
+        op = "HIRE";
+        msg = "hired " + newDesc + " (new)";
+    }
+    if (!spawned) msg += " (spawn pending)";
+    std::string detail = "new_class=" + ClassName(cls) + " new=" + newDesc + " lv=" + std::to_string(target.level) +
+                         " exp=" + std::to_string(target.exp) + " eq=" + EqCsv(target) + " restored=" + (restored ? "1" : "0") +
+                         " owner_char_id=" + std::to_string(target.ownerCharId) + " spawned=" + (spawned ? "1" : "0");
+    if (haveCurrent)
+        detail = "old=" + oldRow.name + " old_class=" + ClassName(oldRow.mercClass) + " old_lv=" + std::to_string(oldRow.level) +
+                 " old_exp=" + std::to_string(oldRow.exp) + " old_hp=" + std::to_string(oldRow.hp) + " old_eq=" + EqCsv(oldRow) +
+                 " old_archived=" + (replacedActive ? "1" : "0") + " " + detail;
+    Audit(op, st.ownerName, detail);
     return true;
 }
 
@@ -1021,12 +1233,23 @@ bool ComputeDismiss(OwnerState &st, std::string &msg)
 {
     if (!st.row.exists || st.row.state == MERC_STATE_NONE) { msg = "no mercenary hired"; return false; }
     int lv = st.row.level; std::string nm = st.row.name;
+    // task-129: explicit DISMISS keeps the whole row as an archive (state=0,
+    // dismissed_at=NOW(), level/exp/eq/hp untouched).  Rehiring that class later
+    // restores it.  DB write first so a failure leaves the live mercenary intact.
+    MercRow archived = st.row;
+    archived.state = MERC_STATE_NONE;
+    archived.mode = MERC_MODE_FOLLOW;
+    if (!DbSaveRow(st.ownerName, archived))
+    {
+        msg = "DB save failed (dismiss rolled back; mercenary unchanged)";
+        Audit("DISMISS_ROLLBACK", st.ownerName, "name=" + nm + " changed=0");
+        return false;
+    }
     DespawnEntity(st);
-    st.row.state = MERC_STATE_NONE;
-    st.row.mode = MERC_MODE_FOLLOW;
-    st.dirty = true;
-    DbSaveRow(st.ownerName, st.row);
-    Audit("DISMISS", st.ownerName, "name=" + nm + " lv=" + std::to_string(lv) + " archive_kept=1");
+    st.row = archived;
+    st.dirty = false;
+    Audit("DISMISS", st.ownerName, "name=" + nm + " class=" + ClassName(archived.mercClass) + " lv=" + std::to_string(lv) +
+          " exp=" + std::to_string(archived.exp) + " eq=" + EqCsv(archived) + " archive_kept=1");
     msg = std::string("dismissed ") + nm + " (archive kept; rehire same class restores)";
     return true;
 }
@@ -1258,7 +1481,7 @@ void EnsureOwnerState(int cn)
         st.ownerCn = cn;
         st.ownerCharId = (int)ch->total_id;
         st.loaded = true;
-        DbLoadRow(oname, st.row);
+        LoadOwnerRows(st);
         it = g_owners.insert(std::make_pair(oname, st)).first;
     }
     it->second.ownerCn = cn;
@@ -1418,6 +1641,7 @@ bool MercenaryHandleChat(int cn, const char *text)
     if (cmd.empty() || cmd == "help")
     {
         SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | follow | hold | stop");
+        SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
         SendNotice(cn, "UI: /merc ui (bar = hire, panel = status/skills/equipment, hospital = revive); exp=25% owner base (no 100x)");
         SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; equipment view-only; steal is M2");
         return true;
@@ -1434,6 +1658,22 @@ bool MercenaryHandleChat(int cn, const char *text)
     if (cmd == "status")
     {
         SendNotice(cn, RowSummary(st->row));
+        {
+            const std::string sv = SavedToken(*st, st->row.exists && st->row.state == MERC_STATE_NONE);
+            if (!sv.empty())
+            {
+                std::string line = "saved classes (rehire restores):";
+                std::istringstream ss(sv);
+                std::string item;
+                while (std::getline(ss, item, ';'))
+                {
+                    int c = 0, lv = 0; long long ex = 0; int eqc = 0, hp = 0;
+                    if (sscanf(item.c_str(), "%d,%d,%lld,%d,%d", &c, &lv, &ex, &eqc, &hp) == 5)
+                        line += " " + ClassName(c) + " Lv." + std::to_string(lv) + " exp=" + std::to_string(ex) + " eq=" + std::to_string(eqc) + "/8";
+                }
+                SendNotice(cn, line);
+            }
+        }
         return true;
     }
     if (cmd == "dismiss")
@@ -1468,7 +1708,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | PLAYER <owner> | HIRE <owner> <class> [force] | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -1498,7 +1738,15 @@ std::string MercenaryAdminCommand(const char *args)
         EnsureOwnerState(cn);
         OwnerState *st = FindStateByOwner(who);
         if (!st) return "ERR state not found";
-        if (!st->row.exists || st->row.state == MERC_STATE_NONE) return "OK none";
+        // task-129: even without an active mercenary the owner may have saved
+        // class records; expose them so the bar windows / GM panel can show
+        // "已保存 Lv.X · 重雇自动恢复".  Format: class,level,exp,eqCount,hp;...
+        if (!st->row.exists || st->row.state == MERC_STATE_NONE)
+        {
+            const std::string sv = SavedToken(*st, true);
+            if (sv.empty()) return "OK none";
+            return "OK none saved=" + sv;
+        }
         std::ostringstream os;
         os << "OK class=" << st->row.mercClass << " name=" << st->row.name
            << " lv=" << st->row.level << " exp=" << st->row.exp
@@ -1507,6 +1755,10 @@ std::string MercenaryAdminCommand(const char *args)
            << " hp=" << st->row.hp << " maxhp=" << MaxHpFor(st->row)
            << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId << " eq=";
         for (int i = 0; i < 8; ++i) { if (i) os << ","; os << st->row.eq[i]; }
+        {
+            const std::string sv = SavedToken(*st, false);
+            if (!sv.empty()) os << " saved=" << sv;
+        }
         return os.str();
     }
     if (cmd == "player")
@@ -1528,6 +1780,19 @@ std::string MercenaryAdminCommand(const char *args)
         LoadConfig();
         g_needReloadConfig = false;
         return "OK config reloaded";
+    }
+    if (cmd == "saved")
+    {
+        // task-129: read-only archive view for tools/QA: class,level,exp,eqCount,hp;...
+        std::string who; iss >> who;
+        if (who.empty()) return "ERR missing owner name";
+        int cn = FindOwnerCnByName(who);
+        if (cn < 0) return "ERR owner not online";
+        EnsureOwnerState(cn);
+        OwnerState *st = FindStateByOwner(who);
+        if (!st) return "ERR state not found";
+        const std::string sv = SavedToken(*st, st->row.exists && st->row.state == MERC_STATE_NONE);
+        return sv.empty() ? std::string("OK none") : ("OK " + sv);
     }
     std::string who; iss >> who;
     if (who.empty()) return "ERR missing owner name";
@@ -1788,9 +2053,10 @@ void MercenaryTick(void)
             st.ownerCn = cn;
             st.ownerCharId = (int)ch->total_id;
             st.loaded = true;
-            DbLoadRow(oname, st.row);
-            g_owners.insert(std::make_pair(oname, st));
-            Log("owner online %s row=%s", oname.c_str(), st.row.exists ? RowSummary(st.row).c_str() : "none");
+        LoadOwnerRows(st);
+        g_owners.insert(std::make_pair(oname, st));
+            Log("owner online %s row=%s saved=%s", oname.c_str(), st.row.exists ? RowSummary(st.row).c_str() : "none",
+                st.saved.empty() ? "(none)" : SavedToken(st, false).c_str());
         }
         else
         {

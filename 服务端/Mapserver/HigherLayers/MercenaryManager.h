@@ -2,8 +2,13 @@
 //
 // Ownership model: a mercenary is a CHARLIST NPC entity (GT_MERCENARY) owned by one
 // player character (owner name).  Persistent state lives in DB table `mercenary`
-// (one row per owner_name).  DB schema is NEVER auto-created unless
-// mercenary.ini [mercenary] AutoMigrate=1; use sql/mercenary-schema.sql explicitly.
+// keyed by (owner_name, merc_class): every owner may keep one saved record per
+// class, with at most ONE row in state active(1)/dead(2) at a time (enforced by the
+// generated active_owner unique key in sql/mercenary-schema.sql).  HIRE of a
+// different class automatically archives the current mercenary and either restores
+// the target class's saved record or creates a new Lv.1 one, in one transaction.
+// DB schema is NEVER auto-created unless mercenary.ini [mercenary] AutoMigrate=1;
+// use sql/mercenary-schema.sql (fresh + idempotent upgrade) explicitly.
 //
 // First-slice scope: hire/dismiss/status/follow/hold/stop/revive; one per owner;
 // monster can target mercenary; mercenary auto-attacks owner's/its attackers;
