@@ -218,6 +218,8 @@ void ClampScroll()
     if (g_scroll > maxScroll) g_scroll = maxScroll;
 }
 
+void SelectMapIndex(int idx); // defined below; used by search normalization
+
 void NormalizeSelectionToFilter()
 {
     std::vector<int> f;
@@ -225,7 +227,14 @@ void NormalizeSelectionToFilter()
     if (f.empty()) { ClampScroll(); return; }
     bool found = false;
     for (size_t i = 0; i < f.size(); ++i) if (f[i] == g_sel) { found = true; break; }
-    if (!found) g_sel = f[0];
+    if (!found)
+    {
+        // Searching re-targets the first match: also refresh dims + default
+        // coordinates (otherwise a stale x/y from the previous map would be
+        // sent against the newly selected map).
+        SelectMapIndex(f[0]);
+        return;
+    }
     ClampScroll();
 }
 
