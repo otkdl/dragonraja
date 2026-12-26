@@ -1,4 +1,4 @@
-PASS 567 / FAIL 0 / NOTES 4
+PASS 619 / FAIL 0 / NOTES 4
 PASS A raw warrior_idle 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_walk 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_battle 768x768 RGBA 2359296B | 2359296
@@ -10,6 +10,14 @@ PASS A raw warrior_idle1 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_idle2 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_idle3 768x768 RGBA 2359296B | 2359296
 PASS A raw warrior_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_run 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw warrior_die4 768x768 RGBA 2359296B | 2359296
 PASS A bust warrior 168x196 RGBA 131712B | 131712
 PASS A raw mage_idle 768x768 RGBA 2359296B | 2359296
 PASS A raw mage_walk 768x768 RGBA 2359296B | 2359296
@@ -22,6 +30,14 @@ PASS A raw mage_idle1 768x768 RGBA 2359296B | 2359296
 PASS A raw mage_idle2 768x768 RGBA 2359296B | 2359296
 PASS A raw mage_idle3 768x768 RGBA 2359296B | 2359296
 PASS A raw mage_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_run 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw mage_die4 768x768 RGBA 2359296B | 2359296
 PASS A bust mage 168x196 RGBA 131712B | 131712
 PASS A raw priest_idle 768x768 RGBA 2359296B | 2359296
 PASS A raw priest_walk 768x768 RGBA 2359296B | 2359296
@@ -34,6 +50,14 @@ PASS A raw priest_idle1 768x768 RGBA 2359296B | 2359296
 PASS A raw priest_idle2 768x768 RGBA 2359296B | 2359296
 PASS A raw priest_idle3 768x768 RGBA 2359296B | 2359296
 PASS A raw priest_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_run 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw priest_die4 768x768 RGBA 2359296B | 2359296
 PASS A bust priest 168x196 RGBA 131712B | 131712
 PASS A raw rogue_idle 768x768 RGBA 2359296B | 2359296
 PASS A raw rogue_walk 768x768 RGBA 2359296B | 2359296
@@ -46,8 +70,16 @@ PASS A raw rogue_idle1 768x768 RGBA 2359296B | 2359296
 PASS A raw rogue_idle2 768x768 RGBA 2359296B | 2359296
 PASS A raw rogue_idle3 768x768 RGBA 2359296B | 2359296
 PASS A raw rogue_bar2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_run 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_run2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_hurt 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_hurt2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die1 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die2 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die3 768x768 RGBA 2359296B | 2359296
+PASS A raw rogue_die4 768x768 RGBA 2359296B | 2359296
 PASS A bust rogue 168x196 RGBA 131712B | 131712
-PASS A 44 world raws present | 44
+PASS A 76 world raws present (44 main + 32 ext run/hurt/die) | 76
 PASS B idle foot/base anchor |err| <= 1.0 raw px (all 4x8) | worst=0.50
 PASS B walk foot/base anchor |err| <= 11 raw px (<=3.4 screen px; clamped/shrunk cells) | worst=1.24
 PASS B bar bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click window) | worst=0.50
@@ -56,6 +88,14 @@ PASS B bar2 bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click
 PASS B battle foot/base anchor |err| <= 1.5 raw px | worst=0.50
 PASS B attack1 foot/base anchor |err| <= 1.5 raw px | worst=0.47
 PASS B attack2 foot/base anchor |err| <= 1.5 raw px | worst=0.49
+PASS B run foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.76
+PASS B run2 foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.49
+PASS B hurt foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.49
+PASS B hurt2 foot/base anchor |err| <= 2.0 raw px (ext run/hurt) | worst=0.50
+PASS B die1 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
+PASS B die2 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
+PASS B die3 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
+PASS B die4 bbox centre anchor |err| <= 1.5 raw px (die fall/lying) | worst=0.50
 PASS B bottom anchor == 362 for all 352 cells | bad=0
 PASS B idle: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B bar: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
@@ -63,6 +103,14 @@ PASS B bar2: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0
 PASS B idle1: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B idle2: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B idle3: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B die4: no alpha touches raw cell border (no cut) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
+PASS B run: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=68 {'L': 68, 'R': 59, 'T': 0, 'B': 0}
+PASS B run2: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=68 {'L': 68, 'R': 68, 'T': 0, 'B': 0}
+PASS B hurt: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=56 {'L': 56, 'R': 46, 'T': 0, 'B': 0}
+PASS B hurt2: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=77 {'L': 77, 'R': 49, 'T': 0, 'B': 0}
+PASS B die1: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=35 {'L': 26, 'R': 35, 'T': 0, 'B': 0}
+PASS B die2: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=67 {'L': 67, 'R': 28, 'T': 0, 'B': 0}
+PASS B die3: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut) | max=37 {'L': 37, 'R': 34, 'T': 0, 'B': 0}
 PASS B walk: no alpha touches raw cell border (no cut; mage d5 shrunk to fit) | {'L': 0, 'R': 0, 'T': 0, 'B': 0}
 PASS B battle: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=69 {'L': 23, 'R': 69, 'T': 0, 'B': 0}
 PASS B attack1: side weapon-tip edge rows <= 80, top/bottom 0 (action states only) | max=55 {'L': 55, 'R': 44, 'T': 0, 'B': 0}
@@ -536,6 +584,10 @@ PASS E C++ idle 4-frame sequence wired, 267 ms/phase (native 4 tick @15fps, 1068
 PASS E C++ bar stable 2-frame loop wired (bar<->bar2, 534 ms each), no old bar<->bardrink toggle
 PASS E DR_MERC_BAR_ANIM=0 static fallback
 PASS E DR_MERC_IDLE_ANIM=0 static fallback
+PASS E C++ die: ACTION_DIE -> ST_DIE1..ST_DIE4 one-shot (53,51,50,52), last phase lying held, not idle
+PASS E C++ hurt: ACTION_ATTACKED -> ST_HURT/ST_HURT2 2-phase flinch
+PASS E C++ run: ACTION_RUN -> ST_RUN/ST_RUN2 alternating loop (removed from walk mapping)
+PASS E C++ shadow follows run/hurt/die pose, base sheet only for idle/bar breathing
 PASS F warrior: bar body scale vs idle (head_w 1.113, head_h 1.0, shoulder_w 1.133; before 0.656/0.964/0.667)
 PASS F warrior: bar total incl stool NOT smaller than standing body (1.008 of idle; before 0.964)
 PASS F mage: bar body scale vs idle (head_w 0.991, head_h 0.982, shoulder_w 0.942; before 0.603/1.06/0.697)

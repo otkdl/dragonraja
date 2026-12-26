@@ -137,7 +137,7 @@ def mass_anchor(cell, frac=0.25):
     return cx, bot
 
 
-def place_cell(cell, scale, allow_clip=0, anchor_mode="mass"):
+def place_cell(cell, scale, allow_clip=0, anchor_mode="mass", max_width=0):
     """Place a keyed cell into the 192x384 raw cell so that the lower-body mass centroid sits at
     x=96 and the lowest opaque row at y=361 (bottom anchor 362), using the shared per-class scale.
     idle/walk/bar: never clip; if the anchor would push the figure past a side, px is clamped to the
@@ -159,7 +159,7 @@ def place_cell(cell, scale, allow_clip=0, anchor_mode="mass"):
         ovL = max(0, -px); ovR = max(0, px + tw - CELL_W); ovT = max(0, -py); ovB = max(0, py + th - CELL_H)
         if allow_clip == 0:
             # 2 px transparent margin on both sides -> not even a soft edge touches the raw border
-            if anchor_mode == "bbox" and tw > 152:
+            if anchor_mode == "bbox" and max_width and tw > max_width:
                 sc *= 0.985; shrunk = True; continue   # bar: keep full silhouette within +/-24 px click window (152 raw = 46.2px)
             if ovT == 0 and ovB == 0 and px >= 2 and px + tw <= CELL_W - 2:
                 break
@@ -363,7 +363,8 @@ def main():
             clip_budget = {"idle": 0, "walk": 0, "bar": 0, "battle": 60, "attack1": 60, "attack2": 60}[state]
             for d in range(8):
                 cell, info = place_cell(cells[(state, d)], sm["scale"], allow_clip=clip_budget,
-                                                        anchor_mode=("bbox" if state == "bar" else "mass"))
+                                                        anchor_mode=("bbox" if state == "bar" else "mass"),
+                                                        max_width=(152 if state == "bar" else 0))
                 sheet[(d // 4) * 384:(d // 4) * 384 + 384, (d % 4) * 192:(d % 4) * 192 + 192] = cell
                 fa = foot_anchor(cell); ma = mass_anchor(cell)
                 al = cell[..., 3] > 24

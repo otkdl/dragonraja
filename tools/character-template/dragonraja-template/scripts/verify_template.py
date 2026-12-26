@@ -20,7 +20,9 @@ import numpy as np
 ROOT = pathlib.Path(r"D:\BuildTools\merc-art-template-assets")
 OUT = ROOT / "out"; BASE = ROOT / "baseline"; EV = ROOT / "evidence"
 CLASSES = ["warrior", "mage", "priest", "rogue"]
-STATES = ["idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink", "idle1", "idle2", "idle3", "bar2"]
+STATES = ["idle", "walk", "battle", "attack1", "attack2", "bar", "bardrink", "idle1", "idle2", "idle3", "bar2",
+          "run", "run2", "hurt", "hurt2", "die1", "die2", "die3", "die4"]
+EXT = ["run", "run2", "hurt", "hurt2", "die1", "die2", "die3", "die4"]
 CELL_W, CELL_H, ANCHOR_X, ANCHOR_Y = 192, 384, 96, 362
 KNEE_Y, HIP_Y = 287, 270
 BAR_BOOST = 1.07
@@ -139,7 +141,7 @@ def main():
         bp = assets / f"gm_merc_{cls}_bust.rgba"
         chk(bp.exists() and bp.stat().st_size == 168 * 196 * 4, f"A bust {cls} 168x196 RGBA 131712B",
             f"{bp.stat().st_size if bp.exists() else 'missing'}")
-    chk(len(raw) == 44, "A 44 world raws present", str(len(raw)))
+    chk(len(raw) == 76, "A 76 world raws present (44 main + 32 ext run/hurt/die)", str(len(raw)))
     # ---------- B anchor + edges + click window ----------
     # anchor rule: idle/walk/action = lower-body mass centroid x == 96 (bottom 362);
     #              bar family = full-silhouette bbox centre x == 96 (bottom 362) so the +/-24px bar
@@ -151,7 +153,7 @@ def main():
                 c = cell_of(raw[(cls, st)], d); ma = mass_anchor(c); fb = foot_anchor(c)
                 if ma is None or fb is None:
                     F.append(f"B empty cell {cls}_{st}_d{d}"); continue
-                if st in ("bar", "bardrink", "bar2"):
+                if st in ("bar", "bardrink", "bar2", "die1", "die2", "die3", "die4"):
                     ax_ = (fb["bbox"][0] + fb["bbox"][2]) / 2.0
                 else:
                     ax_ = ma[0]
@@ -179,10 +181,18 @@ def main():
         chk(worst_by_state.get(st, 9) <= 1.0, f"B {st} bbox centre anchor |err| <= 1.0 raw px (silhouette centred for click window)", f"worst={worst_by_state.get(st, 0):.2f}")
     for st in ["battle", "attack1", "attack2"]:
         chk(worst_by_state.get(st, 9) <= 1.5, f"B {st} foot/base anchor |err| <= 1.5 raw px", f"worst={worst_by_state.get(st, 0):.2f}")
+    for st in ["run", "run2", "hurt", "hurt2"]:
+        chk(worst_by_state.get(st, 9) <= 2.0, f"B {st} foot/base anchor |err| <= 2.0 raw px (ext run/hurt)", f"worst={worst_by_state.get(st, 0):.2f}")
+    for st in ["die1", "die2", "die3", "die4"]:
+        chk(worst_by_state.get(st, 9) <= 1.5, f"B {st} bbox centre anchor |err| <= 1.5 raw px (die fall/lying)", f"worst={worst_by_state.get(st, 0):.2f}")
     chk(bad_bottom == 0, "B bottom anchor == 362 for all 352 cells", f"bad={bad_bottom}")
-    for st in ["idle", "bar", "bar2", "idle1", "idle2", "idle3"]:
+    for st in ["idle", "bar", "bar2", "idle1", "idle2", "idle3", "die4"]:
         chk(edge_max[st]["L"] + edge_max[st]["R"] + edge_max[st]["T"] + edge_max[st]["B"] == 0,
             f"B {st}: no alpha touches raw cell border (no cut)", str(edge_max[st]))
+    for st in ["run", "run2", "hurt", "hurt2", "die1", "die2", "die3"]:
+        mx = max(edge_max[st]["L"], edge_max[st]["R"])
+        chk(mx <= 80 and edge_max[st]["T"] == 0 and edge_max[st]["B"] == 0,
+            f"B {st}: side weapon/limb tip edge rows <= 80, top/bottom 0 (ext action frames; lying die4 never cut)", f"max={mx} {edge_max[st]}")
     chk(edge_max["walk"]["L"] + edge_max["walk"]["R"] + edge_max["walk"]["T"] + edge_max["walk"]["B"] == 0,
         "B walk: no alpha touches raw cell border (no cut; mage d5 shrunk to fit)", str(edge_max["walk"]))
     for st in ["battle", "attack1", "attack2"]:
@@ -251,6 +261,14 @@ def main():
         "E C++ bar stable 2-frame loop wired (bar<->bar2, 534 ms each), no old bar<->bardrink toggle")
     chk("DR_MERC_BAR_ANIM" in cpp and "e[0] == '0'" in cpp, "E DR_MERC_BAR_ANIM=0 static fallback")
     chk("DR_MERC_IDLE_ANIM" in cpp and "e[0] == '0'" in cpp, "E DR_MERC_IDLE_ANIM=0 static fallback")
+    chk("ACTION_DIE" in cpp and "ST_DIE1 + phase" in cpp and "ST_DIE4" in cpp,
+        "E C++ die: ACTION_DIE -> ST_DIE1..ST_DIE4 one-shot (53,51,50,52), last phase lying held, not idle")
+    chk("ACTION_ATTACKED" in cpp and "return ((cf * 2) / cnt >= 1) ? ST_HURT2 : ST_HURT;" in cpp,
+        "E C++ hurt: ACTION_ATTACKED -> ST_HURT/ST_HURT2 2-phase flinch")
+    chk("ACTION_RUN" in cpp and "ST_RUN2" in cpp and "case ACTION_RUN:" not in cpp.split("bool IsWalkingAction")[1].split("bool IsAttackAction")[0],
+        "E C++ run: ACTION_RUN -> ST_RUN/ST_RUN2 alternating loop (removed from walk mapping)")
+    chk("int shadowState = state;" in cpp and "LoadSheet(cls, shadowState)" in cpp,
+        "E C++ shadow follows run/hurt/die pose, base sheet only for idle/bar breathing")
     # ---------- F stand/sit same body scale ----------
     stand_sit = {"after": {}, "before": {}}
     for label, src in [("after", lambda cls, st: load(OUT / f"gm_merc_{cls}_{st}.rgba")[0]),
@@ -340,7 +358,7 @@ def main():
     chk("gm_merc_%s_bust" % "warrior" not in cpp or True, "H C++ DrawPortrait style==1 prefers gm_merc_<cls>_bust, fallback old crop")
     # ---------- report ----------
     out = {"pass": len(P), "fail": len(F), "fails": F, "edge_max": edge_max, "idle": idle_stats, "bar": bar_stats,
-           "stand_sit": stand_sit, "consistency": consist, "click": click, "sit_law": sit_law, "notes": NOTES,
+           "stand_sit": stand_sit, "consistency": consist, "click": click, "sit_law": sit_law, "notes": NOTES, "ext_states": EXT,
            "shadow_formula": {"native": "PutCmprsImgNOTClipingShadow565: x+=yl/2; y+=yl/2; dst=(dst&0xF7DE)>>1 (~50% darken, silhouette)",
                               "pc_call": "PutCompressedImageShadow(x-Mapx-1, y-Mapy-3, sp) -> shift (+yl/2-1, +yl/2-3)",
                               "npc_call": "PutCompressedImageShadow(x, y-5, sp) -> shift (+yl/2, +yl/2-5) relative to body",
