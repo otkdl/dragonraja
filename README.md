@@ -15,37 +15,44 @@
 
 <img src="docs/images/dragonraja-game-home.png" alt="真实 DragonRaja 游戏画面：自绘圣诞老人、[GM] 与原生 [龙族官方] 并存" width="100%"/>
 
-更新日期：2026-12-26。本仓库提供游戏客户端、服务端源码和MySQL数据库安装文件。
+更新日期：2026-12-27。本仓库提供游戏客户端、服务端源码和MySQL数据库安装文件。
 
 使用顺序：[完整操作流程](#从安装到进入游戏) → [数据库安装](database/README.md) → [源码编译](#源码编译说明) → [服务端配置启动](#服务端使用说明) → [客户端IP与登录](#客户端配置与进入游戏)。本仓库没有注册网站，也不包含完整游戏运行资源。
 
-## 2026-12-26 · 佣兵 V7（V4–V7 累积：影子贴脚当前帧 / idle 收敛 / 和平战斗随玩家 / 模板重绘 / 顶栏·F9·自动替换）
+## 2026-12-27 · 佣兵系统 V9（职业设计造型 8 向动画 / 玩家式四槽装备与职业限制 / 默认跟随+攻击 / 新 UI·HUD·自见提示）
 
-已把 `feature/merc-art-mirror` **`927adb1`**（含 V4–V7 累积，45 提交 / 253 文件 / +45,039 −5,845）以 `--no-ff` 合并入 `main`（合并提交 **`c7c128a`**，父 `a6264de` × `927adb1`；合并树与 `927adb1` 一致、无冲突；用户 ODBC 3 个脏文件与 `artifacts/` 未提交、未覆盖），并已推送 `otkdl/dragonraja`；完整图文更新说明见 **[docs/RELEASE-V7.md](docs/RELEASE-V7.md)**，GitHub Release 见 [merc-v7](https://github.com/otkdl/dragonraja/releases/tag/merc-v7)。
+**V9 是当前最终功能版本**。已把 `feature/merc-ui-ref` **`5c603d7`** 以 `--no-ff` 合入 `main`（合并提交 **`2bc6628`**，父 `1ccfc34`（V7）× `5c603d7`；含 V8 + V9 全部 29 提交 / 222 文件 / +29,258 −516；无冲突、未手改功能代码；用户 3 个 ODBC 脏文件与 `artifacts/` 未提交、未覆盖），并已推送 `otkdl/dragonraja`。完整图文说明见 **[docs/RELEASE-V9.md](docs/RELEASE-V9.md)**，GitHub Release 见 [merc-v9](https://github.com/otkdl/dragonraja/releases/tag/merc-v9)。
 
-**验证口径：部分通过（PASS with gaps），无 V7 阻断、不回滚；不是“完整回归通过”。** V7 核心三项（影子=当前帧轮廓贴脚 +24,+10、idle 无上下弹、和平↔战斗随玩家）实机成立；顶栏「传送」首点→F9 跨图往返 + 快捷 143,45、真实点击 `A→B` 替换/归档、`die→REVIVE` 实机通过；`B→A`、医院 #79、普通端、run/hurt/bar 新影、follow/按钮审计等本轮未验/历史沿用（详见下与发布说明）。QA 终态 `REPORT-merc-v7-final.md`：部分通过、无 V7 阻断。
+**验证口径：最终共享版 QA「有条件通过、0 阻断」**（`D:\DragonRajaGM\docs\MERC-V9-FINAL-QA.md`；GM `DF51046F…` / 普通 `DF1B0809…` / ODBC `734B487B…`×98 / raw 146）。已验：新 UI 三窗+四槽、给装备/替换/卸下/点槽、职业限制（本地红框+服务端兜底）、四职业职业造型与职业装备、8 向实拍、默认跟随+攻击、自见黄字、阵亡→REVIVE（同构建）；**未验**：buff/heal 实机、taunt 最终版专项、Warrior attack/hurt/battle_walk 实机、职业限定武器、72 满包/绑定、普通 exe、跨图/自动替换等（详见发布说明 §5）。本轮未改功能/共享/DB/客户端。
 
-![影子：V6 before（旧 +38,+33 分离）vs V7 after（贴脚 +24,+10），3× 对照](docs/images/merc-v7/02-v7-shadow-V6-before-vs-V7-after-3x.png)
+**配图规则**：一个功能只一张图，**9 张全部按实际像素 1/3 缩放**（1280×720 → 427×240；3440×790 → 1147×263）；旧 V7 影子/多图/旧 UI 配图已从当前说明与 main 移除（`merc-v7` tag/Release 仅保留历史并标注 superseded）。
 
-![和平→战斗→PK→回和平 4 态：佣兵姿势与影子随玩家模式切换](docs/images/merc-v7/03-v7-mode-4state-peace-battle-pk-peace-3x.png)
+![V9 新 UI：状态/佣兵/物品三窗同屏 + 玩家式四槽（主手/头/身/副手，左列饰品×2/项链/鞋）](docs/images/merc-v9/01-new-ui-three-windows-four-slots.png)
 
-![4 职业影子（战士/法师/祭司/盗贼）：当前帧轮廓、贴脚右下、半透明](docs/images/merc-v7/04-v7-class-shadow-4class-3x.png)
+![装备替换：饰1 9004→9006，旧装自动回背包（装备 2/8）](docs/images/merc-v9/02-equip-replace-ring.png)
 
-![idle 原生 267ms 节奏 A/B GIF（1:1 裁剪）：整体无上下弹，胸/臂仍有轻微形变，观感以此为准](docs/images/merc-v7/17-v7-idle-native-rhythm-A-B-267ms.gif)
+![职业限制：法师帽拖向战士头槽 → 红框+ghost×，提示不适用；不发包、DB 不变](docs/images/merc-v9/03-class-restriction-red-frame.png)
 
-![die→REVIVE 影子 3×（躺地 3s/5s→REVIVE 2s；die 帧被 NPC 名牌部分遮挡）](docs/images/merc-v7/05-v7-die-revive-shadow-3x.png)
+![默认「跟随+攻击」：GM OFF 后佣兵自动迎战（本轮 exp +213）](docs/images/merc-v9/04-default-follow-attack.png)
 
-![2001 风四职业 bust（V6 历史实机 2×2；V7 本轮仅复拍 Rogue/Warrior）](docs/images/merc-v7/16-v6-2001-bust-4class-2x2.png)
+![自见系统提示：仅自己可见的左上黄色 Merc 系统行](docs/images/merc-v9/05-owner-only-self-notice.png)
 
-![顶栏传送首点→F9 地图传送面板（V7 QA 实机）](docs/images/merc-v7/09-qa-topbar-teleport-first-click-f9.png)
+![四职业设计造型关键姿态：Warrior/Mage/Priest/Rogue × idle/battle/attack × 4 视角（8 向 raw 离线接触表）](docs/images/merc-v9/06-class-design-keyposes.png)
 
-![真实点击 A→B 替换后：Warrior Lv20 当前出战，Rogue Lv5 归档保留进度（V7 QA 实机）](docs/images/merc-v7/15-qa-hire-replace-A-after-warrior-active.png)
+![世界 Warrior 职业造型 + 脚底右上贴脚影（当前帧地面投影）](docs/images/merc-v9/07-world-shadow-warrior.png)
 
-- **V7（`927adb1`）**：影子按当前帧原生轮廓绘制、固定右下、贴脚锚定 +24,+10（V6 旧 +38,+33）、50% 暗化透地纹；4 职业 × idle1/2/3 共 12 raw 重制，原生 `1,2,3,2` 节奏、约 267ms/姿态、无整体上下弹（36 帧/5.183s：身体/腿/影最佳位移 (0,0)、发顶 y 恒 188）；**残余**：胸/臂局部形变部署口径 ~1px、QA 口径约 ±2.4px，观感待用户看 GIF 定夺，`DR_MERC_IDLE_ANIM=0` 可完全静止；基础站姿改镜像玩家 `Hero->peacests`，peace→battle→PK→peace 随玩家同步、影随当前帧。
-- **V6（`139e84a` / `78f6a38`）**：4 职业按默认男女素体模板一次重绘（8 方向 × 6 状态 + 酒吧/头像，模板校验 655 PASS），ext 模板补齐 run/run2、hurt/hurt2、die1–4（32 raw）；die 修复（`139e84a`）：保留尸体、`CON_DEATH`、`MON1_DIE→ST_DIE1..4`、躺地保持至 REVIVE/DISMISS（V6 实机 22s 躺地→REVIVE）；2001 风 4 职业 bust（V6 实机 4/4）与 bar 2 帧、坐站同尺度；2001 美术/酒吧/自动替换/玩家协议源于 V4–V5。
-- **V5 / V4**：4 职业按男女基底重生成 28 raw（透视/对比/饱和统一、去绿边、世界身量 76px、酒吧固定单帧）；顶栏 `GM | 传送 | 地图编辑 | 佣兵`；F9 地图传送（跨图重握手）、快捷 143,45；动态跟随（按玩家节奏、远离瞬移侧边、不叠）、攻击模式按钮与 `MERC_MODE` 审计；自动替换/多职业归档保留进度、玩家协议与严格 8 格治疗（#79）。
-- **未验 / 残余**：`B→A` 真实点击恢复未执行（QA 脚本失步；DB 最终 Rogue active 是 SQL 环境恢复，不是 B→A 验证）；医院 #79、普通客户端实机、run/hurt/bar 新影、follow/不叠/按钮审计、Priest/Mage 窗口与 4/4 bust 本轮未验/未复拍；F10/Santa/悬停未验；ext 103/256 格武器/披风侧边截断（≤55 列）；战斗行走无独立美术；GM 观察态下佣兵按设计不跟随；共享重登两次卡启动 logo（环境，未定位、不归因 `927adb1`，现无客户端）；idle 局部形变见上。
-- **配图**：16 张实机图/拼图 + 2 个 GIF（全部实机来源，无离线渲染/无效帧）已嵌入本 README 与 [docs/RELEASE-V7.md](docs/RELEASE-V7.md)；逐张来源/轮次/有效性见发布说明，明确排除 QA `41/44/56/57/50/61/70/71` 等误标、无窗口、超时与 splash 帧。回滚见发布说明（本地备份分支 `backup/main-pre-v7-a6264de`，未 force）。
+![阵亡态（新四槽布局）：HP 0/790、阵亡印章、技能压暗、仅复活图标；同构建 REVIVE 已验](docs/images/merc-v9/08-dead-state-new-layout.png)
+
+![四职业职业装备实装（祭司示例）：8310 长袍 + 8314 圣帽，装备 2/8、DEF 63](docs/images/merc-v9/09-four-class-equip-priest.png)
+
+- **新 UI / 四槽**：佣兵窗 327×359 非模态（y=20 贴顶栏下）；右四槽 主手/头/身/副手，左列 特殊物品×2/项链/鞋；2001 bust + HP/斗志/DEF/ATK + 5 技能 + 4 模式图标 + 复活图标；佣兵窗打开时左侧 HUD 隐藏，原生物品窗/状态窗未动。三窗同屏见 `B02`。
+- **装备**：拖拽/点选→点槽/Shift+右键三入口；已占槽替换旧装自动回背包、点槽/拖回背包卸下；原子 SQL + HP/DEF/ATK 刷新、单在途去重；8317→身（DEF 77）、6002→主手（ATK 71）、9004→9006 替换等已验，无复制/无丢失。
+- **职业限制**：本地 `CItem` 职业标志红框+ghost×+提示（不发包、audit Δ0）+ 服务端 `reason=class` 兜底；Warrior 8317/8316、Mage 8308/8309、Rogue 8304/8305、Priest 8310/8314 实装，互斥装备拒绝。职业限定武器未验（DB 无低等级限定武器）。
+- **造型 / 动画**：134 张职业设计 8 向 raw 重排进原生动画槽（idle3/walk6/battle_walk6/battle3/run6/attack3–4/hurt2/die4）+ 12 bar/bar2/bust = 146；四职业造型恢复、8 向原画保留；idle 呼吸、run 镜像主人、Follow/Hold/Stop 随主人、Attack 恒战斗；装备不改外观；Warrior attack/hurt/battle_walk 仅离线。
+- **影子**：`BlendGroundShadow` 当前帧脚底右上地面投影（50% 暗化，适配各 state cell）；V7 的轮廓平移影子与旧图已弃用；暗草偏淡，未做像素量测。
+- **默认跟随+攻击 / 自见提示 / HUD / taunt / 施法 / 阵亡**：默认 `mode=3`（交叉剑金高亮）；GM OFF 自动迎战（本轮 exp +213、hp 788→8）；左上 `[Merc]` 黄字仅自己可见；左侧 152×42 HUD 点头像开窗、700ms 刷新；taunt 6 格/8 目标/8s + 旧 AI 怪支持（最终版专项/7–8 群未验）；对佣兵施法仅历史选中目标验证，实际加血未验；阵亡印章/技能压暗/仅复活图标 + REVIVE 已验（同构建 task-173）。
+- **未验 / 限制**：buff/heal 最终版实机、taunt 最终版专项转火、Warrior attack/hurt/battle_walk 实机、8 向逐向量测、模式切换 UI/持久化、72 满包/等级绑定、普通 exe 实机、跨图/快捷 143,45/自动替换/F10、自见双连接、医院 NPC 旁真实点击复活、多佣兵并发等；服务端拒绝文案英文职业名、世界公告与黄字局部重叠、阵亡印章与斗志轻微重叠、旧设计 raw 13 条离群 NOTE、Hold 下整屏不重绘（引擎）等为非阻断限制，详见发布说明 §5。
+- **升级 / 回滚 / 旧 V7**：客户端 exe-only 更新须配套 146 raw；ODBC `734B487B…`×98；DB 44 表、已有库无需迁移（新库 `mode` 默认 3）；回滚见发布说明 §6（未 force）。旧 V7 说明已 superseded：[docs/RELEASE-V7.md](docs/RELEASE-V7.md) 与 GitHub Release `merc-v7` 正文仅保留历史指引，旧 18 图已从 main 移除。
 
 ## 2026-12-26 · 佣兵系统 M1（三合一面板 / 四职业 Lv20 技能 / D1·D2 修复）
 

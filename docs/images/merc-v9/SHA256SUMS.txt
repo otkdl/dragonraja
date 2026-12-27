@@ -1,0 +1,9 @@
+ece96a52be6976b7600eb515c4375607d967b5e10a27941cf02c3a4c93ebf2e3  01-new-ui-three-windows-four-slots.png
+b38f64fe193f3bf51152a4dbc47719ff7ea9cd358f5660708450e01db9398f53  02-equip-replace-ring.png
+50fb3ad8067cc7cced746fc911e5a3a12d2387143542b96759ec32300736cdd6  03-class-restriction-red-frame.png
+8fccc72da569b65c0609b398185c72a5e48b348b066650d57743536fffe2d618  04-default-follow-attack.png
+a45dfcb4c59fd74e43f72461b58e0fd07d3276ca1a6887b1861380aaf9f42459  05-owner-only-self-notice.png
+388b9febcbc5d725824e8e73097eec94599abca1578c95111a4c250f16430ab1  06-class-design-keyposes.png
+bf1162ab1111e2a6f769f0d97a3221930816acbf849bfc4b2300ea8972526be7  07-world-shadow-warrior.png
+39f7b8b86e016692f1c74f6fbc8c383380fcc84e48709d98203fda0db1659878  08-dead-state-new-layout.png
+92472e3377e877f06b99a358762fe440045a49fa3aa4e3900f9a5e5eb6d748b3  09-four-class-equip-priest.png
