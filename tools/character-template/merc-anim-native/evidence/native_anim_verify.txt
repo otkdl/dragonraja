@@ -1,0 +1,56 @@
+MERC-ANIM-NATIVE task-152 offline verification
+raw dir: D:\BuildTools\merc-anim-native-assets\out; manifest: D:\BuildTools\merc-anim-native-assets\manifest.json; cpp: D:\Dragonraja-worktrees\merc-anim-native\服务端\Client\Debug\GmDevMercVisual.cpp
+A raw file geometry/size | B manifest ticks == native cFrames | C C++ tick table == manifest
+D raw cell bbox/bottom == native frame bbox/bottom scaled by S anchored at (ax,ay) [all 8 dirs]
+E foot displacement across ticks: bottom=last opaque row, footCx=midpoint of bottom-12% band (native frames; raw uses the same frames)
+
+class    state        ticks slots  act C++ bboxErrR botErrR rawBotΔw  rawCxΔw natBotΔw  natCxΔw edge
+----------------------------------------------------------------------------------------------------
+warrior  idle            16     3    0 True     0.82    0.52     0.30     1.22     0.00     0.58    0
+warrior  walk            12     6    1 True     0.91    0.91     7.60     7.90     8.06    11.52    0
+warrior  battle_walk     12     6    2 True     0.97    0.94    12.46    12.77    12.67    14.39    5
+warrior  battle          12     3    3 True     0.97    0.73     1.22     0.61     1.15     0.58    3
+warrior  run             12     6   12 True     0.94    0.94    11.25    28.42    11.52    29.94    1
+warrior  hurt             6     2   13 True     0.88    0.88     1.22     6.69     1.15     5.76    1
+warrior  attack           8     3    4 True     0.97    0.91    10.34    21.89    10.36    22.45    0
+warrior  die             18     4   14 True     0.90    0.80    29.18    27.97    29.14    35.61    1
+mage     idle            16     3    0 True     0.82    0.52     0.30     1.22     0.00     0.58    0
+mage     walk            12     6    1 True     0.91    0.91     7.60     7.90     8.06    11.52    0
+mage     battle_walk     12     6    2 True     0.97    0.94    12.46    12.77    12.67    14.39    5
+mage     battle          12     3    3 True     0.97    0.73     1.22     0.61     1.15     0.58    3
+mage     run             12     6   12 True     0.94    0.94    11.25    28.42    11.52    29.94    1
+mage     hurt             6     2   13 True     0.88    0.88     1.22     6.69     1.15     5.76    1
+mage     attack           8     4    6 True     0.94    0.94     3.65    22.34     3.45    20.73    0
+mage     die             18     4   14 True     0.90    0.80    29.18    27.97    29.14    35.61    1
+priest   idle            16     3    0 True     0.85    0.38     0.00     0.91     0.00     0.58    0
+priest   walk            12     6    1 True     0.85    0.69     8.51     6.84     8.18     8.77    0
+priest   battle_walk     12     6    2 True     0.85    0.77    10.64     9.27    10.52     9.35    0
+priest   battle          12     3    3 True     0.85    0.62     1.22     1.22     1.17     4.09    0
+priest   run             12     6   12 True     0.92    0.92    10.64    15.50    10.52    30.98    0
+priest   hurt             6     2   13 True     0.92    0.92     1.52     5.32     1.17     8.77    0
+priest   attack           8     4    6 True     0.92    0.92     3.65    15.35     3.51     8.18    0
+priest   die             14     4   14 True     0.95    0.95    28.27    43.62    28.06    36.69    0
+rogue    idle            16     3    0 True     0.85    0.38     0.00     0.91     0.00     0.58    0
+rogue    walk            12     6    1 True     0.85    0.69     8.51     6.84     8.18     8.77    0
+rogue    battle_walk     12     6    2 True     0.85    0.77    10.64     9.27    10.52     9.35    0
+rogue    battle          12     3    3 True     0.85    0.62     1.22     1.22     1.17     4.09    0
+rogue    run             12     6   12 True     0.92    0.92    10.64    15.50    10.52    30.98    0
+rogue    hurt             6     2   13 True     0.92    0.92     1.52     5.32     1.17     8.77    0
+rogue    attack           8     3   11 True     0.92    0.92     4.86    12.31     4.68    12.86    0
+rogue    die             14     4   14 True     0.95    0.95    28.27    43.62    28.06    36.69    0
+
+Δw = spread in logical world px (raw px * 0.304), measured RELATIVE TO THE FRAME ORIGIN (ox,oy -> ax,ay).
+idle: hard gate = native bottom spread 0.00 in all 8 dirs; footCx / raw residuals sub-pixel (see gates in script).
+battle: native 3-pose combat stance 16/17/18; d0 = 0.00; small native weight shift in some dirs is reported in NOTES (no warp).
+walk/battle_walk/run: natural gait (feet alternate, not zero by design). attack/hurt/die: native lunge/flinch/fall.
+edge = raw cells whose opaque alpha touches a cell border (the frame still fits: expected bbox inside cell means only the resampled alpha reaches the border).
+
+NOTES:
+  NOTE warrior/battle: native ground-line weight shift 1.15 world px (native frames 16-18; not our drift, no warp)
+  NOTE mage/battle: native ground-line weight shift 1.15 world px (native frames 16-18; not our drift, no warp)
+  NOTE priest/battle: native ground-line weight shift 1.17 world px (native frames 16-18; not our drift, no warp)
+  NOTE priest/battle: native bottom-band foot centroid weight shift 4.09 world px (native combat stance; not our drift, no warp)
+  NOTE rogue/battle: native ground-line weight shift 1.17 world px (native frames 16-18; not our drift, no warp)
+  NOTE rogue/battle: native bottom-band foot centroid weight shift 4.09 world px (native combat stance; not our drift, no warp)
+
+RESULT: PASS (0 failures)

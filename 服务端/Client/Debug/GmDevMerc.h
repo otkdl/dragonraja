@@ -38,3 +38,29 @@ bool GmDevMercOnKeyDown(WPARAM wParam, LPARAM lParam);
 
 void GmDevMercTick();
 void GmDevMercRender();
+
+// task-152 (MERC-ANIM-NATIVE): owner's current mercenary mode, decoded from the
+// latest DETAIL / MODE reply of the owner's own mercenary:
+//   0 = Follow (跟随), 1 = Hold (停留), 2 = Stop (停手), 3 = FollowAttack (跟随+攻击, default)
+// Used ONLY for the mercenary base stance (see GmDevMercBaseStanceIsBattle in
+// GmDevMercVisual.h): Follow/Hold/Stop mirror the owner's peace/battle/PK state,
+// FollowAttack (wire 3 = old Attack) keeps the battle stance in every owner state.
+int GmDevMercOwnerMode();
+
+// task-170: player-bag <-> mercenary equipment (normal player protocol).
+// Called from Menu.cpp DoRButtonCheckOfMenu on Shift+Right-click of a native
+// inventory cell (page/row/col = InvItemAttr p1,p2,p3).  Sends
+// "EQUIP bag=<page>,<row>,<col>"; always consumes the gesture (returns true).
+bool GmDevMercEquipFromBag(int page, int row, int col);
+// Sends "EQUIP bag=<page>,<row>,<col> slot=<eqSlot1>" (explicit target slot,
+// eqSlot1 = 1..8).  For drag/click UIs that pick a specific accessory slot.
+// Returns false when the arguments are invalid (nothing is sent).
+bool GmDevMercEquipToSlot(int page, int row, int col, int eqSlot1);
+// Sends "UNEQUIP slot=<eqSlot1> [page=<page>]" (eqSlot1 = 1..8 = eq1..eq8).
+void GmDevMercUnequipSlot(int eqSlot1, int page);
+// Sends "UNEQUIP slot=<eqSlot1> bag=<page>,<row>,<col>" (explicit empty
+// destination cell).  Returns false when the arguments are invalid.
+bool GmDevMercUnequipToBag(int eqSlot1, int page, int row, int col);
+// Legal equip-slot bitmask (bit0..bit7 = eq1..eq8) for a client-side item id,
+// for drag/click slot highlighting; 0 = not a transferable equipment item.
+int GmDevMercEquipSlotMaskForItem(int itemNo);

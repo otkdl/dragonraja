@@ -9,6 +9,9 @@
 #include "BattleManager.h"
 #include "Chatting.h"
 #include "Map.h"
+#include "CItem.h"
+#include "../../Library/Shared/MercenaryModePolicy.h"
+#include "../../Library/Shared/MercenaryEquipPolicy.h"
 
 #include <string>
 #include <vector>
@@ -34,6 +37,7 @@ extern void SendCharacterCondition(CHARLIST *lpChar, int change_HP);
 extern char MapName[MAX_PATH];
 extern void TransArea(BYTE nType, CHARLIST *pTarget, int nX, int nY);
 extern bool GmDevSelfIsGmModeOn(int cn);
+extern void SendServerEachItem(const POS *pos, const ItemAttr *item, const int cn);
 
 namespace {
 
@@ -44,10 +48,15 @@ const int MERC_CLASS_ROGUE = 4;
 const int MERC_STATE_NONE = 0;
 const int MERC_STATE_ACTIVE = 1;
 const int MERC_STATE_DEAD = 2;
-const int MERC_MODE_FOLLOW = 0;
-const int MERC_MODE_HOLD = 1;
-const int MERC_MODE_STOP = 2;
-const int MERC_MODE_ATTACK = 3; // task-136: active monster-seeking mode
+// task-168: mode ids are the frozen wire/DB ids shared with the client and tools.
+const int MERC_MODE_FOLLOW = MercenaryModePolicy::Follow;
+const int MERC_MODE_HOLD = MercenaryModePolicy::Hold;
+const int MERC_MODE_STOP = MercenaryModePolicy::Stop;
+const int MERC_MODE_ATTACK = MercenaryModePolicy::FollowAttack; // wire id 3; UI name "跟随+攻击"
+// task-168 default: a brand-new mercenary (or an invalid/out-of-range stored
+// value) is "跟随+攻击" = follow when no target, attack first when a monster target exists.
+// Valid stored 0/1/2/3 are explicit choices and are never rewritten.
+const int MERC_MODE_DEFAULT = MercenaryModePolicy::Default;
 const int MERC_MAX_LEVEL_HARD = 100;
 // task-136: reference player gaits.  Sprite 000/001 AniTable: walk = 711 ms/tile,
 // run = 426 ms/tile at player base move power 50 (GetMovePower for players = 50 + shoes).
@@ -86,7 +95,7 @@ struct MercRow
     int level = 1;
     long long exp = 0;
     int state = MERC_STATE_NONE;
-    int mode = MERC_MODE_FOLLOW;
+    int mode = MERC_MODE_DEFAULT; // task-168: new row default = "跟随+攻击"
     int hp = 0;
     int eq[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 };
@@ -159,6 +168,7 @@ struct BarMapPlacement
 };
 std::vector<BarMapPlacement> g_barMaps;
 std::string Trim(const std::string &s);
+void LoadMercEquipAttrs();
 
 void ParseBarNpcMaps(const std::string &raw)
 {
@@ -414,6 +424,7 @@ bool DbLoadRows(const std::string &owner, std::vector<MercRow> &rows)
         if (SQL_SUCCEEDED(SQLGetData(s.h, 5, SQL_C_SBIGINT, &lv, sizeof(lv), &ind)) && ind != SQL_NULL_DATA) row.exp = lv;
         GET_I(6, row.state);
         GET_I(7, row.mode);
+        row.mode = MercenaryModePolicy::Normalize(row.mode); // task-168: valid stored 0..3 kept; bad/NULL -> default
         GET_I(8, row.hp);
         for (int i = 0; i < 8; ++i) GET_I(9 + i, row.eq[i]);
 #undef GET_I
@@ -444,7 +455,7 @@ void LoadOwnerRows(OwnerState &st)
             // Defensive: a legacy/broken DB with two non-archived rows must never
             // give the owner two active mercenaries in memory.
             r.state = MERC_STATE_NONE;
-            r.mode = MERC_MODE_FOLLOW;
+            // task-168: archived rows keep their stored mode (restored verbatim).
             st.saved[key] = r;
         }
     }
@@ -576,7 +587,7 @@ void EnsureInitialized()
             "level INT NOT NULL DEFAULT 1,"
             "exp BIGINT NOT NULL DEFAULT 0,"
             "state TINYINT NOT NULL DEFAULT 0,"
-            "mode TINYINT NOT NULL DEFAULT 0,"
+            "mode TINYINT NOT NULL DEFAULT 3," // task-168: fresh table default = 跟随+攻击 (old rows untouched)
             "hp INT NOT NULL DEFAULT 0,"
             "eq1 INT NOT NULL DEFAULT 0,eq2 INT NOT NULL DEFAULT 0,eq3 INT NOT NULL DEFAULT 0,eq4 INT NOT NULL DEFAULT 0,"
             "eq5 INT NOT NULL DEFAULT 0,eq6 INT NOT NULL DEFAULT 0,eq7 INT NOT NULL DEFAULT 0,eq8 INT NOT NULL DEFAULT 0,"
@@ -601,13 +612,637 @@ void EnsureInitialized()
         Log("bar placement map=%s seats=%d,%d %d,%d %d,%d %d,%d", g_barMaps[i].map.c_str(),
             g_barMaps[i].x[0], g_barMaps[i].y[0], g_barMaps[i].x[1], g_barMaps[i].y[1],
             g_barMaps[i].x[2], g_barMaps[i].y[2], g_barMaps[i].x[3], g_barMaps[i].y[3]);
+    LoadMercEquipAttrs();
+}
+
+// ---------------------------------------------------------------------------
+// task-170: real player-bag <-> mercenary equipment transfer.
+//
+// Slot map (must match the client kEqNames / DETAIL.eq / DB eq1..eq8 order):
+//   0 eq1 武器   1 eq2 副手   2 eq3 头部   3 eq4 铠甲
+//   4 eq5 项链   5 eq6 鞋子   6 eq7 饰品1  7 eq8 饰品2
+// Legal slot(s) come from the item's existing wear_able field, the same rule
+// the player equip path uses (OP_Inv.cpp equip_able):
+//   2/10 -> weapon, 3 -> offhand, 4 -> head, 5 -> armor, 6 -> necklace,
+//   7 -> shoes, 8 -> accessory (eq7 first, then eq8; eq7 when both are full).
+// ---------------------------------------------------------------------------
+const char *kMercEquipSlotNames[8] = {"武器", "副手", "头盔", "铠甲", "项链", "鞋子", "饰品1", "饰品2"};
+
+int MercEquipSlotForWear(int wear)
+{
+    return MercenaryEquipPolicy::SlotForWear(wear);
+}
+
+// Item stat helpers.  The player equip path (OP_Inv.cpp EquipItemCalcAttackPower)
+// stores damage as total*10000 + random, CalcNewAc() sums GetAR_or_DH() (armor
+// AC) and CalcNewHealth() sums GetPlusLife().  The mercenary hooks use the same
+// item fields: attack = Damage total/random, DEF = AR_or_DH, HP max = PlusLife.
+struct MercEquipDamage { int total; int random; };
+
+MercEquipDamage MercEquipDamageOf(CItem *t)
+{
+    MercEquipDamage d; d.total = 0; d.random = 0;
+    if (!t) return d;
+    const MercenaryEquipPolicy::Damage pd = MercenaryEquipPolicy::DecodeDamage(t->GetDamage());
+    d.total = pd.total;
+    d.random = pd.random;
+    return d;
+}
+
+int MercEquipDefenceBonus(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        // task-170 fix: the player defense formula CCharInfo::CalcNewAc() sums
+        // GetAR_or_DH() over equip[0..7].  GetDefense_power() is the mount/shoe
+        // movement term (CharInfo.cpp GetMovePower) and is 0 for normal armor,
+        // so it must NOT be used for DEF.
+        if (t) sum += t->GetAR_or_DH();
+    }
+    return sum;
+}
+
+int MercEquipAttackTotal(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += MercEquipDamageOf(t).total;
+    }
+    return sum;
+}
+
+int MercEquipAttackRandom(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += MercEquipDamageOf(t).random;
+    }
+    if (sum < 0) sum = 0;
+    return sum;
+}
+
+int MercEquipWeight(const MercRow &row)
+{
+    int sum = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) sum += t->GetWeight();
+    }
+    return sum;
+}
+
+int MercEquipDefenceFor(const MercRow &row)
+{
+    const int cls = row.mercClass;
+    return 2 + row.level + ((cls >= 1 && cls <= 4) ? kClassDefBonus[cls] : 0) + MercEquipDefenceBonus(row);
+}
+
+int MercEquipAttackFor(const MercRow &row)
+{
+    const int cls = row.mercClass;
+    const int base = (cls >= 1 && cls <= 4) ? kClassAtkBase[cls] : 7;
+    int atk = base + row.level * 2 + MercEquipAttackTotal(row);
+    if (atk < 1) atk = 1;
+    return atk;
 }
 
 int MaxHpFor(const MercRow &row)
 {
     int base = 120 + row.level * 30 + ((row.mercClass >= 1 && row.mercClass <= 4) ? kClassHpBonus[row.mercClass] : 0);
+    for (int i = 0; i < 8; ++i)
+    {
+        if (row.eq[i] <= 0) continue;
+        CItem *t = ItemUnit(row.eq[i]);
+        if (t) base += t->GetPlusLife();
+    }
     if (base < 1) base = 1;
     return base;
+}
+
+// ---- task-170: exact ItemAttr sidecar ------------------------------------
+// mercenary.eq1..eq8 are INT columns (item id only; schema must not change).
+// The full ItemAttr (duration/limit/rare/durability,..., 28 bytes) is kept in
+// memory + a small private sidecar file so equipping and unequipping/returning a
+// used/enhanced item preserves its exact attributes.  DB mercenary.eqN stays the
+// authoritative item id; a sidecar record is only accepted when its item_no
+// matches eqN.  If the sidecar is missing (e.g. legacy eq data written before
+// this feature), the returned item is reconstructed from the item table via
+// GenerateItem(id) - the same defaults a fresh drop would have.
+struct MercEquipAttrRec
+{
+    char owner[40];
+    int mercClass;
+    int slot;
+    short itemNo;
+    unsigned short reserved;
+    unsigned int attr[6];
+};
+
+std::map<std::string, ItemAttr> g_mercEquipAttrs;
+bool g_mercEquipAttrsLoaded = false;
+
+std::string MercEquipAttrPath()
+{
+    return std::string(GameServerDataPath) + "\\mercenary-equip-attrs.dat";
+}
+
+std::string MercEquipKey(const std::string &owner, int cls, int slot)
+{
+    char suffix[24];
+    snprintf(suffix, sizeof(suffix), "#%d#%d", cls, slot);
+    return owner + suffix;
+}
+
+void LoadMercEquipAttrs()
+{
+    if (g_mercEquipAttrsLoaded) return;
+    g_mercEquipAttrsLoaded = true;
+    g_mercEquipAttrs.clear();
+    FILE *fp = fopen(MercEquipAttrPath().c_str(), "rb");
+    if (!fp) return;
+    MercEquipAttrRec rec;
+    int n = 0;
+    while (fread(&rec, sizeof(rec), 1, fp) == 1)
+    {
+        char owner[40];
+        memcpy(owner, rec.owner, sizeof(owner));
+        owner[sizeof(owner) - 1] = 0;
+        if (!owner[0] || rec.itemNo <= 0 || rec.slot < 0 || rec.slot > 7) continue;
+        ItemAttr ia;
+        memset(&ia, 0, sizeof(ia));
+        ia.item_no = rec.itemNo;
+        for (int i = 0; i < 6; ++i) ia.attr[i] = rec.attr[i];
+        g_mercEquipAttrs[MercEquipKey(owner, rec.mercClass, rec.slot)] = ia;
+        ++n;
+    }
+    fclose(fp);
+    if (n > 0) Log("loaded %d saved equip item-attribute records", n);
+}
+
+void SaveMercEquipAttrs()
+{
+    const std::string path = MercEquipAttrPath();
+    const std::string tmp = path + ".tmp";
+    FILE *fp = fopen(tmp.c_str(), "wb");
+    if (!fp) { Log("equip attr sidecar write failed (attrs kept in memory only)"); return; }
+    for (std::map<std::string, ItemAttr>::const_iterator it = g_mercEquipAttrs.begin(); it != g_mercEquipAttrs.end(); ++it)
+    {
+        const std::string &k = it->first;
+        const size_t s2 = k.rfind('#');
+        if (s2 == std::string::npos || s2 == 0) continue;
+        const size_t s1 = k.rfind('#', s2 - 1);
+        if (s1 == std::string::npos) continue;
+        MercEquipAttrRec rec;
+        memset(&rec, 0, sizeof(rec));
+        const std::string owner = k.substr(0, s1);
+        strncpy(rec.owner, owner.c_str(), sizeof(rec.owner) - 1);
+        rec.mercClass = atoi(k.substr(s1 + 1, s2 - s1 - 1).c_str());
+        rec.slot = atoi(k.substr(s2 + 1).c_str());
+        rec.itemNo = it->second.item_no;
+        for (int i = 0; i < 6; ++i) rec.attr[i] = it->second.attr[i];
+        fwrite(&rec, sizeof(rec), 1, fp);
+    }
+    fclose(fp);
+    if (!MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+        Log("equip attr sidecar rename failed err=%lu", (unsigned long)GetLastError());
+}
+
+bool MercEquipSidecarGet(const std::string &owner, int cls, int slot, int expectItemNo, ItemAttr &out)
+{
+    std::map<std::string, ItemAttr>::const_iterator it = g_mercEquipAttrs.find(MercEquipKey(owner, cls, slot));
+    if (it == g_mercEquipAttrs.end()) return false;
+    if (expectItemNo <= 0 || it->second.item_no != expectItemNo) return false;
+    out = it->second;
+    return true;
+}
+
+// Resolve the ItemAttr to give back to the player for an occupied merc slot.
+// Returns false when a legacy/unknown id cannot be reconstructed - callers must
+// then refuse the operation and keep the slot untouched (no item loss).
+bool MercEquipResolveSlotAttr(const OwnerState &st, int slot, ItemAttr &out)
+{
+    memset(&out, 0, sizeof(out));
+    const int id = st.row.eq[slot];
+    if (id <= 0) return true;
+    if (MercEquipSidecarGet(st.ownerName, st.row.mercClass, slot, id, out)) return true;
+    ItemAttr gen = GenerateItem(id);
+    if (gen.item_no == id) { out = gen; return true; }
+    return false;
+}
+
+// Verify that the ItemAttr in a player bag cell is a transferable equipment item
+// for this mercenary.  On success 'wearSlot' is the canonical slot for its
+// wear_able; for accessories it is 6 (eq7; caller may pick eq8).
+bool MercEquipValidateItem(const ItemAttr &item, const MercRow &row, int &wearSlot, std::string &reason, std::string &msg)
+{
+    wearSlot = -1;
+    if (item.item_no <= 0) { reason = "empty_bag"; msg = "背包格为空。"; return false; }
+    const int type = item.item_no / 1000;
+    CItem *t = ItemUnit(item.item_no);
+    if (!t || !MercenaryEquipPolicy::IsTransferableItemType(type))
+    {
+        // 6 weapon, 8 armor, 9 accessory, 10 wearable etc.  Type 7 (disposable/
+        // arrows) is stack-count based and eqN is an id only -> reject safely.
+        reason = "not_equipment";
+        msg = "该物品不是可给佣兵穿戴的装备。";
+        return false;
+    }
+    const int wear = t->GetWearAble();
+    const int slot = MercEquipSlotForWear(wear);
+    if (slot < 0)
+    {
+        reason = "not_equipment";
+        msg = "该物品不可装备给佣兵（仅武器/副手/头/甲/项链/鞋/饰品）。";
+        return false;
+    }
+    // Existing item flags: bound / non-movable / cannot-use / house / box / seal
+    // items behave like bound/quest items and must never leave the player's bag.
+    const unsigned int flags = item.attr[IATTR_ATTR] & (IA2_NOTMOVE | IA2_CANNOTUSE | IA2_HOUSE | IA2_BOX | IA2_SEAL_NOR | IA2_SEAL_SPC);
+    if (flags != 0)
+    {
+        reason = "bound";
+        msg = "绑定/任务/不可转移物品不能给佣兵。";
+        return false;
+    }
+    if (t->GetRbutton() == DIVIDE_ITEM)
+    {
+        reason = "stackable";
+        msg = "可堆叠物品不能给佣兵（避免数量丢失）。";
+        return false;
+    }
+    const int needLv = t->GetNeed3Lv();
+    if (needLv > 0 && row.level < needLv)
+    {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "佣兵等级不足：需要 Lv.%d（当前 Lv.%d）。", needLv, row.level);
+        reason = "level";
+        msg = buf;
+        return false;
+    }
+    bool classOk = false;
+    switch (row.mercClass)
+    {
+    case MERC_CLASS_WARRIOR: classOk = t->GetClassWarriorAble() != 0; break;
+    case MERC_CLASS_MAGE:    classOk = t->GetClassWizardAble() != 0; break;
+    case MERC_CLASS_PRIEST:  classOk = t->GetClassClericAble() != 0; break;
+    case MERC_CLASS_ROGUE:   classOk = t->GetClassThiefAble() != 0; break;
+    default: classOk = false; break;
+    }
+    if (!classOk)
+    {
+        reason = "class";
+        msg = std::string("该装备不适用于") + ClassName(row.mercClass) + "佣兵（职业限制）。";
+        return false;
+    }
+    wearSlot = slot;
+    return true;
+}
+
+// Apply an equipment-caused HP cap change.  Same rule as SyncEntityStats (level
+// up): keep the current damage taken, i.e. HP += (newMax - oldMax), clamped to
+// [1, newMax].  A cap increase heals by the delta; a cap decrease can never
+// leave HP above the new cap and never kills (min 1 for an alive mercenary).
+void MercEquipApplyHpCap(OwnerState &st, int oldMax, int newMax, int oldEntHp, int oldEntMax)
+{
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
+    {
+        CHARLIST *n = &NPCList[st.npcId];
+        if (MercenaryIsEntity(n) && n->bAlive == ALIVE_)
+        {
+            const int hp = MercenaryEquipPolicy::ApplyHpCap(oldEntHp, oldEntMax, newMax);
+            n->HpMax = newMax;
+            n->Hp = hp;
+            st.row.hp = hp;
+            st.dirty = true;
+            return;
+        }
+    }
+    const int hp = MercenaryEquipPolicy::ApplyHpCap(st.row.hp, oldMax, newMax);
+    st.row.hp = hp;
+    st.dirty = true;
+}
+
+// Persist the changed player inventory blob + the mercenary eq1..eq8/hp row in
+// ONE multi-table UPDATE (atomic on InnoDB for both tables; no DB schema change).
+// The inventory bytes are the exact 3x3x8 ItemAttr array the normal player save
+// (update_BinaryData_to_Chr_Info) writes.  A single statement means there is no
+// window where the item exists in both places or in neither.
+bool DbSaveEquipAndInventory(const std::string &owner, const MercRow &row, const CHARLIST *ch)
+{
+    if (!hDBC || !ch || !row.exists) return false;
+    const unsigned char *raw = (const unsigned char *)&ch->inv[0][0][0];
+    const size_t rawSize = sizeof(ch->inv);
+    static const char *hexDigits = "0123456789ABCDEF";
+    std::string hex;
+    hex.reserve(rawSize * 2 + 64);
+    for (size_t i = 0; i < rawSize; ++i)
+    {
+        hex.push_back(hexDigits[(raw[i] >> 4) & 0x0F]);
+        hex.push_back(hexDigits[raw[i] & 0x0F]);
+    }
+    char head[1024];
+    int n = snprintf(head, sizeof(head),
+        "UPDATE %s m JOIN chr_info c ON c.name='%s' SET m.eq1=%d, m.eq2=%d, m.eq3=%d, m.eq4=%d, m.eq5=%d, m.eq6=%d, m.eq7=%d, m.eq8=%d, m.hp=%d, m.updated_at=NOW(), c.inventory=0x",
+        MercTableName().c_str(), SqlEscape(owner).c_str(),
+        row.eq[0], row.eq[1], row.eq[2], row.eq[3], row.eq[4], row.eq[5], row.eq[6], row.eq[7], row.hp);
+    if (n <= 0 || n >= (int)sizeof(head)) { Log("equip save SQL head overflow"); return false; }
+    std::string sql(head, (size_t)n);
+    sql += hex;
+    char tail[512];
+    snprintf(tail, sizeof(tail),
+        " WHERE m.owner_name='%s' AND m.merc_class=%d AND m.state IN (1,2) AND c.name='%s'",
+        SqlEscape(owner).c_str(), row.mercClass, SqlEscape(owner).c_str());
+    sql += tail;
+    SqlStmt s;
+    if (!s.ok) { Log("equip save: DB handle/stmt not ready"); return false; }
+    SQLRETURN r = SQLExecDirect(s.h, (SQLCHAR *)sql.c_str(), SQL_NTS);
+    if (!SQL_SUCCEEDED(r))
+    {
+        Log("equip save failed owner=%s", owner.c_str());
+        return false;
+    }
+    SQLLEN cnt = -1;
+    if (SQL_SUCCEEDED(SQLRowCount(s.h, &cnt)) && cnt == 0)
+    {
+        Log("equip save affected 0 rows owner=%s (mercenary row or chr_info row missing)", owner.c_str());
+        return false;
+    }
+    return true;
+}
+
+// Core: bag cell -> merc slot.  Replacement sends the old slot item to the SAME
+// bag cell (swap), so a full bag never blocks replacement and nothing is lost.
+// On any failure the in-memory bag/row/entity/sidecar are restored exactly and
+// no DB write happened (single atomic UPDATE) - or the UPDATE did not commit.
+bool MercEquipFromBag(int cn, OwnerState &st, int p1, int p2, int p3, int reqSlot,
+                      const std::string &via, std::string &msg, std::string &reason)
+{
+    reason = "unknown";
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || !ch->Name[0]) { reason = "owner_offline"; msg = "未找到在线角色，请重新进入世界后再试。"; return false; }
+    if (!st.row.exists || st.row.state != MERC_STATE_ACTIVE)
+    {
+        reason = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "merc_dead" : "no_active";
+        msg = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "佣兵已阵亡，请先复活再换装备。" : "当前没有可操作的存活佣兵。";
+        return false;
+    }
+    if (p1 < 0 || p1 > 2 || p2 < 0 || p2 > 2 || p3 < 0 || p3 > 7)
+    {
+        reason = "bad_bag_pos"; msg = "背包位置无效。"; return false;
+    }
+    // The protocol/admin/chat wire slot is 1-based (1=eq1 ... 8=eq8, -1=auto);
+    // MercenaryEquipPolicy and row.eq[] use 0-based indices.  Convert ONCE here
+    // so an explicit "slot=4" really targets eq4 (armor), not eq5.  The same
+    // conversion is done in MercEquipUnequip below.
+    int reqIndex = -1;
+    if (reqSlot != -1)
+    {
+        if (!MercenaryEquipPolicy::ValidWireSlot(reqSlot))
+        {
+            reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false;
+        }
+        reqIndex = MercenaryEquipPolicy::WireToIndex(reqSlot);
+    }
+    ItemAttr src = ch->inv[p1][p2][p3];
+    int wearSlot = -1;
+    if (!MercEquipValidateItem(src, st.row, wearSlot, reason, msg)) return false;
+    int slot = -1;
+    if (!MercenaryEquipPolicy::ResolveTargetSlot(wearSlot, reqIndex, st.row.eq[6] != 0, st.row.eq[7] != 0, slot))
+    {
+        reason = "slot_mismatch";
+        if (MercenaryEquipPolicy::IsAccessoryWear(ItemUnit(src.item_no) ? ItemUnit(src.item_no)->GetWearAble() : -1))
+            msg = "饰品只能放入饰品1或饰品2槽。";
+        else
+            msg = std::string("装备类型不符：该物品只能放入「") + kMercEquipSlotNames[wearSlot] + "」槽。";
+        return false;
+    }
+    CItem *newItem = ItemUnit(src.item_no);
+    // Existing player rule: two-hand weapon and offhand cannot coexist.
+    if (slot == 0 && newItem && newItem->GetWearAble() == 10 && st.row.eq[1] != 0)
+    {
+        reason = "twohand_offhand"; msg = "副手槽有装备，无法装备双手武器（请先卸下副手）。"; return false;
+    }
+    if (slot == 1 && st.row.eq[0] != 0)
+    {
+        CItem *mainItem = ItemUnit(st.row.eq[0]);
+        if (mainItem && mainItem->GetWearAble() == 10)
+        {
+            reason = "twohand_offhand"; msg = "武器槽为双手武器，无法装备副手。"; return false;
+        }
+    }
+
+    ItemAttr oldAttr;
+    if (!MercEquipResolveSlotAttr(st, slot, oldAttr))
+    {
+        reason = "old_item_unresolved"; msg = "该槽旧装备数据无法识别，未替换（槽位保持原样）。"; return false;
+    }
+
+    // Snapshot everything needed for exact rollback.
+    const MercRow oldRow = st.row;
+    // Same item id + byte-identical attributes is already in the slot: the swap
+    // would leave eq1..eq8 and the bag blob unchanged, so the single UPDATE would
+    // affect 0 rows (a false "save failed").  Nothing to persist: report success.
+    if (oldRow.eq[slot] == src.item_no && memcmp(&oldAttr, &src, sizeof(ItemAttr)) == 0)
+    {
+        reason = "ok";
+        msg = std::string("该装备已在佣兵「") + kMercEquipSlotNames[slot] + "」槽中，无需更换。";
+        return true;
+    }
+    const int oldMax = MaxHpFor(oldRow);
+    int oldEntHp = 0, oldEntMax = 0;
+    bool entAlive = false;
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && MercenaryIsEntity(&NPCList[st.npcId]) && NPCList[st.npcId].bAlive == ALIVE_)
+    {
+        entAlive = true;
+        oldEntHp = NPCList[st.npcId].Hp;
+        oldEntMax = NPCList[st.npcId].HpMax;
+    }
+    const std::string attrKey = MercEquipKey(st.ownerName, st.row.mercClass, slot);
+    const bool hadSidecar = (g_mercEquipAttrs.find(attrKey) != g_mercEquipAttrs.end());
+    const ItemAttr oldSidecar = hadSidecar ? g_mercEquipAttrs[attrKey] : ItemAttr();
+
+    // Apply in memory.
+    st.row.eq[slot] = src.item_no;
+    const int newMax = MaxHpFor(st.row);
+    MercEquipApplyHpCap(st, oldMax, newMax, oldEntHp, oldEntMax);
+    ch->inv[p1][p2][p3] = oldAttr; // swap: old merc item (or empty) goes to the source bag cell
+    g_mercEquipAttrs[attrKey] = src; // exact new item attrs by owner+class+slot
+    SaveMercEquipAttrs();
+
+    if (!DbSaveEquipAndInventory(st.ownerName, st.row, ch))
+    {
+        // Roll back memory + entity + sidecar; DB statement did not commit.
+        ch->inv[p1][p2][p3] = src;
+        st.row = oldRow;
+        if (entAlive && st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
+        {
+            NPCList[st.npcId].Hp = oldEntHp;
+            NPCList[st.npcId].HpMax = oldEntMax;
+        }
+        if (hadSidecar) g_mercEquipAttrs[attrKey] = oldSidecar;
+        else g_mercEquipAttrs.erase(attrKey);
+        SaveMercEquipAttrs();
+        reason = "db_failed";
+        msg = "保存失败，装备未改动（请稍后重试）。";
+        return false;
+    }
+
+    // The source bag cell is the only changed bag position (cleared or old item).
+    {
+        POS pos;
+        SetItemPos(INV, p1, p2, p3, &pos);
+        SendServerEachItem(&pos, &ch->inv[p1][p2][p3], cn);
+    }
+    st.dirty = false;
+    st.lastPersistTick = timeGetTime();
+
+    char buf[160];
+    if (oldRow.eq[slot] > 0)
+        snprintf(buf, sizeof(buf), "已更换佣兵%s：#%d → #%d，旧装备已放回背包。", kMercEquipSlotNames[slot], oldRow.eq[slot], src.item_no);
+    else
+        snprintf(buf, sizeof(buf), "已装备给佣兵：%s #%d。", kMercEquipSlotNames[slot], src.item_no);
+    msg = buf;
+    reason = "ok";
+    Log("equip owner=%s via=%s bag=%d,%d,%d item=%d slot=%d old=%d hp=%d/%d def=%d atk=%d wt=%d",
+        st.ownerName.c_str(), via.c_str(), p1, p2, p3, (int)src.item_no, slot + 1, oldRow.eq[slot],
+        st.row.hp, newMax, MercEquipDefenceFor(st.row), MercEquipAttackFor(st.row), MercEquipWeight(st.row));
+    return true;
+}
+
+// Core: merc slot -> first free bag cell (optional page preference).  Refuses
+// when the whole 72-cell inventory is full, leaving everything untouched.
+bool MercEquipUnequip(int cn, OwnerState &st, int wireSlot, int preferPage,
+                      int targetP1, int targetP2, int targetP3,
+                      const std::string &via, std::string &msg, std::string &reason)
+{
+    reason = "unknown";
+    CHARLIST *ch = CheckServerId((WORD)cn);
+    if (!ch || !ch->Name[0]) { reason = "owner_offline"; msg = "未找到在线角色，请重新进入世界后再试。"; return false; }
+    if (!st.row.exists || st.row.state != MERC_STATE_ACTIVE)
+    {
+        reason = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "merc_dead" : "no_active";
+        msg = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "佣兵已阵亡，请先复活再换装备。" : "当前没有可操作的存活佣兵。";
+        return false;
+    }
+    // Wire slot is 1-based (1=eq1 ... 8=eq8); row.eq[] index is 0-based.
+    if (!MercenaryEquipPolicy::ValidWireSlot(wireSlot)) { reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false; }
+    const int slot = MercenaryEquipPolicy::WireToIndex(wireSlot);
+    const int oldId = st.row.eq[slot];
+    if (oldId <= 0) { reason = "empty_slot"; msg = std::string("佣兵「") + kMercEquipSlotNames[slot] + "」槽没有装备。"; return false; }
+    ItemAttr back;
+    if (!MercEquipResolveSlotAttr(st, slot, back))
+    {
+        reason = "item_unresolved"; msg = "该槽装备数据无法识别，未卸下（槽位保持原样）。"; return false;
+    }
+    int bp1 = -1, bp2 = -1, bp3 = -1;
+    if (targetP1 >= 0 || targetP2 >= 0 || targetP3 >= 0)
+    {
+        // Optional explicit destination (drag-to-specific bag cell).  It must be
+        // a valid EMPTY cell: never auto-stack/merge or overwrite another item.
+        if (targetP1 < 0 || targetP1 > 2 || targetP2 < 0 || targetP2 > 2 || targetP3 < 0 || targetP3 > 7)
+        {
+            reason = "bad_bag_pos"; msg = "目标背包格无效。"; return false;
+        }
+        if (ch->inv[targetP1][targetP2][targetP3].item_no)
+        {
+            reason = "bag_target_occupied"; msg = "目标背包格已被占用，请选空背包格。"; return false;
+        }
+        bp1 = targetP1; bp2 = targetP2; bp3 = targetP3;
+    }
+    else
+    {
+        bool occupied[3][3][8];
+        for (int a = 0; a < 3; ++a)
+            for (int b = 0; b < 3; ++b)
+                for (int c = 0; c < 8; ++c)
+                    occupied[a][b][c] = (ch->inv[a][b][c].item_no != 0);
+        MercenaryEquipPolicy::FindEmptyBagCell(occupied, preferPage, bp1, bp2, bp3);
+    }
+    if (bp1 < 0)
+    {
+        reason = "bag_full";
+        msg = "背包已满（72/72），无法卸下装备；请先腾出 1 个空格。";
+        return false;
+    }
+
+    const MercRow oldRow = st.row;
+    const int oldMax = MaxHpFor(oldRow);
+    int oldEntHp = 0, oldEntMax = 0;
+    bool entAlive = false;
+    if (st.npcId >= 0 && st.npcId < MAX_NPC_LIST && MercenaryIsEntity(&NPCList[st.npcId]) && NPCList[st.npcId].bAlive == ALIVE_)
+    {
+        entAlive = true;
+        oldEntHp = NPCList[st.npcId].Hp;
+        oldEntMax = NPCList[st.npcId].HpMax;
+    }
+    const std::string attrKey = MercEquipKey(st.ownerName, st.row.mercClass, slot);
+    const bool hadSidecar = (g_mercEquipAttrs.find(attrKey) != g_mercEquipAttrs.end());
+    const ItemAttr oldSidecar = hadSidecar ? g_mercEquipAttrs[attrKey] : ItemAttr();
+    const ItemAttr oldBag = ch->inv[bp1][bp2][bp3];
+
+    st.row.eq[slot] = 0;
+    const int newMax = MaxHpFor(st.row);
+    MercEquipApplyHpCap(st, oldMax, newMax, oldEntHp, oldEntMax);
+    ch->inv[bp1][bp2][bp3] = back;
+    g_mercEquipAttrs.erase(attrKey);
+    SaveMercEquipAttrs();
+
+    if (!DbSaveEquipAndInventory(st.ownerName, st.row, ch))
+    {
+        ch->inv[bp1][bp2][bp3] = oldBag;
+        st.row = oldRow;
+        if (entAlive && st.npcId >= 0 && st.npcId < MAX_NPC_LIST)
+        {
+            NPCList[st.npcId].Hp = oldEntHp;
+            NPCList[st.npcId].HpMax = oldEntMax;
+        }
+        if (hadSidecar) g_mercEquipAttrs[attrKey] = oldSidecar;
+        else g_mercEquipAttrs.erase(attrKey);
+        SaveMercEquipAttrs();
+        reason = "db_failed";
+        msg = "保存失败，装备未改动（请稍后重试）。";
+        return false;
+    }
+    {
+        POS pos;
+        SetItemPos(INV, bp1, bp2, bp3, &pos);
+        SendServerEachItem(&pos, &ch->inv[bp1][bp2][bp3], cn);
+    }
+    st.dirty = false;
+    st.lastPersistTick = timeGetTime();
+    char buf[160];
+    snprintf(buf, sizeof(buf), "已卸下佣兵%s #%d，放回背包。", kMercEquipSlotNames[slot], oldId);
+    msg = buf;
+    reason = "ok";
+    Log("unequip owner=%s via=%s slot=%d item=%d bag=%d,%d,%d hp=%d/%d def=%d atk=%d wt=%d",
+        st.ownerName.c_str(), via.c_str(), slot + 1, oldId, bp1, bp2, bp3,
+        st.row.hp, newMax, MercEquipDefenceFor(st.row), MercEquipAttackFor(st.row), MercEquipWeight(st.row));
+    return true;
+}
+
+// Token parsers shared by the player protocol, /merc chat and GM admin command:
+//   bag=<page>,<row>,<col>  (player inventory position p1,p2,p3)
+//   slot=<1..8>             (eq1..eq8; 1-based on the wire)
+//   page=<0..2>             (optional preferred bag page for auto-unequip)
+bool ParseBagCellToken(const std::string &rest, int &p1, int &p2, int &p3)
+{
+    return MercenaryEquipPolicy::ParseBagToken(rest, p1, p2, p3);
+}
+
+int ParseKeyIntToken(const std::string &rest, const char *key, int defVal)
+{
+    return MercenaryEquipPolicy::ParseKeyInt(rest, key, defVal);
 }
 
 long long NeedExpFor(int level)
@@ -675,6 +1310,12 @@ OwnerState *FindStateByOwnerChar(const CHARLIST *ch)
     return FindStateByOwner(ch->Name);
 }
 
+// task-154: owner-only mercenary system prompt.  Delivered as CMD_CHAT_DATA with
+// CHATTYPE_MERC_SYSTEM (15) to the owner's connection ONLY (QueuePacket unicast to
+// cn; never broadcast / party / world).  The client renders it as transient yellow
+// system text (same channel as PK / cast / battle notices): no player name, no
+// speech bubble, not in the chat log.  Earlier it reused CHATTYPE_NORMAL, which
+// made every merc state/skill line look like the player speaking in chat.
 void SendNotice(int cn, const std::string &msg)
 {
     if (cn < 0) return;
@@ -685,7 +1326,7 @@ void SendNotice(int cn, const std::string &msg)
     p.h.header.type = CMD_CHAT_DATA;
     p.h.header.size = (WORD)(sizeof(t_server_chat_data) - TEXT_LENGTH + text.size() + 1);
     p.u.server_chat_data.server_id = (short)cn;
-    p.u.server_chat_data.type = CHATTYPE_NORMAL;
+    p.u.server_chat_data.type = CHATTYPE_MERC_SYSTEM; // task-154: self-only system prompt (was CHATTYPE_NORMAL = player chat)
     p.u.server_chat_data.length = (unsigned char)text.size();
     memcpy(p.u.server_chat_data.text, text.c_str(), text.size());
     QueuePacket(connections, cn, &p, 1);
@@ -772,8 +1413,9 @@ const char *ModeName(int m)
     {
     case MERC_MODE_HOLD: return "hold";
     case MERC_MODE_STOP: return "stop";
-    case MERC_MODE_ATTACK: return "attack";
-    default: return "follow";
+    case MERC_MODE_FOLLOW: return "follow";
+    case MERC_MODE_ATTACK: return "attack"; // task-168: wire token kept; UI name "跟随+攻击"
+    default: return "attack"; // normalized default = 跟随+攻击
     }
 }
 // task-136: shared parser for chat "/merc attack", admin "MODE <owner> attack"
@@ -785,7 +1427,8 @@ int ParseModeToken(const std::string &raw)
     if (ms == "follow") return MERC_MODE_FOLLOW;
     if (ms == "hold") return MERC_MODE_HOLD;
     if (ms == "stop") return MERC_MODE_STOP;
-    if (ms == "attack") return MERC_MODE_ATTACK;
+    // task-168: "attack" stays the frozen wire token; accept the user-facing name too.
+    if (ms == "attack" || ms == "followattack" || ms == "follow+attack" || ms == "follow_attack") return MERC_MODE_ATTACK;
     return -1;
 }
 
@@ -1170,7 +1813,7 @@ void ApplyModeChange(OwnerState &st, int m, const char *why)
     }
     else
     {
-        // follow / attack: replan immediately on the next tick
+        // follow / follow+attack: replan immediately on the next tick
         st.followOwnerX = -1; st.followOwnerY = -1;
     }
 }
@@ -1397,7 +2040,8 @@ int FindCombatTarget(OwnerState &st, CHARLIST *owner, CHARLIST *merc)
 {
     const int aggroPx = g_cfg.aggroRangeTiles * TILE_SIZE;
     const long long aggro2 = (long long)aggroPx * aggroPx;
-    const bool activeSeek = (st.row.mode == MERC_MODE_ATTACK); // task-136: 主动攻击
+    // task-168: only the default "跟随+攻击" (wire id 3) actively seeks neutral monsters.
+    const bool activeSeek = MercenaryModePolicy::AllowsActiveSeek(st.row.mode);
     // 1) explicit owner target (player attacking a monster)
     int best = -1;
     long long bestD = aggro2 + 1;
@@ -1536,7 +2180,8 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
         // Archive the current record (all growth/equip/hp fields stay as-is).
         MercRow archived = oldRow;
         archived.state = MERC_STATE_NONE;
-        archived.mode = MERC_MODE_FOLLOW;
+        // task-168: archive keeps the mode the player had selected (no reset to follow);
+        // a later rehire restores it verbatim.
         saved[archived.mercClass] = archived;
         oldDesc = oldRow.name + " Lv." + std::to_string(oldRow.level);
     }
@@ -1558,13 +2203,16 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
         target.name = MercName(cls);
         target.level = 1;
         target.exp = 0;
+        target.mode = MERC_MODE_DEFAULT; // task-168: new hire defaults to "跟随+攻击"
     }
     target.exists = true;
     target.mercClass = cls;
     if (target.name.empty()) target.name = MercName(cls);
     target.ownerCharId = st.ownerCharId;
     target.state = MERC_STATE_ACTIVE;
-    target.mode = MERC_MODE_FOLLOW;
+    // task-168: restored records keep their stored mode (old 0 stays follow; not stolen);
+    // new records already default to MERC_MODE_DEFAULT.  Only invalid values normalize.
+    target.mode = MercenaryModePolicy::Normalize(target.mode);
     {
         // Saved HP is restored and clamped to the class/level cap; a new record or
         // an archive saved at 0 HP (dead then dismissed) starts at full HP (same as
@@ -1633,7 +2281,7 @@ bool ComputeHire(OwnerState &st, int cls, bool forceNpc, std::string &msg)
     }
     if (!spawned) msg += " (spawn pending)";
     std::string detail = "new_class=" + ClassName(cls) + " new=" + newDesc + " lv=" + std::to_string(target.level) +
-                         " exp=" + std::to_string(target.exp) + " eq=" + EqCsv(target) + " restored=" + (restored ? "1" : "0") +
+                         " exp=" + std::to_string(target.exp) + " mode=" + ModeName(target.mode) + " eq=" + EqCsv(target) + " restored=" + (restored ? "1" : "0") +
                          " owner_char_id=" + std::to_string(target.ownerCharId) + " spawned=" + (spawned ? "1" : "0");
     if (haveCurrent)
         detail = "old=" + oldRow.name + " old_class=" + ClassName(oldRow.mercClass) + " old_lv=" + std::to_string(oldRow.level) +
@@ -1652,7 +2300,7 @@ bool ComputeDismiss(OwnerState &st, std::string &msg)
     // restores it.  DB write first so a failure leaves the live mercenary intact.
     MercRow archived = st.row;
     archived.state = MERC_STATE_NONE;
-    archived.mode = MERC_MODE_FOLLOW;
+    // task-168: keep the selected mode with the archive (rehire restores it).
     if (!DbSaveRow(st.ownerName, archived))
     {
         msg = "DB save failed (dismiss rolled back; mercenary unchanged)";
@@ -1736,7 +2384,8 @@ bool ComputeRevive(OwnerState &st, bool forceNpc, std::string &msg, int targetNp
         DeleteNpc(st.npcId);
     st.npcId = -1;
     st.row.state = MERC_STATE_ACTIVE;
-    st.row.mode = MERC_MODE_FOLLOW;
+    // task-168: revive keeps the mode selected before death (no silent reset to follow).
+    st.row.mode = MercenaryModePolicy::Normalize(st.row.mode);
     st.row.hp = MaxHpFor(st.row);
     st.energy = 100;
     st.lastEnergyTick = 0;
@@ -1953,6 +2602,167 @@ void EnsureOwnerState(int cn)
 // Public API
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// task-155 (MERC-TAUNT-AGGRO): taunt lock for the legacy monster AI.
+//
+// Root cause of "Taunt has no effect": the old Taunt only wrote
+// m->targetid = mercIndex + 10000 for monsters that were already engaged with
+// the owner.  On the next AI tick CAIManager::ProcessAIAccess/ProcessAIAttack
+// call FindTarget() -> NPC_IsWhoNearPC(), which picks the NEAREST player/merc
+// again (usually the owner standing next to the mercenary) and overwrote the
+// taunted target before the monster could reach or hit the mercenary.
+//
+// This lock is consulted by CAIManager::FindTarget (both overloads) for a fixed
+// window (kTauntLockMs = 8 s).  While valid it returns the mercenary wire id, so
+// the completely normal AI path runs: ProcessAIAccess -> CheckAndDoAttack /
+// TargetMove -> SendNpcAttack -> RecvNpcAttack -> DecLife(Hp) / CMD_COMBAT_RESULT
+// and the mercenary really takes damage (hurt/die path already existed).
+// The lock self-expires; it is also dropped as soon as the mercenary is dead /
+// dismissed, the owner is offline/dead/GM-observe, the monster is gone, or the
+// monster is pulled more than 16 tiles away from its taunter.
+// ---------------------------------------------------------------------------
+struct MercTauntLock
+{
+    int mercNpcId;
+    int ownerCn;
+    unsigned long untilMs;
+};
+std::map<int, MercTauntLock> g_tauntLocks;
+const int kTauntRadiusTiles = 6;   // AoE radius around the mercenary (was 6)
+const int kTauntMaxTargets = 8;    // cap: nearest 8 ordinary monsters only
+const unsigned long kTauntLockMs = 8000; // forced-target duration
+const long long kTauntLeash2 = (long long)(16 * TILE_SIZE) * (16 * TILE_SIZE);
+// task-162: SCHOLIUM2 newbie monsters (Rat/Slime=AIBase 290, Cow/Sheep=250) have
+// npc_generation.AIType=0 -> CHARLIST.ChairNum==0: they are OLD CLIENT-DRIVEN AI.
+// MovingNPC only calls CAIManager::ProcessNPCAI when ChairNum!=0 (NPC_pattern.cpp
+// 803/837), so the server never runs FindTarget/TargetMove/CheckAndDoAttack for
+// them, and the hardened user ingress rejects client CMD_NPC_ATTACK (ServerOnly in
+// ClientBattleIngress.h).  A taunt targetid alone therefore never becomes an
+// attack.  These two values drive those old-AI monsters server-side for the
+// lifetime of the taunt/retaliation lock (chase + normal SendNpcAttack).
+const int kTauntReachTiles = 2;            // melee reach for the server-side driver
+const unsigned long kTauntAttackIntervalMs = 900; // per-monster attack cadence
+const long long kTauntReach2 = (long long)(TILE_SIZE * kTauntReachTiles) * (TILE_SIZE * kTauntReachTiles);
+std::map<int, unsigned long> g_tauntNextAttackTick;
+
+int MercenaryTauntTargetForMonster(int monsterIdx, unsigned long nowMs)
+{
+    std::map<int, MercTauntLock>::iterator it = g_tauntLocks.find(monsterIdx);
+    if (it == g_tauntLocks.end()) return -1;
+    const MercTauntLock lock = it->second;
+    bool ok = (nowMs < lock.untilMs);
+    if (ok && (monsterIdx < NPC_LIST_START || monsterIdx >= MAX_NPC_LIST)) ok = false;
+    if (ok && !IsMonsterForMerc(&NPCList[monsterIdx])) ok = false;
+    if (ok)
+    {
+        CHARLIST *merc = (lock.mercNpcId >= 0 && lock.mercNpcId < MAX_NPC_LIST) ? &NPCList[lock.mercNpcId] : NULL;
+        CHARLIST *owner = (lock.ownerCn >= 0) ? CheckServerId((WORD)lock.ownerCn) : NULL;
+        OwnerState *st = FindStateByNpc(lock.mercNpcId);
+        if (!merc || merc->bAlive != ALIVE_ || !MercenaryIsEntity(merc)) ok = false;
+        else if (!owner || owner->Name[0] == 0 || owner->bAlive >= DEAD_ || owner->Hp <= 0 ||
+                 owner->GetState() == CON_STONE || GmDevSelfIsGmModeOn(lock.ownerCn)) ok = false;
+        else if (!st || st->ownerCn != lock.ownerCn || !st->row.exists || st->row.state != MERC_STATE_ACTIVE ||
+                 st->npcId != lock.mercNpcId) ok = false;
+        else
+        {
+            const long long dx = (long long)merc->X - NPCList[monsterIdx].X;
+            const long long dy = (long long)merc->Y - NPCList[monsterIdx].Y;
+            if (dx * dx + dy * dy > kTauntLeash2) ok = false;
+        }
+    }
+    if (!ok)
+    {
+        g_tauntLocks.erase(it);
+        return -1;
+    }
+    return lock.mercNpcId + 10000;
+}
+
+// task-162: a mercenary hit on an ordinary monster (from any physical/magic source)
+// also writes the same lock, so old-client-AI monsters that the mercenary hits
+// naturally retaliate on the mercenary via the server-side driver below, and
+// legacy server-AI monsters keep their target on the mercenary through FindTarget.
+// Only the hit monster is locked (no "all monsters attack the merc" behaviour).
+void MercenaryTauntOnMercHit(void *monsterPtr, void *mercPtr)
+{
+    if (!monsterPtr || !mercPtr) return;
+    CHARLIST *m = (CHARLIST *)monsterPtr;
+    CHARLIST *merc = (CHARLIST *)mercPtr;
+    if (!MercenaryIsEntity(merc) || merc->bAlive != ALIVE_) return;
+    if (!IsMonsterForMerc(m)) return;
+    const int mi = (int)m->GetServerID();
+    const int mis = (int)merc->GetServerID();
+    if (mi < NPC_LIST_START || mi >= MAX_NPC_LIST || mis < 0 || mis >= MAX_NPC_LIST) return;
+    const int ownerCn = merc->ctrlpc;
+    OwnerState *st = FindStateByNpc(mis);
+    if (!st || st->ownerCn != ownerCn || !st->row.exists || st->row.state != MERC_STATE_ACTIVE) return;
+    MercTauntLock lock;
+    lock.mercNpcId = mis;
+    lock.ownerCn = ownerCn;
+    lock.untilMs = timeGetTime() + kTauntLockMs;
+    g_tauntLocks[mi] = lock;
+    m->targetid = mis + 10000;
+    g_tauntNextAttackTick[mi] = timeGetTime(); // first server-driven attack as soon as in reach
+}
+
+// task-162: server-side chase/attack driver for taunted/retaliating OLD-AI monsters
+// (ChairNum==0, patterntype 250/290 etc.).  Called from MercenaryTick (~600ms).
+// Legacy server-AI monsters (ChairNum!=0, pattern 601-610) are NOT handled here:
+// CAIManager::FindTarget already honours the same lock and runs their AI.
+void MercenaryTauntDriveTick(unsigned long nowMs)
+{
+    if (g_tauntLocks.empty()) return;
+    std::vector<int> keys;
+    keys.reserve(g_tauntLocks.size());
+    for (std::map<int, MercTauntLock>::iterator it = g_tauntLocks.begin(); it != g_tauntLocks.end(); ++it)
+        keys.push_back(it->first);
+    for (size_t k = 0; k < keys.size(); ++k)
+    {
+        const int mi = keys[k];
+        if (mi < NPC_LIST_START || mi >= MAX_NPC_LIST) continue;
+        const int mercWire = MercenaryTauntTargetForMonster(mi, nowMs); // validates + prunes invalid locks
+        if (mercWire < 0) continue;
+        CHARLIST *m = &NPCList[mi];
+        if (!m || m->bAlive != ALIVE_ || m->ChairNum != 0) continue; // legacy server AI handled by AIManager
+        const int mis = mercWire - 10000;
+        if (mis < 0 || mis >= MAX_NPC_LIST) continue;
+        CHARLIST *merc = &NPCList[mis];
+        if (!merc || merc->bAlive != ALIVE_) continue;
+        // Re-assert every tick: the old client AI may overwrite targetid with a player.
+        m->targetid = mercWire;
+        const long long dx = (long long)m->X - merc->X;
+        const long long dy = (long long)m->Y - merc->Y;
+        const long long d2 = dx * dx + dy * dy;
+        if (d2 <= kTauntReach2)
+        {
+            unsigned long &next = g_tauntNextAttackTick[mi];
+            if (next == 0) next = nowMs;
+            if (nowMs < next) continue;
+            // Attack through the completely normal battle pipeline (FilterNpcAttack ->
+            // CPhysicalAttack::AttackShort -> Result -> DecLife -> CMD_COMBAT_RESULT_H),
+            // exactly like a server-AI monster's CheckAndDoAttack -> SendAttack.
+            m->MoveLength = m->MovePathCount = 0;
+            const int hpBefore = merc->Hp;
+            g_pBattleManager->SendNpcAttack(m->GetServerID());
+            next = nowMs + kTauntAttackIntervalMs;
+            Log("taunt drive attack monster=%d pat=%d merc=%d dist_px=%d hp_before=%d hp_after=%d",
+                mi, (int)m->patterntype, mis, (int)sqrt((double)d2), hpBefore, merc->Hp);
+        }
+        else if (m->MoveLength <= m->MovePathCount)
+        {
+            // Chase via the normal monster pathing + broadcast CMD_MOVE; the server
+            // moves the old-AI monster even though its client AI would not.
+            if (NPC_MakePath(m, merc->MoveSx, merc->MoveSy, 2))
+            {
+                SendModifyPositionNPC(connections, m->GetServerID());
+                SendMoveNPCArea(connections, m->GetServerID());
+                Log("taunt drive chase monster=%d pat=%d merc=%d from=(%d,%d) to=(%d,%d) dist_px=%d",
+                    mi, (int)m->patterntype, mis, (int)m->MoveSx, (int)m->MoveSy, (int)merc->MoveSx, (int)merc->MoveSy, (int)sqrt((double)d2));
+            }
+        }
+    }
+}
+
 void MercenarySetAuditDir(const char *path)
 {
     if (path && path[0]) g_auditPath = path;
@@ -1988,7 +2798,14 @@ int MercenaryGetAttackPower(const void *character)
     if (!st) return 5;
     int cls = st->row.mercClass;
     int base = (cls >= 1 && cls <= 4) ? kClassAtkBase[cls] : 7;
-    return base + st->row.level * 2 + (rand() % 4);
+    // task-170: equipment attack follows the player item formula (Damage is
+    // encoded total*10000 + random; see EquipItemCalcAttackPower in OP_Inv.cpp).
+    const int bonusTotal = MercEquipAttackTotal(st->row);
+    const int bonusRandom = MercEquipAttackRandom(st->row);
+    int atk = base + st->row.level * 2 + bonusTotal + (rand() % 4);
+    if (bonusRandom > 0) atk += rand() % (bonusRandom + 1);
+    if (atk < 1) atk = 1;
+    return atk;
 }
 
 int MercenaryGetDefenceValue(const void *character)
@@ -1997,8 +2814,8 @@ int MercenaryGetDefenceValue(const void *character)
     const CHARLIST *n = (const CHARLIST *)character;
     OwnerState *st = FindStateByNpc(n->GetServerID());
     if (!st) return 2;
-    int cls = st->row.mercClass;
-    return 2 + st->row.level + ((cls >= 1 && cls <= 4) ? kClassDefBonus[cls] : 0);
+    // task-170: base (2 + level + class bonus) + sum of GetAR_or_DH() (armor AC).
+    return MercEquipDefenceFor(st->row);
 }
 
 void MercenaryGrantCombatExp(void *ownerPtr, void *targetPtr, int exp, int criteria)
@@ -2035,7 +2852,9 @@ void MercenaryOnMercDeath(void *victimPtr, void *killerPtr)
     st->row.state = MERC_STATE_DEAD;
     st->row.hp = 0;
     st->dirty = true;
-    st->row.mode = MERC_MODE_FOLLOW;
+    // task-168: death must not overwrite the player's selected mode; revive resumes it.
+    // (A dead mercenary is fully stopped by the dead-state branch like before.)
+    st->row.mode = MercenaryModePolicy::Normalize(st->row.mode);
     DbSaveRow(st->ownerName, st->row);
     // task-143 (D-01): a dead mercenary must not disappear.  Stop the generic NPC
     // corpse countdown (NPC_CheckRemove) from ever hiding/removing this entity and
@@ -2108,12 +2927,16 @@ bool MercenaryHandleChat(int cn, const char *text)
     std::string msg;
     if (cmd.empty() || cmd == "help")
     {
-        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop | attack");
-        SendNotice(cn, "模式：跟随(默认)/停留/停手/攻击(主动打附近怪物，仅怪物，不攻击玩家/友方/NPC)；攻击模式无目标时跟随，主人停手/死亡即停手。");
+        SendNotice(cn, "commands: /merc hire <warrior|mage|priest|rogue> | status | dismiss | revive | heal | healplayer | follow | hold | stop | attack|followattack");
+        SendNotice(cn, "模式（默认：跟随+攻击）：停手 > 停留 > 跟随 > 跟随+攻击（显式覆盖优先级，左高）。");
+        SendNotice(cn, "跟随+攻击：无目标跟随；有怪时攻击优先于跟随（仅怪物，不攻击玩家/友方/NPC）；目标消失回跟随。");
+        SendNotice(cn, "跟随=只跟随并协助已交战目标、不主动找怪；停留=原地防御不跟随；停手=不主动打不移动。停手/死亡/GM隐即停手。");
+        SendNotice(cn, "默认/存档：新雇默认「跟随+攻击」；已保存模式（含旧存档）不偷改，重雇/复活沿用；/merc attack 与 followattack 等价。");
         SendNotice(cn, "雇佣其他职业会自动替换当前佣兵并完整保留旧进度；重雇旧职业恢复其 Lv/exp/技能/装备（每角色同时仅 1 名出战）。");
         SendNotice(cn, "医院治疗/复活需站在医院治疗师（#79）8 格内；酒吧雇佣需站在「独酌」佣兵 8 格内。");
         SendNotice(cn, "UI: /merc ui (GM only); exp=25% owner base (no 100x)");
-        SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; equipment view-only; steal is M2");
+        SendNotice(cn, "M1: Lv.20 class skills auto-cast with cooldown+energy; Lv.40+ unlock only; steal is M2");
+        SendNotice(cn, "装备：Shift+右键背包装备可给佣兵；/merc equip bag=<页>,<行>,<列> [slot=1..8]；/merc unequip slot=1..8 [bag=<页>,<行>,<列>]（槽1..8=武器/副手/头/甲/项链/鞋/饰品1/饰品2）");
         return true;
     }
     if (cmd == "hire")
@@ -2166,7 +2989,7 @@ bool MercenaryHandleChat(int cn, const char *text)
         if (ComputeHealPlayer(*st, false, msg)) SendNotice(cn, msg); else SendNotice(cn, "healplayer failed: " + msg);
         return true;
     }
-    if (cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
+    if (cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack" || cmd == "followattack" || cmd == "follow+attack" || cmd == "follow_attack")
     {
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) { SendNotice(cn, "no active mercenary"); return true; }
         int m = ParseModeToken(cmd);
@@ -2177,9 +3000,40 @@ bool MercenaryHandleChat(int cn, const char *text)
         SendNotice(cn, std::string("mode=") + ModeName(m));
         return true;
     }
+    if (cmd == "equip" || cmd == "unequip")
+    {
+        std::string rest;
+        std::getline(iss, rest);
+        rest = Trim(rest);
+        int p1 = -1, p2 = -1, p3 = -1;
+        const bool hasBag = ParseBagCellToken(rest, p1, p2, p3);
+        const int slot = ParseKeyIntToken(rest, "slot", -1);
+        const int page = ParseKeyIntToken(rest, "page", -1);
+        std::string why;
+        bool ok;
+        if (cmd == "equip")
+        {
+            if (!hasBag) { SendNotice(cn, "usage: /merc equip bag=<page>,<row>,<col> [slot=1..8]"); return true; }
+            ok = MercEquipFromBag(cn, *st, p1, p2, p3, slot, "chat", msg, why);
+        }
+        else
+        {
+            ok = MercEquipUnequip(cn, *st, slot, page, hasBag ? p1 : -1, hasBag ? p2 : -1, hasBag ? p3 : -1, "chat", msg, why);
+        }
+        SendNotice(cn, msg);
+        Audit(ok ? "EQUIP" : "EQUIP_DENY", st->ownerName,
+              "via=chat owner_char_id=" + std::to_string(st->ownerCharId) + " op=" + cmd + " bag=" +
+              std::to_string(p1) + "," + std::to_string(p2) + "," + std::to_string(p3) + " slot=" + std::to_string(slot) +
+              " ok=" + (ok ? "1" : "0") + (ok ? "" : (" reason=" + why)));
+        return true;
+    }
     SendNotice(cn, "unknown /merc command; try /merc help");
     return true;
 }
+
+// task-155: forward declaration for the admin-only TAUNT/TAUNTTEST probe helper
+// (the real definition lives below, next to the normal skill tick).
+void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targetIdx, DWORD now);
 
 std::string MercenaryAdminCommand(const char *args)
 {
@@ -2187,7 +3041,7 @@ std::string MercenaryAdminCommand(const char *args)
     std::istringstream iss(Trim(args ? args : ""));
     std::string cmd; iss >> cmd; cmd = Lower(cmd);
     if (cmd.empty() || cmd == "help")
-        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
+        return "OK commands: MERC HELP | STATUS [owner] | DETAIL <owner> | SAVED <owner> | PLAYER <owner> | HIRE <owner> <class> [force] (auto-replaces, keeps old archive) | DISMISS <owner> | REVIVE <owner> [force] | HEAL <owner> [force] | HEALPLAYER <owner> [force] | MODE <owner> follow|hold|stop|attack|followattack (attack=跟随+攻击 default) | EQUIP <owner> bag=<page>,<row>,<col> [slot=1..8] | UNEQUIP <owner> slot=1..8 [bag=<page>,<row>,<col>] [page=0..2] | AGGRO <owner> | KILL <owner> | EXP <owner> <amount> | SAVE <owner>";
     if (cmd == "status")
     {
         std::string who; iss >> who;
@@ -2232,7 +3086,9 @@ std::string MercenaryAdminCommand(const char *args)
            << " need=" << ((st->row.level >= g_cfg.maxLevel) ? 0 : NeedExpFor(st->row.level))
            << " state=" << StateName(st->row.state) << " mode=" << ModeName(st->row.mode)
            << " hp=" << st->row.hp << " maxhp=" << MaxHpFor(st->row)
-           << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId << " eq=";
+           << " energy=" << st->energy << " owner_char_id=" << st->row.ownerCharId
+           << " def=" << MercEquipDefenceFor(st->row) << " atk=" << MercEquipAttackFor(st->row)
+           << " wt=" << MercEquipWeight(st->row) << " eq=";
         for (int i = 0; i < 8; ++i) { if (i) os << ","; os << st->row.eq[i]; }
         {
             const std::string sv = SavedToken(*st, false);
@@ -2281,6 +3137,34 @@ std::string MercenaryAdminCommand(const char *args)
     OwnerState *st = FindStateByOwner(who);
     if (!st) return "ERR state not found";
     std::string msg;
+    if (cmd == "equip" || cmd == "unequip")
+    {
+        // task-170: same core as the normal-player EQUIP/UNEQUIP protocol; GM
+        // admin is loopback+token only and may drive an online owner for tests.
+        std::string tail;
+        std::getline(iss, tail);
+        tail = Trim(tail);
+        int p1 = -1, p2 = -1, p3 = -1;
+        const bool hasBag = ParseBagCellToken(tail, p1, p2, p3);
+        const int slot = ParseKeyIntToken(tail, "slot", -1);
+        const int page = ParseKeyIntToken(tail, "page", -1);
+        std::string why;
+        bool ok;
+        if (cmd == "equip")
+        {
+            if (!hasBag) return "ERR usage: MERC EQUIP <owner> bag=<page>,<row>,<col> [slot=1..8]";
+            ok = MercEquipFromBag(cn, *st, p1, p2, p3, slot, "admin", msg, why);
+        }
+        else
+        {
+            ok = MercEquipUnequip(cn, *st, slot, page, hasBag ? p1 : -1, hasBag ? p2 : -1, hasBag ? p3 : -1, "admin", msg, why);
+        }
+        Audit(ok ? "EQUIP" : "EQUIP_DENY", st->ownerName,
+              std::string("via=admin owner_char_id=") + std::to_string(st->ownerCharId) + " bag=" +
+              std::to_string(p1) + "," + std::to_string(p2) + "," + std::to_string(p3) + " slot=" + std::to_string(slot) +
+              " ok=" + (ok ? "1" : "0") + (ok ? "" : (" reason=" + why)));
+        return (ok ? "OK " : "ERR ") + msg;
+    }
     if (cmd == "hire")
     {
         std::string cs; iss >> cs; int cls = ParseClass(cs);
@@ -2318,7 +3202,7 @@ std::string MercenaryAdminCommand(const char *args)
         std::string src; iss >> src; src = Lower(src); // task-118: optional caller tag ("ui" from the panel)
         if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE) return "ERR no active mercenary";
         int m = ParseModeToken(ms);
-        if (m < 0) return "ERR mode must be follow|hold|stop|attack";
+        if (m < 0) return "ERR mode must be follow|hold|stop|attack|followattack (attack=跟随+攻击)";
         ApplyModeChange(*st, m, (src == "ui") ? "ui" : "admin");
         DbSaveRow(st->ownerName, st->row);
         Audit("MODE", st->ownerName, std::string("mode=") + ModeName(m) + " by=" + (src == "ui" ? "ui" : "admin"));
@@ -2362,6 +3246,64 @@ std::string MercenaryAdminCommand(const char *args)
         PersistOwner(*st, true);
         return "OK " + RowSummary(st->row);
     }
+    if (cmd == "taunt")
+    {
+        // task-155 isolated-QA helper: force one Taunt cast through the very same
+        // TryCastClassSkill path the Lv.20 warrior skill uses, so the test does not
+        // depend on the 12 s auto-cast timing.  Loopback + GM token only.
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE || st->npcId < 0) return "ERR no active mercenary entity";
+        CHARLIST *owner = OwnerChar(*st);
+        CHARLIST *merc = &NPCList[st->npcId];
+        if (!owner || merc->bAlive != ALIVE_) return "ERR owner/merc not alive";
+        if (st->row.mercClass != MERC_CLASS_WARRIOR || st->row.level < 20) return "ERR requires Lv20 warrior";
+        DWORD now = timeGetTime();
+        int eBefore = st->energy;
+        DWORD cdBefore = st->nextSkillTick[0];
+        TryCastClassSkill(*st, owner, merc, -1, now);
+        bool cast = (st->energy < eBefore) || (st->nextSkillTick[0] != cdBefore);
+        Audit("TEST_TAUNT", st->ownerName, std::string("cast=") + (cast ? "1" : "0") +
+              " energy_before=" + std::to_string(eBefore) + " energy_after=" + std::to_string(st->energy));
+        return std::string(cast ? "OK" : "ERR") + " cast=" + (cast ? "1" : "0") +
+               " energy=" + std::to_string(st->energy) +
+               " cd_remaining_ms=" + std::to_string(st->nextSkillTick[0] > now ? st->nextSkillTick[0] - now : 0);
+    }
+    if (cmd == "probe")
+    {
+        // task-155 isolated-QA helper: read-only snapshot of the mercenary and the
+        // nearest ordinary monsters (distance, targetid, target kind, AI pattern),
+        // used to prove a real target switch to the mercenary (npcIndex + 10000)
+        // and a real HP loss.  Loopback + GM token only.
+        if (!st->row.exists || st->row.state != MERC_STATE_ACTIVE || st->npcId < 0) return "ERR no active mercenary entity";
+        CHARLIST *owner = OwnerChar(*st);
+        CHARLIST *merc = &NPCList[st->npcId];
+        if (!owner || merc->bAlive != ALIVE_) return "ERR owner/merc not alive";
+        const int mercWire = merc->GetServerID() + 10000;
+        std::string out = "hp=" + std::to_string(merc->Hp) + "/" + std::to_string(merc->HpMax) +
+                          " energy=" + std::to_string(st->energy) + " merc_wire=" + std::to_string(mercWire) +
+                          " owner_wire=" + std::to_string(owner->GetServerID()) + " mode=" + ModeName(st->row.mode);
+        std::vector<std::pair<long long, int> > v;
+        const long long r2 = (long long)(12 * TILE_SIZE) * (12 * TILE_SIZE);
+        for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
+        {
+            CHARLIST *m = &NPCList[i];
+            if (!IsMonsterForMerc(m)) continue;
+            long long dx = (long long)m->X - merc->X, dy = (long long)m->Y - merc->Y;
+            long long d2 = dx * dx + dy * dy;
+            if (d2 > r2) continue;
+            v.push_back(std::make_pair(d2, i));
+        }
+        std::sort(v.begin(), v.end());
+        if (v.size() > 8) v.resize(8);
+        for (size_t k = 0; k < v.size(); ++k)
+        {
+            CHARLIST *m = &NPCList[v[k].second];
+            const int t = m->targetid;
+            const char *tk = (t == mercWire) ? "merc" : ((t == (int)owner->GetServerID()) ? "owner" : (t == -1 ? "none" : "other"));
+            out += " | m=" + std::to_string(m->GetServerID()) + " dist=" + std::to_string((int)(sqrt((double)v[k].first) / TILE_SIZE)) +
+                   " tgt=" + tk + " targetid=" + std::to_string(t) + " pat=" + std::to_string((int)m->patterntype);
+        }
+        return out;
+    }
     if (cmd == "aggro")
     {
         // Isolated-QA helper: find an ordinary monster for which NPC_IsWhoNearPC
@@ -2390,11 +3332,23 @@ std::string MercenaryAdminCommand(const char *args)
         int hpBefore = merc->Hp;
         int monsterId = NPCList[best].GetServerID();
         NPCList[best].targetid = merc->GetServerID() + 10000;
+        // task-162: a one-shot SendNpcAttack is not enough for old client-AI newbie
+        // monsters (Rat/Slime/Cow/Sheep) and may do 0 damage vs a high-DEF mercenary.
+        // Also install the same 8 s lock so the server-side driver chases + attacks.
+        {
+            MercTauntLock lock;
+            lock.mercNpcId = merc->GetServerID();
+            lock.ownerCn = st->ownerCn;
+            lock.untilMs = timeGetTime() + kTauntLockMs;
+            g_tauntLocks[best] = lock;
+            g_tauntNextAttackTick[best] = timeGetTime() + 600; // let the immediate hit land first
+        }
         g_pBattleManager->SendNpcAttack(monsterId);
         Audit("TEST_AGGRO", st->ownerName, "monster=" + std::to_string(monsterId) + " npc_nearest=" + std::to_string(selReturn) +
+              " lock_ms=" + std::to_string(kTauntLockMs) + " old_ai=" + std::to_string(NPCList[best].ChairNum == 0 ? 1 : 0) +
               " hp_before=" + std::to_string(hpBefore) + " hp_after=" + std::to_string(merc->Hp));
         return "OK monster=" + std::to_string(monsterId) + " npc_nearest=" + std::to_string(selReturn) +
-               " attack_sent=1 merc_hp_before=" + std::to_string(hpBefore) + " merc_hp_after=" + std::to_string(merc->Hp);
+               " attack_sent=1 lock_ms=" + std::to_string(kTauntLockMs) + " driver=on merc_hp_before=" + std::to_string(hpBefore) + " merc_hp_after=" + std::to_string(merc->Hp);
     }
     if (cmd == "save")
     {
@@ -2414,51 +3368,118 @@ std::string MercenaryAdminCommand(const char *args)
 void TryCastClassSkill(OwnerState &st, CHARLIST *owner, CHARLIST *merc, int targetIdx, DWORD now)
 {
     if (!owner || !merc || st.row.level < 20) return;
-    if (targetIdx < 0 || targetIdx >= MAX_NPC_LIST) return;
-    CHARLIST *target = &NPCList[targetIdx];
-    if (!IsMonsterForMerc(target)) return;
     const int cls = st.row.mercClass;
     if (cls == MERC_CLASS_PRIEST) return; // handled by TryCastHeal
     if (now < st.nextSkillTick[0]) return;
 
-    const long long dx = (long long)target->X - merc->X;
-    const long long dy = (long long)target->Y - merc->Y;
-    const long long d2 = dx * dx + dy * dy;
-
     if (cls == MERC_CLASS_WARRIOR)
     {
-        // Taunt: nearby monsters already fighting the owner/merc are forced to target
-        // the mercenary (real monster AI then uses the normal TargetMove/attack path).
-        if (d2 > (long long)(TILE_SIZE * 6) * (TILE_SIZE * 6)) return;
+        // task-155: Taunt = AoE threat snap around the mercenary, not an
+        // "already-engaged only" marker.  It picks the nearest ordinary
+        // monsters within 6 tiles (up to 8) that are not already fighting a
+        // different player / another player's mercenary, and writes a hidden
+        // 8 s taunt lock that CAIManager::FindTarget honours, so the monster AI
+        // really turns and attacks the mercenary instead of resetting next tick.
+        // It can be cast even when the mercenary has no current combat target
+        // (see the proactive call in MercenaryTick below).
         if (st.energy < 25) return;
         const int mercServerId = merc->GetServerID() + 10000;
-        const long long tr = (long long)(TILE_SIZE * 6) * (TILE_SIZE * 6);
-        int count = 0;
+        const int ownerServerId = (int)owner->GetServerID();
+        const long long tr = (long long)(TILE_SIZE * kTauntRadiusTiles) * (TILE_SIZE * kTauntRadiusTiles);
+        // prune expired locks so the table stays small
+        for (std::map<int, MercTauntLock>::iterator li = g_tauntLocks.begin(); li != g_tauntLocks.end(); )
+        {
+            if (now >= li->second.untilMs) li = g_tauntLocks.erase(li);
+            else ++li;
+        }
+        std::vector<std::pair<long long, int> > cands; // (distance^2 to merc, npc index)
         for (int i = NPC_LIST_START; i < MAX_NPC_LIST; ++i)
         {
             CHARLIST *m = &NPCList[i];
             if (!IsMonsterForMerc(m)) continue;
-            const bool engaged = (m->targetid == (int)owner->GetServerID()) || (m->targetid == mercServerId) ||
-                                 (m->targetid == (int)merc->GetServerID()) || (st.lastTarget == i + 10000) ||
-                                 (owner->targetid == i + 10000);
-            if (!engaged) continue;
+            // task-162: do NOT filter on patterntype.  SCHOLIUM2 newbie monsters are
+            // old client-driven AI (ChairNum==0, pattern 290 Rat/Slime, 250 Cow/Sheep...)
+            // and never matched the old 601-610 check -> V8 Taunt cast=0 on the real
+            // newbie monsters.  IsMonsterForMerc already excludes townsfolk/pets/mercs/
+            // bosses-as-human etc.; scripted/event AIs stay safe because the lock is
+            // only honoured by FindTarget (server AI) or the ChairNum==0 driver below.
+            // Never steal aggro from another player: skip monsters already
+            // targeting another player, another player's mercenary, or being
+            // targeted by another player.
+            const int mt = m->targetid;
+            if (mt >= 0 && mt < 10000 && mt != ownerServerId) continue;
+            if (mt >= 10000 && mt != mercServerId)
+            {
+                const int oi = mt - 10000;
+                if (oi >= 0 && oi < MAX_NPC_LIST && MercenaryIsEntity(&NPCList[oi])) continue;
+            }
+            if (OtherPlayerHuntingMonster(owner, m)) continue;
             const long long mx = (long long)m->X - merc->X;
             const long long my = (long long)m->Y - merc->Y;
-            if (mx * mx + my * my > tr) continue;
+            const long long md2 = mx * mx + my * my;
+            if (md2 > tr) continue;
+            cands.push_back(std::make_pair(md2, i));
+        }
+        if (cands.empty()) return;
+        std::sort(cands.begin(), cands.end());
+        if ((int)cands.size() > kTauntMaxTargets) cands.resize(kTauntMaxTargets);
+        int count = 0;
+        int oldAiCount = 0;
+        std::string ids;
+        for (size_t c = 0; c < cands.size(); ++c)
+        {
+            const int i = cands[c].second;
+            CHARLIST *m = &NPCList[i];
+            MercTauntLock lock;
+            lock.mercNpcId = merc->GetServerID();
+            lock.ownerCn = st.ownerCn;
+            lock.untilMs = now + kTauntLockMs;
+            g_tauntLocks[i] = lock;
+            g_tauntNextAttackTick[i] = now; // old-AI driver may attack as soon as in reach
             m->targetid = mercServerId;
+            // Stop the old path.  For legacy server-AI monsters (ChairNum!=0) wake the
+            // AI now: reset delay and go to ACCESS so the next AI tick does TargetMove
+            // (out of range) or CheckAndDoAttack (in range) via SendNpcAttack.
+            // For old client-AI monsters (ChairNum==0) leave patterntype untouched
+            // (it is the client AI id 250/290) and let MercenaryTauntDriveTick chase
+            // and SendNpcAttack server-side for the lock duration.
+            m->MoveLength = m->MovePathCount = 0;
+            if (m->ChairNum != 0)
+            {
+                m->EventPoint = 0;
+                if (m->patterntype >= NPC_PATTERN_BOSS_WANDER) m->patterntype = NPC_PATTERN_BOSS_ACCESS;
+                else m->patterntype = NPC_PATTERN_ACCESS;
+                m->aitimedelay = global_time;
+                m->aidelayhowmuch = 0;
+            }
+            else
+            {
+                ++oldAiCount;
+            }
+            if (!ids.empty()) ids += ",";
+            ids += std::to_string(m->GetServerID());
             ++count;
         }
         if (count <= 0) return;
         st.energy -= 25;
         st.nextSkillTick[0] = now + 12000;
         st.nextAttackTick = now + 800;
-        Audit("SKILL", st.ownerName, "skill=Taunt cost=25 cd=12s targets=" + std::to_string(count));
-        Log("skill cast owner=%s skill=Taunt targets=%d energy=%d", st.ownerName.c_str(), count, st.energy);
+        Audit("SKILL", st.ownerName, "skill=Taunt cost=25 cd=12s targets=" + std::to_string(count) +
+              " radius=" + std::to_string(kTauntRadiusTiles) + " max=" + std::to_string(kTauntMaxTargets) +
+              " lock_ms=" + std::to_string(kTauntLockMs) + " old_ai=" + std::to_string(oldAiCount) + " ids=" + ids);
+        Log("skill cast owner=%s skill=Taunt targets=%d old_ai=%d energy=%d lock_ms=%lu ids=%s",
+            st.ownerName.c_str(), count, oldAiCount, st.energy, kTauntLockMs, ids.c_str());
         SendNotice(st.ownerCn, "[战士·挑衅] 嘲讽 " + std::to_string(count) + " 个怪物 (精力-25, CD 12s)");
         return;
     }
 
     // Mage MagicMissile / Rogue RangedShot: an extra real attack at range.
+    if (targetIdx < 0 || targetIdx >= MAX_NPC_LIST) return;
+    CHARLIST *target = &NPCList[targetIdx];
+    if (!IsMonsterForMerc(target)) return;
+    const long long dx = (long long)target->X - merc->X;
+    const long long dy = (long long)target->Y - merc->Y;
+    const long long d2 = dx * dx + dy * dy;
     const int cost = (cls == MERC_CLASS_MAGE) ? 20 : 15;
     const int cdMs = (cls == MERC_CLASS_MAGE) ? 3000 : 2500;
     const char *skillName = (cls == MERC_CLASS_MAGE) ? "MagicMissile" : "RangedShot";
@@ -2731,8 +3752,9 @@ void MercenaryTick(void)
             }
         }
 
-        // 停手: no target, no movement, no heals/skills; cancel any in-flight path now.
-        if (st.row.mode == MERC_MODE_STOP)
+        // 停手 (highest explicit override): no target, no movement, no heals/skills;
+        // cancel any in-flight path now.
+        if (MercenaryModePolicy::StopsAll(st.row.mode))
         {
             merc->targetid = -1;
             st.lastTarget = -1;
@@ -2740,11 +3762,24 @@ void MercenaryTick(void)
             continue;
         }
 
-        // Follow (mode 0) assists the owner's target / monsters attacking owner or
-        // merc.  Hold (1) stays put and only assists engaged monsters.  Attack (3)
-        // additionally seeks any whitelisted monster in AggroRangeTiles.  STOP
-        // was handled above; neutral monsters are never pulled in follow/hold.
+        // task-168 priority: 停手 > 停留 > 跟随 > 跟随+攻击 (default).
+        // Follow (0) assists the owner's target / engaged monsters only; Hold (1)
+        // stays put unless it has an engaged target; FollowAttack (3, default) also
+        // seeks any whitelisted monster in AggroRangeTiles.  A target, once found,
+        // is attacked before following (for every mode reaching here); with no
+        // target Step 2 below either follows (Follow/FollowAttack) or holds.  STOP
+        // was handled above; neutral monsters are never pulled by follow/hold.
         int targetId = FindCombatTarget(st, owner, merc);
+        // task-155: a Lv.20 warrior's Taunt is usable proactively even when the
+        // mercenary has no current target yet (e.g. standing next to idle / newly
+        // spawned monsters).  It scans monsters within 6 tiles itself.  If it
+        // lands, re-evaluate the target immediately so the mercenary also turns
+        // on the taunted monsters in this same tick.
+        if (targetId < 0 && st.row.mercClass == MERC_CLASS_WARRIOR && st.row.level >= 20)
+        {
+            TryCastClassSkill(st, owner, merc, -1, now);
+            targetId = FindCombatTarget(st, owner, merc);
+        }
         if (targetId >= 0)
         {
             st.lastTarget = targetId;
@@ -2770,8 +3805,8 @@ void MercenaryTick(void)
         {
             st.lastTarget = -1;
             merc->targetid = -1;
-            // Follow in FOLLOW (0) and ATTACK (3, when no monster target); HOLD stays put.
-            if (st.row.mode == MERC_MODE_FOLLOW || st.row.mode == MERC_MODE_ATTACK)
+            // 无目标回跟随: Follow (0) and the default FollowAttack (3) follow; HOLD stays put.
+            if (MercenaryModePolicy::FollowsWhenNoTarget(st.row.mode))
                 FollowTick(st, owner, merc, now);
         }
         // Priest heal is independent of having an attack target (low-HP trigger).
@@ -2785,6 +3820,9 @@ void MercenaryTick(void)
         std::map<std::string, OwnerState>::iterator it = g_owners.find(offline[i]);
         if (it != g_owners.end()) g_owners.erase(it);
     }
+    // task-162: drive taunted / mercenary-retaliating old client-AI monsters
+    // (ChairNum==0, patterns 250/290 etc.) from the server side.
+    MercenaryTauntDriveTick(now);
     if (now - g_lastAutoSaveTick >= 10000)
     {
         g_lastAutoSaveTick = now;
@@ -2818,15 +3856,15 @@ namespace {
 std::string PlayerOkText(const std::string &raw)
 {
     if (raw.compare(0, 6, "hired ") == 0)
-        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。";
+        return "雇佣成功：" + raw.substr(6) + " 已在身边待命。默认模式「跟随+攻击」。";
     if (raw.compare(0, 9, "replaced ") == 0)
-        return "已自动替换当前佣兵：" + raw.substr(9) + "。旧佣兵进度已完整归档保留，重雇旧职业会自动恢复。";
+        return "已自动替换：" + raw.substr(9) + "。旧进度与模式已归档保留，重雇可恢复。";
     if (raw.compare(0, 9, "restored ") == 0)
-        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留。";
+        return "已恢复此前保存的佣兵：" + raw.substr(9) + "。等级/经验/技能/装备全部保留，模式沿用。";
     if (raw.compare(0, 15, "already active ") == 0)
         return "当前已是该职业佣兵：" + raw.substr(15) + "，进度未改动。";
     if (raw.compare(0, 8, "revived ") == 0)
-        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备全部保留。";
+        return "复活成功：" + raw.substr(8) + "；等级/经验/技能/装备与模式全部保留。";
     if (raw.compare(0, 13, "healed player") == 0)
         return "已治疗玩家：" + raw.substr(13);
     if (raw.compare(0, 7, "healed ") == 0)
@@ -2839,7 +3877,7 @@ std::string PlayerOkText(const std::string &raw)
         if (m == "follow") return "已切换为「跟随」模式。";
         if (m == "hold") return "已切换为「停留」模式。";
         if (m == "stop") return "已切换为「停手」模式。";
-        if (m == "attack") return "已切换为「攻击」模式：主动攻击附近怪物，无目标时跟随。";
+        if (m == "attack") return "已切换为「跟随+攻击」模式：有怪时主动攻击（仅怪物，不攻击玩家/友方/NPC），无目标时跟随。";
         return "模式已切换：" + m;
     }
     return raw;
@@ -2902,7 +3940,13 @@ std::string PlayerDetailText(OwnerState &st)
            << ";mx=" << MaxHpFor(st.row)
            << ";en=" << st.energy
            << ";oc=" << st.row.ownerCharId
-           << ";eq=" << EqCsv(st.row);
+           << ";eq=" << EqCsv(st.row)
+           // task-170: equipment-derived stats (client displays these verbatim;
+           // old clients ignore unknown keys; new clients fall back to the old
+           // class+level formula only when these are absent).
+           << ";df=" << MercEquipDefenceFor(st.row)
+           << ";atk=" << MercEquipAttackFor(st.row)
+           << ";wt=" << MercEquipWeight(st.row);
     }
     const std::string sv = SavedToken(st, none);
     if (!sv.empty()) os << ";sv=" << sv;
@@ -3021,7 +4065,7 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
         }
         return true;
     }
-    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack")
+    if (cmd == "mode" || cmd == "follow" || cmd == "hold" || cmd == "stop" || cmd == "attack" || cmd == "followattack" || cmd == "follow+attack" || cmd == "follow_attack")
     {
         std::string ms;
         if (cmd == "mode") { std::istringstream rs(rest); rs >> ms; }
@@ -3034,7 +4078,7 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
             return true;
         }
         const int m = ParseModeToken(ms);
-        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop/attack（跟随/停留/停手/攻击）。"; return true; }
+        if (m < 0) { reply = "ERR 模式只能是 follow/hold/stop/attack（跟随/停留/停手/跟随+攻击；attack 兼容旧命令，也可用 followattack）。"; return true; }
         ApplyModeChange(*st, m, "player");
         const bool saved = DbSaveRow(st->ownerName, st->row);
         Audit("PLAYER_MODE", st->ownerName, auditBase + std::string(" mode=") + ModeName(m) + " saved=" + (saved ? "1" : "0"));
@@ -3061,6 +4105,38 @@ bool MercenaryHandlePlayerProtocol(int cn, const char *text, std::string &reply)
             Audit("PLAYER_" + std::string(cmd == "healplayer" ? "HEALPLAYER" : (cmd == "revive" ? "REVIVE" : "HEAL")) + "_DENY",
                   st->ownerName, auditBase + " target_npc=" + std::to_string(targetNpc) + " ok=0 reason=" + msg);
         }
+        return true;
+    }
+    if (cmd == "equip" || cmd == "unequip")
+    {
+        // task-170: normal-player bag <-> mercenary equipment transfer.  Owner is
+        // always the authenticated connection's character; bag position is
+        // re-validated on the server (same core as GM admin + /merc chat).
+        int p1 = -1, p2 = -1, p3 = -1;
+        const bool hasBag = ParseBagCellToken(rest, p1, p2, p3);
+        const int slot = ParseKeyIntToken(rest, "slot", -1);
+        const int page = ParseKeyIntToken(rest, "page", -1);
+        std::string why;
+        bool ok;
+        if (cmd == "equip")
+        {
+            if (!hasBag)
+            {
+                reply = "ERR 用法：EQUIP bag=<页>,<行>,<列> [slot=1..8]";
+                Audit("PLAYER_EQUIP_DENY", st->ownerName, auditBase + " ok=0 reason=bad_args");
+                return true;
+            }
+            ok = MercEquipFromBag(cn, *st, p1, p2, p3, slot, "player", msg, why);
+        }
+        else
+        {
+            ok = MercEquipUnequip(cn, *st, slot, page, hasBag ? p1 : -1, hasBag ? p2 : -1, hasBag ? p3 : -1, "player", msg, why);
+        }
+        reply = std::string(ok ? "OK " : "ERR ") + msg;
+        SendNotice(cn, msg);
+        Audit(ok ? "PLAYER_EQUIP" : "PLAYER_EQUIP_DENY", st->ownerName,
+              auditBase + " op=" + cmd + " bag=" + std::to_string(p1) + "," + std::to_string(p2) + "," + std::to_string(p3) +
+              " slot=" + std::to_string(slot) + " ok=" + (ok ? "1" : "0") + (ok ? "" : (" reason=" + why)));
         return true;
     }
     reply = "ERR 未知的佣兵操作。";

@@ -1,0 +1,1042 @@
+{
+ "tick_ms": 66.66666666666667,
+ "world_scale": 0.304,
+ "classes": {
+  "warrior": {
+   "sex": "male",
+   "attack_action": {
+    "native_action": 4,
+    "label": "attack_sword1 (战士大剑, action 4)",
+    "cFrames": [
+     19,
+     19,
+     19,
+     21,
+     22,
+     22,
+     22,
+     22
+    ]
+   },
+   "states": {
+    "idle": {
+     "file_pattern": "gm_merc_warrior_idle_<slot>.rgba",
+     "slots_frames": [
+      1,
+      2,
+      3
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 16,
+     "loop": true,
+     "native_action": 0,
+     "native_label": "idle (待机)",
+     "S": 3.7879
+    },
+    "walk": {
+     "file_pattern": "gm_merc_warrior_walk_<slot>.rgba",
+     "slots_frames": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 1,
+     "native_label": "walk (行走)",
+     "S": 3.7879
+    },
+    "battle_walk": {
+     "file_pattern": "gm_merc_warrior_battle_walk_<slot>.rgba",
+     "slots_frames": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 2,
+     "native_label": "battle_walk (战斗行走)",
+     "S": 3.7879
+    },
+    "battle": {
+     "file_pattern": "gm_merc_warrior_battle_<slot>.rgba",
+     "slots_frames": [
+      16,
+      17,
+      18
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 3,
+     "native_label": "battle (战斗待机)",
+     "S": 3.7879
+    },
+    "run": {
+     "file_pattern": "gm_merc_warrior_run_<slot>.rgba",
+     "slots_frames": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 12,
+     "native_label": "run (奔跑)",
+     "S": 3.7879
+    },
+    "hurt": {
+     "file_pattern": "gm_merc_warrior_hurt_<slot>.rgba",
+     "slots_frames": [
+      51,
+      50
+     ],
+     "ticks": [
+      0,
+      1,
+      1,
+      1,
+      0,
+      0
+     ],
+     "n_ticks": 6,
+     "loop": false,
+     "native_action": 13,
+     "native_label": "attacked / hurt (受击)",
+     "S": 3.7879
+    },
+    "attack": {
+     "file_pattern": "gm_merc_warrior_attack_<slot>.rgba",
+     "slots_frames": [
+      19,
+      21,
+      22
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      1,
+      2,
+      2,
+      2,
+      2
+     ],
+     "n_ticks": 8,
+     "loop": false,
+     "native_action": 4,
+     "native_label": "attack_sword1 (战士大剑, action 4)",
+     "S": 3.7879
+    },
+    "die": {
+     "file_pattern": "gm_merc_warrior_die_<slot>.rgba",
+     "slots_frames": [
+      53,
+      51,
+      50,
+      52
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+     ],
+     "n_ticks": 18,
+     "loop": false,
+     "native_action": 14,
+     "native_label": "die (死亡, male 18t)",
+     "S": 3.55
+    }
+   }
+  },
+  "mage": {
+   "sex": "male",
+   "attack_action": {
+    "native_action": 6,
+    "label": "attack_bong_down (法/祭法杖, action 6)",
+    "cFrames": [
+     27,
+     27,
+     28,
+     28,
+     28,
+     29,
+     30,
+     30
+    ]
+   },
+   "states": {
+    "idle": {
+     "file_pattern": "gm_merc_mage_idle_<slot>.rgba",
+     "slots_frames": [
+      1,
+      2,
+      3
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 16,
+     "loop": true,
+     "native_action": 0,
+     "native_label": "idle (待机)",
+     "S": 3.7879
+    },
+    "walk": {
+     "file_pattern": "gm_merc_mage_walk_<slot>.rgba",
+     "slots_frames": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 1,
+     "native_label": "walk (行走)",
+     "S": 3.7879
+    },
+    "battle_walk": {
+     "file_pattern": "gm_merc_mage_battle_walk_<slot>.rgba",
+     "slots_frames": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 2,
+     "native_label": "battle_walk (战斗行走)",
+     "S": 3.7879
+    },
+    "battle": {
+     "file_pattern": "gm_merc_mage_battle_<slot>.rgba",
+     "slots_frames": [
+      16,
+      17,
+      18
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 3,
+     "native_label": "battle (战斗待机)",
+     "S": 3.7879
+    },
+    "run": {
+     "file_pattern": "gm_merc_mage_run_<slot>.rgba",
+     "slots_frames": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 12,
+     "native_label": "run (奔跑)",
+     "S": 3.7879
+    },
+    "hurt": {
+     "file_pattern": "gm_merc_mage_hurt_<slot>.rgba",
+     "slots_frames": [
+      51,
+      50
+     ],
+     "ticks": [
+      0,
+      1,
+      1,
+      1,
+      0,
+      0
+     ],
+     "n_ticks": 6,
+     "loop": false,
+     "native_action": 13,
+     "native_label": "attacked / hurt (受击)",
+     "S": 3.7879
+    },
+    "attack": {
+     "file_pattern": "gm_merc_mage_attack_<slot>.rgba",
+     "slots_frames": [
+      27,
+      28,
+      29,
+      30
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      3,
+      3
+     ],
+     "n_ticks": 8,
+     "loop": false,
+     "native_action": 6,
+     "native_label": "attack_bong_down (法/祭法杖, action 6)",
+     "S": 3.7879
+    },
+    "die": {
+     "file_pattern": "gm_merc_mage_die_<slot>.rgba",
+     "slots_frames": [
+      53,
+      51,
+      50,
+      52
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+     ],
+     "n_ticks": 18,
+     "loop": false,
+     "native_action": 14,
+     "native_label": "die (死亡, male 18t)",
+     "S": 3.55
+    }
+   }
+  },
+  "priest": {
+   "sex": "female",
+   "attack_action": {
+    "native_action": 6,
+    "label": "attack_bong_down (法/祭法杖, action 6)",
+    "cFrames": [
+     27,
+     27,
+     28,
+     28,
+     28,
+     29,
+     30,
+     30
+    ]
+   },
+   "states": {
+    "idle": {
+     "file_pattern": "gm_merc_priest_idle_<slot>.rgba",
+     "slots_frames": [
+      1,
+      2,
+      3
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 16,
+     "loop": true,
+     "native_action": 0,
+     "native_label": "idle (待机)",
+     "S": 3.8462
+    },
+    "walk": {
+     "file_pattern": "gm_merc_priest_walk_<slot>.rgba",
+     "slots_frames": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 1,
+     "native_label": "walk (行走)",
+     "S": 3.8462
+    },
+    "battle_walk": {
+     "file_pattern": "gm_merc_priest_battle_walk_<slot>.rgba",
+     "slots_frames": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 2,
+     "native_label": "battle_walk (战斗行走)",
+     "S": 3.8462
+    },
+    "battle": {
+     "file_pattern": "gm_merc_priest_battle_<slot>.rgba",
+     "slots_frames": [
+      16,
+      17,
+      18
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 3,
+     "native_label": "battle (战斗待机)",
+     "S": 3.8462
+    },
+    "run": {
+     "file_pattern": "gm_merc_priest_run_<slot>.rgba",
+     "slots_frames": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 12,
+     "native_label": "run (奔跑)",
+     "S": 3.8462
+    },
+    "hurt": {
+     "file_pattern": "gm_merc_priest_hurt_<slot>.rgba",
+     "slots_frames": [
+      51,
+      50
+     ],
+     "ticks": [
+      0,
+      1,
+      1,
+      1,
+      0,
+      0
+     ],
+     "n_ticks": 6,
+     "loop": false,
+     "native_action": 13,
+     "native_label": "attacked / hurt (受击)",
+     "S": 3.8462
+    },
+    "attack": {
+     "file_pattern": "gm_merc_priest_attack_<slot>.rgba",
+     "slots_frames": [
+      27,
+      28,
+      29,
+      30
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      3,
+      3
+     ],
+     "n_ticks": 8,
+     "loop": false,
+     "native_action": 6,
+     "native_label": "attack_bong_down (法/祭法杖, action 6)",
+     "S": 3.8462
+    },
+    "die": {
+     "file_pattern": "gm_merc_priest_die_<slot>.rgba",
+     "slots_frames": [
+      24,
+      51,
+      50,
+      52
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3
+     ],
+     "n_ticks": 14,
+     "loop": false,
+     "native_action": 14,
+     "native_label": "die (死亡, female 14t)",
+     "S": 3.55
+    }
+   }
+  },
+  "rogue": {
+   "sex": "female",
+   "attack_action": {
+    "native_action": 11,
+    "label": "attack_pensing2 (盗贼双匕, action 11)",
+    "cFrames": [
+     41,
+     41,
+     41,
+     41,
+     41,
+     42,
+     40,
+     40
+    ]
+   },
+   "states": {
+    "idle": {
+     "file_pattern": "gm_merc_rogue_idle_<slot>.rgba",
+     "slots_frames": [
+      1,
+      2,
+      3
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 16,
+     "loop": true,
+     "native_action": 0,
+     "native_label": "idle (待机)",
+     "S": 3.8462
+    },
+    "walk": {
+     "file_pattern": "gm_merc_rogue_walk_<slot>.rgba",
+     "slots_frames": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 1,
+     "native_label": "walk (行走)",
+     "S": 3.8462
+    },
+    "battle_walk": {
+     "file_pattern": "gm_merc_rogue_battle_walk_<slot>.rgba",
+     "slots_frames": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 2,
+     "native_label": "battle_walk (战斗行走)",
+     "S": 3.8462
+    },
+    "battle": {
+     "file_pattern": "gm_merc_rogue_battle_<slot>.rgba",
+     "slots_frames": [
+      16,
+      17,
+      18
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      1,
+      1,
+      1
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 3,
+     "native_label": "battle (战斗待机)",
+     "S": 3.8462
+    },
+    "run": {
+     "file_pattern": "gm_merc_rogue_run_<slot>.rgba",
+     "slots_frames": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "ticks": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5
+     ],
+     "n_ticks": 12,
+     "loop": true,
+     "native_action": 12,
+     "native_label": "run (奔跑)",
+     "S": 3.8462
+    },
+    "hurt": {
+     "file_pattern": "gm_merc_rogue_hurt_<slot>.rgba",
+     "slots_frames": [
+      51,
+      50
+     ],
+     "ticks": [
+      0,
+      1,
+      1,
+      1,
+      0,
+      0
+     ],
+     "n_ticks": 6,
+     "loop": false,
+     "native_action": 13,
+     "native_label": "attacked / hurt (受击)",
+     "S": 3.8462
+    },
+    "attack": {
+     "file_pattern": "gm_merc_rogue_attack_<slot>.rgba",
+     "slots_frames": [
+      41,
+      42,
+      40
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      2
+     ],
+     "n_ticks": 8,
+     "loop": false,
+     "native_action": 11,
+     "native_label": "attack_pensing2 (盗贼双匕, action 11)",
+     "S": 3.8462
+    },
+    "die": {
+     "file_pattern": "gm_merc_rogue_die_<slot>.rgba",
+     "slots_frames": [
+      24,
+      51,
+      50,
+      52
+     ],
+     "ticks": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3
+     ],
+     "n_ticks": 14,
+     "loop": false,
+     "native_action": 14,
+     "native_label": "die (死亡, female 14t)",
+     "S": 3.55
+    }
+   }
+  }
+ },
+ "geom": {
+  "idle": {
+   "sw": 768,
+   "sh": 768,
+   "cw": 192,
+   "ch": 384,
+   "ax": 96,
+   "ay": 338
+  },
+  "walk": {
+   "sw": 768,
+   "sh": 768,
+   "cw": 192,
+   "ch": 384,
+   "ax": 96,
+   "ay": 338
+  },
+  "battle_walk": {
+   "sw": 1024,
+   "sh": 768,
+   "cw": 256,
+   "ch": 384,
+   "ax": 102,
+   "ay": 330
+  },
+  "battle": {
+   "sw": 1024,
+   "sh": 768,
+   "cw": 256,
+   "ch": 384,
+   "ax": 102,
+   "ay": 330
+  },
+  "run": {
+   "sw": 1024,
+   "sh": 768,
+   "cw": 256,
+   "ch": 384,
+   "ax": 129,
+   "ay": 330
+  },
+  "hurt": {
+   "sw": 1024,
+   "sh": 768,
+   "cw": 256,
+   "ch": 384,
+   "ax": 106,
+   "ay": 330
+  },
+  "attack": {
+   "sw": 1536,
+   "sh": 768,
+   "cw": 384,
+   "ch": 384,
+   "ax": 192,
+   "ay": 305
+  },
+  "die": {
+   "sw": 1536,
+   "sh": 768,
+   "cw": 384,
+   "ch": 384,
+   "ax": 192,
+   "ay": 265
+  }
+ }
+}

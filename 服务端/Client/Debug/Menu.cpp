@@ -30,6 +30,7 @@
 #include "skill_lsw.h"
 #include "linecommand.h"
 #include "hong_light.h"
+#include "GmDevMerc.h" // task-170: Shift+Right-click inventory -> EQUIP to mercenary
 #include "menudef2.h"
 #include "MagicSys.h"
 #include "chat.h"//020704 lsw
@@ -6559,6 +6560,14 @@ void DoRButtonCheckOfMenu( int i, int j )
 						break;
 				}
 				if( a != MAX_EXCHANGE_ITEM ) break;
+			}
+			// task-170: Shift+Right-click a backpack equipment item -> send EQUIP
+			// to the current mercenary over the normal player protocol.  The
+			// helper always consumes this gesture; unmodified right-click keeps
+			// its legacy use/equip behaviour (we never touch the item locally).
+			if( item_attr.item_no && (GetKeyState(VK_SHIFT) & 0x8000) != 0 )
+			{
+				if( GmDevMercEquipFromBag(first_para, ItemY, ItemX) ) break;
 			}
 			
 			POS pos_s;

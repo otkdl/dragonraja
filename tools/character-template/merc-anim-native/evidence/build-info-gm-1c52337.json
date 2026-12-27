@@ -1,0 +1,31 @@
+﻿{
+    "builtAtUtc":  "2026-12-26T15:58:57Z",
+    "mode":  "gm",
+    "devMode":  true,
+    "defines":  [
+                    "/DWIN32",
+                    "/DNDEBUG",
+                    "/D_WINDOWS",
+                    "/D_MBCS",
+                    "/D_CRT_SECURE_NO_WARNINGS",
+                    "/DGM_DEV_BUILD"
+                ],
+    "resources":  true,
+    "rcExit":  0,
+    "clientDir":  "D:\\Dragonraja-worktrees\\merc-anim-native\\服务端\\Client\\Debug",
+    "sourceSnapshot":  "D:\\BuildTools\\merc-anim-native-build-gm\\source\\Client\\Debug",
+    "repoRoot":  "D:\\Dragonraja-worktrees\\merc-anim-native",
+    "gitHead":  "1c523373319bad1740e3c2e4e62a00d9b6000eab",
+    "gitDirty":  false,
+    "gitStatus":  [
+
+                  ],
+    "outRoot":  "D:\\BuildTools\\merc-anim-native-build-gm",
+    "exe":  "D:\\BuildTools\\merc-anim-native-build-gm\\out\\dragonraja-gm.exe",
+    "outputName":  "dragonraja-gm.exe",
+    "bytes":  4717568,
+    "sha256":  "5B0FCEB3504E7EDE93A46435B1AB440FED74F411614259F1B1D38D8ADE96EC94",
+    "toolchain":  "D:\\BuildTools\\msvc-x86\\VC\\Tools\\MSVC\\14.44.35207",
+    "jobs":  8,
+    "elapsedSeconds":  22.7
+}

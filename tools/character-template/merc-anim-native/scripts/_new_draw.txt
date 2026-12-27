@@ -1,0 +1,90 @@
+void GmDevMercVisual_Reload()
+{
+    for (int c = 1; c <= 4; ++c)
+    {
+        for (int s = 0; s < ST_COUNT; ++s)
+        {
+            for (int k = 0; k < kMaxSlots; ++k)
+            {
+                if (g_sheet[c][s][k]) { free(g_sheet[c][s][k]); g_sheet[c][s][k] = 0; }
+                g_tried[c][s][k] = false;
+            }
+        }
+        if (g_bust[c]) { free(g_bust[c]); g_bust[c] = 0; }
+        g_bust_tried[c] = false;
+    }
+    for (int i = 0; i < 16; ++i)
+    {
+        g_memo[i].ch = 0; g_memo[i].state = 0; g_memo[i].t0 = 0; g_memo[i].lastCf = 0;
+    }
+    g_envState = -1;
+}
+
+bool GmDevMercVisual_ShouldOverride(CCharacter *ch)
+{
+    if (!EnvEnabled()) return false;
+    int cls = ClassFromChar(ch);
+    if (!cls) return false;
+    // Only override when the new native idle sheet is actually present: a missing
+    // deployment silently falls back to the legacy sprite.
+    return LoadSheet(cls, ST_IDLE, 0) != 0;
+}
+
+void GmDevMercVisual_DrawNpc(CCharacter *ch, int x, int y, int shadow)
+{
+    if (!EnvEnabled()) return;
+    int cls = ClassFromChar(ch);
+    if (!cls) return;
+    if (!LoadSheet(cls, ST_IDLE, 0)) return;
+    drt::RGB565View view;
+    if (!DRT_GetView(&view) || !view.valid()) return;
+
+    int dir = (int)ch->direction;
+    if (dir < 0 || dir > 7) dir = 0;
+    // Ground line matches the legacy NPC draw: h_DisplayNPC passes x = ch->x-Mapx,
+    // y = ch->y-Mapy and subtracts ch->height before drawing the body.
+    int centerX = x;
+    int footY = y - ch->height + 1;
+
+    int state = ST_IDLE;
+    int slot = 0;
+    const bool isBar = GmDevMercIsBarNpc(ch) != 0;
+    if (isBar)
+    {
+        // task-141/152: bar stays EXACTLY as before (old sheets, old geometry 96/362,
+        // stable 2-frame loop on one fixed seated base; DR_MERC_BAR_ANIM=0 -> static).
+        state = ST_BAR;
+        if (BarAnimEnabled() && LoadSheet(cls, ST_BAR2, 0))
+        {
+            const DWORD now = GetTickCount();
+            if (((now / 534) & 1) != 0) state = ST_BAR2;
+        }
+    }
+    else
+    {
+        // task-152: native player AniTable frame/tick timeline (idle 1/2/3/2, walk 4-9,
+        // battle_walk 10-15, battle 16-18/17, run 44-49, full class attack, hurt, die).
+        state = MercPose(ch, &slot);
+    }
+
+    // Shadow: unchanged rule (task-145/150: silhouette of the frame actually drawn,
+    // fixed lower-right cast + native 50% halving).  Only the per-state cell geometry
+    // is passed through so wide native action sheets stay aligned with their own feet.
+    if (shadow == 0)
+    {
+        const SheetGeom *g = &kGeom[state];
+        unsigned char *sh = LoadSheet(cls, state, slot);
+        if (!sh) { sh = LoadSheet(cls, ST_IDLE, 0); g = &kGeom[ST_IDLE]; }
+        if (!sh) return;
+        BlendCellShadow(sh, dir, view, (double)centerX, (double)footY, kWorldScale,
+                        kShadowDx, kShadowDy, *g);
+        return;
+    }
+    const SheetGeom *g = &kGeom[state];
+    unsigned char *sheet = LoadSheet(cls, state, slot);
+    if (!sheet) { sheet = LoadSheet(cls, ST_IDLE, 0); g = &kGeom[ST_IDLE]; }
+    if (!sheet) return;
+    BlendCell(sheet, dir, view, (double)centerX, (double)footY, kWorldScale, 0,
+              0, 0, view.width, view.height, *g);
+}
+

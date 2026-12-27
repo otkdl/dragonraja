@@ -10,6 +10,7 @@
 #include "AIDefine.h"
 #include "Npc_Pattern.h"
 #include "BattleManager.h"
+#include "MercenaryManager.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 // Global Member
@@ -1465,12 +1466,29 @@ inline CHARLIST* CAIManager::GetTarget(int TargetID)
 
 inline int CAIManager::FindTarget(CHARLIST* Npc)
 {
+	// task-155: an active Taunt lock overrides the nearest-target scan so the
+	// monster keeps chasing/attacking the taunting mercenary instead of snapping
+	// back to the owner on the next AI tick.
+	const int tauntId = MercenaryTauntTargetForMonster((int)Npc->GetServerID(), global_time);
+	if (tauntId >= 0)
+	{
+		Npc->targetid = tauntId;
+		return tauntId;
+	}
 	Npc->targetid=NPC_IsWhoNearPC(Npc,GetNPCSearchRange(Npc));	// 15
 	return Npc->targetid;
 }
 
 inline void CAIManager::FindTarget(CHARLIST* Npc,int& Target)
 {
+	// task-155: same taunt override for the by-reference overload.
+	const int tauntId = MercenaryTauntTargetForMonster((int)Npc->GetServerID(), global_time);
+	if (tauntId >= 0)
+	{
+		Npc->targetid = tauntId;
+		Target = tauntId;
+		return;
+	}
 	Target=NPC_IsWhoNearPC(Npc,GetNPCSearchRange(Npc));	// 15
 }  
 
