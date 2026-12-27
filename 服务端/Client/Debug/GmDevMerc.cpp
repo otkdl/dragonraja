@@ -48,6 +48,11 @@
 #include "Char.h"
 #include "WideStartUi.h"
 #include "RGB565Target.h"
+#include "Hong_Sprite.h"
+#include "Menu.h"
+#include "MenuSet.h"
+#include "MenuDef.h"
+#include "ItemTable.h"
 
 // Chat.cpp (task-130): normal-player mercenary protocol transport.
 extern void SendMercProtocol(const char *msg);
@@ -176,9 +181,12 @@ int g_hospitalNpcId = 0;
 // mercenary window is open and while the GM overlays (F9 / F10 / teleport) are
 // shown, so those are never covered.  Compiled in EVERY build (GM + normal):
 // it only uses the normal player DETAIL protocol, never the admin channel.
-const int kHudX = 12, kHudY = 124, kHudW = 224, kHudH = 126;
-const int kHudPortX = kHudX + 8, kHudPortY = kHudY + 9, kHudPortW = 80, kHudPortH = 94;
-const int kHudColX = kHudX + 96, kHudColW = 120;
+// task-161/169: user red-box placement below the native attribute window:
+// (8,351)-(160,393), 152x42; 34x34 2001 bust face crop; red HP + class energy
+// thin bars; the only text "/merc help".  Hidden when the native status window is open.
+const int kHudX = 8, kHudY = 351, kHudW = 152, kHudH = 42;
+const int kHudPortX = kHudX + 5, kHudPortY = kHudY + 4, kHudPortW = 34, kHudPortH = 34;
+const int kHudBarX = kHudX + 43, kHudBarW = 102;
 const DWORD kHudPollMs = 700;
 DWORD g_hudLastPoll = 0;
 bool g_hudPress = false;    // left button went down on the HUD avatar hitbox
@@ -733,18 +741,29 @@ HFONT g_fontBold = NULL;
 HFONT g_fontTitle = NULL;
 HFONT g_fontEmblem = NULL;
 HFONT g_fontSmall = NULL;
+HFONT g_fontTiny = NULL;   // task-161: 10px HUD / slot level / mode text
+HFONT g_fontMini = NULL;   // task-161: 11px "/merc help", tooltip body
+HFONT g_font13 = NULL;     // task-161: 13px labels
+HFONT g_font16 = NULL;     // task-161: 16px bold values / buttons
+HFONT g_fontNumS = NULL;   // task-161: 18px bold Lv / HP numbers
 int g_fontHeight = 0;
 
 void EnsureFonts(int viewHeight)
 {
     int fh = -(14 * viewHeight / 720);
     if (fh > -11) fh = -11;
-    if (g_fontHeight == fh && g_fontNormal && g_fontBold && g_fontTitle && g_fontEmblem && g_fontSmall) return;
+    if (g_fontHeight == fh && g_fontNormal && g_fontBold && g_fontTitle && g_fontEmblem && g_fontSmall
+        && g_fontTiny && g_fontMini && g_font13 && g_font16 && g_fontNumS) return;
     if (g_fontNormal) { DeleteObject(g_fontNormal); g_fontNormal = NULL; }
     if (g_fontBold) { DeleteObject(g_fontBold); g_fontBold = NULL; }
     if (g_fontTitle) { DeleteObject(g_fontTitle); g_fontTitle = NULL; }
     if (g_fontEmblem) { DeleteObject(g_fontEmblem); g_fontEmblem = NULL; }
     if (g_fontSmall) { DeleteObject(g_fontSmall); g_fontSmall = NULL; }
+    if (g_fontTiny) { DeleteObject(g_fontTiny); g_fontTiny = NULL; }
+    if (g_fontMini) { DeleteObject(g_fontMini); g_fontMini = NULL; }
+    if (g_font13) { DeleteObject(g_font13); g_font13 = NULL; }
+    if (g_font16) { DeleteObject(g_font16); g_font16 = NULL; }
+    if (g_fontNumS) { DeleteObject(g_fontNumS); g_fontNumS = NULL; }
     g_fontHeight = fh;
     g_fontNormal = CreateFontA(fh, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
@@ -759,6 +778,21 @@ void EnsureFonts(int viewHeight)
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
         DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
     g_fontSmall = CreateFontA(-(12 * viewHeight / 720), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
+    g_fontTiny = CreateFontA(-(10 * viewHeight / 720), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "SimSun");
+    g_fontMini = CreateFontA(-(11 * viewHeight / 720), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "SimSun");
+    g_font13 = CreateFontA(-(13 * viewHeight / 720), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "SimSun");
+    g_font16 = CreateFontA(-(16 * viewHeight / 720), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
+    g_fontNumS = CreateFontA(-(18 * viewHeight / 720), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
         DEFAULT_PITCH | FF_SWISS, "Microsoft YaHei");
 }
@@ -830,6 +864,10 @@ bool HudVisible()
     if (!Hero || !Hero->name[0]) return false;
     if (!g_d.have) return false;
     if (g_d.cls < 1 || g_d.cls > 4) return false;
+    // task-161/169: the native 属性/状态 window (top-left, bottom ~y352) covers
+    // the red-box HUD area; hide the HUD while it is open (the item window at
+    // the right does not overlap the HUD, so only it open keeps the HUD).
+    if (SMenu[MN_STATUS].bActive) return false;
 #ifdef GM_DEV_BUILD
     if (GmDevPanelVisible() || GmDevMapActive() || GmDevTeleportVisible()) return false;
 #endif
@@ -1024,40 +1062,519 @@ void OrigButtonL(HDC hdc, const drt::RGB565View &v, const Button &b, bool hover,
         FillL(v, b.x + 3, b.y + b.h - 5, b.w - 6, 2, RGB(255, 214, 120)); // accent bar = selected mode
 }
 
+// ===========================================================================
+// task-161 / task-169: reference-layout compact mercenary window + drag/click
+// equipment transfer + compact HUD helpers.
+//   * layout: docs\MERC-UI-REF-LAYOUT.md + layout.json; native window geometry
+//     read at runtime (SMenu[MN_ITEM]) so the merc window always sits 8px left
+//     of the native inventory window (x = inv.x - 8 - 327, ~625 at 1280).
+//   * 2001 key-art bust is loaded locally from ./data/gm_merc_<cls>_bust.rgba
+//     (168x196) and bilinear-blitted (no change to GmDevMercVisual.*).
+//   * native shell = NewInventory.dat#0 via FieldTypeNomalPut(INVENTORY_IMG).
+// ===========================================================================
+const char *kSkillGlyph[5][5] = {
+    {"", "", "", "", ""},
+    {"挑", "盾", "吼", "震", "钢"},
+    {"弹", "冰", "护", "雷", "陨"},
+    {"疗", "群", "圣", "净", "裁"},
+    {"射", "偷", "毒", "连", "影"}
+};
+const COLORREF kClsEnergy2[5] = {RGB(160, 120, 60), RGB(255, 208, 116), RGB(160, 216, 255), RGB(255, 244, 202), RGB(176, 248, 210)};
+const COLORREF kClsAccent2[5] = {RGB(160, 120, 60), RGB(214, 132, 52), RGB(62, 120, 232), RGB(222, 190, 106), RGB(62, 184, 132)};
+const char *kEnergyCn2[5] = {"", "斗志", "法力", "圣力", "精力"};
+const char *kEquipCh2[8] = {"武", "副", "头", "甲", "链", "鞋", "饰", "饰"};
+// equipment slot local rects indexed by data slot (0=eq1 weapon ... 7=eq8 acc2)
+struct MercRect { int x, y, w, h; };
+const MercRect kMercSlotLocal[8] = {
+    {152, 56, 34, 34},   // eq1 weapon (on-body top-left)
+    {264, 56, 34, 34},   // eq2 offhand (on-body top-right)
+    {25, 121, 39, 38},   // eq3 head (left column)
+    {254, 156, 36, 36},  // eq4 armor (on-body bottom-right)
+    {196, 148, 34, 34},  // eq5 necklace (on-body chest)
+    {70, 121, 39, 38},   // eq6 shoes (left column)
+    {28, 65, 39, 38},    // eq7 accessory1 (special item left)
+    {67, 65, 39, 38}     // eq8 accessory2 (special item right)
+};
+const int kMercW = 327, kMercH = 359;
+
+// interaction state (non-modal MW_CLASS, bag drag/click)
+int g_dragFrom = 0;       // 0 none, 1 bag->merc, 2 merc->bag
+int g_dragPage = 0, g_dragRow = 0, g_dragCol = 0, g_dragItem = 0, g_dragSlot = -1;
+int g_dragDownX = 0, g_dragDownY = 0;
+bool g_dragMoved = false;
+int g_selPage = -1, g_selRow = 0, g_selCol = 0, g_selItem = 0; // click-selected bag item
+int g_slotPress = -1, g_slotPressX = 0, g_slotPressY = 0;      // pending merc slot click/drag
+DWORD g_statusUntil = 0;
+DWORD g_equipReqUntil = 0;     // single in-flight EQUIP/UNEQUIP (double-click dedupe)
+bool g_swallowUp = false;      // swallow the WM_LBUTTONUP that trails WM_LBUTTONDBLCLK
+
+void ResetMercInteraction()
+{
+    g_dragFrom = 0; g_dragMoved = false; g_dragSlot = -1; g_dragItem = 0;
+    g_selPage = -1; g_selItem = 0; g_slotPress = -1;
+    g_swallowUp = false; g_equipReqUntil = 0;
+}
+
+// Dynamic anchor (lead decision A'): 8px left of the native inventory window
+// (x = inv.x-8-327 ~625; 614 when the inventory is closed).  y is a fixed safe
+// top edge y=20, just below the top bar (x625..952 does not overlap the
+// top-centre map bar y0..17); the native status/item windows are NEVER moved.
+void MercWinRect(int &x, int &y)
+{
+    x = 614; y = 20;
+    if (SMenu[MN_ITEM].bActive && SMenu[MN_ITEM].x >= 360)
+    {
+        x = SMenu[MN_ITEM].x - 8 - kMercW;
+    }
+    if (x < 330) x = 330;
+    if (x + kMercW > 960 - 8) x = 960 - 8 - kMercW; // never cover native inventory at x=960
+}
+
+bool MercIsCurClass()
+{
+    const int cls = (g_focusClass >= 1 && g_focusClass <= 4) ? g_focusClass : 1;
+    return g_d.have && g_d.cls == cls;
+}
+
+// Skill row y: standard 260; shifted down to 270 when the hire button borrows
+// the data panel (unhired / viewing another class via a bar NPC).
+int MercSkillRowY()
+{
+    return MercIsCurClass() ? 260 : 270;
+}
+
+// ---------- 2001 bust raw loader + bilinear blit (local, no Visual changes) ----------
+const unsigned char *LoadBustRgb(int cls)
+{
+    static std::vector<unsigned char> s_rgb[5];
+    static bool s_tried[5] = {false, false, false, false, false};
+    static bool s_ok[5] = {false, false, false, false, false};
+    if (cls < 1 || cls > 4) return NULL;
+    if (!s_tried[cls])
+    {
+        s_tried[cls] = true;
+        const char *stem = GmDevMercVisual_ClassStem(cls);
+        if (!stem || !stem[0]) return NULL;
+        char p1[160], p2[160];
+        snprintf(p1, sizeof(p1), "./data/gm_merc_%s_bust.rgba", stem);
+        snprintf(p2, sizeof(p2), "./gm_merc_%s_bust.rgba", stem);
+        FILE *fp = NULL;
+        for (int k = 0; k < 2 && !fp; ++k) fp = fopen(k == 0 ? p1 : p2, "rb");
+        if (!fp) return NULL;
+        const size_t bytes = 168u * 196u * 4u;
+        std::vector<unsigned char> rgba(bytes);
+        const size_t got = fread(&rgba[0], 1, bytes, fp);
+        fclose(fp);
+        if (got != bytes) return NULL;
+        s_rgb[cls].resize(168u * 196u * 3u);
+        for (int i = 0; i < 168 * 196; ++i)
+        {
+            s_rgb[cls][i * 3 + 0] = rgba[i * 4 + 0];
+            s_rgb[cls][i * 3 + 1] = rgba[i * 4 + 1];
+            s_rgb[cls][i * 3 + 2] = rgba[i * 4 + 2];
+        }
+        s_ok[cls] = true;
+    }
+    return s_ok[cls] ? &s_rgb[cls][0] : NULL;
+}
+
+bool BlitBustRef(int cls, int lx, int ly, int lw, int lh, int sx0, int sy0, int sx1, int sy1, int dimPct)
+{
+    if (cls < 1 || cls > 4 || lw <= 0 || lh <= 0) return false;
+    const unsigned char *src = LoadBustRgb(cls);
+    if (!src) return false;
+    drt::RGB565View v;
+    if (!DRT_GetView(&v) || !v.valid()) return false;
+    int x0 = (int)((long)lx * v.width / 1280);
+    int y0 = (int)((long)ly * v.height / 720);
+    int x1 = (int)((long)(lx + lw) * v.width / 1280);
+    int y1 = (int)((long)(ly + lh) * v.height / 720);
+    if (x1 <= x0 || y1 <= y0) return false;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > v.width) x1 = v.width;
+    if (y1 > v.height) y1 = v.height;
+    if (sx0 < 0) sx0 = 0;
+    if (sy0 < 0) sy0 = 0;
+    if (sx1 > 168) sx1 = 168;
+    if (sy1 > 196) sy1 = 196;
+    const int dw = x1 - x0, dh = y1 - y0;
+    const int sw = sx1 - sx0, sh = sy1 - sy0;
+    if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return false;
+    for (int py = 0; py < dh; ++py)
+    {
+        int sy8 = (sy0 << 8) + (py * sh * 256 + (dh - 1) / 2) / dh;
+        int ya = sy8 >> 8, wy = sy8 & 255, yb = ya + 1;
+        if (ya > 195) { ya = 195; wy = 0; }
+        if (yb > 195) yb = 195;
+        unsigned short *row = drt::Row565(v, y0 + py);
+        for (int px = 0; px < dw; ++px)
+        {
+            int sx8 = (sx0 << 8) + (px * sw * 256 + (dw - 1) / 2) / dw;
+            int xa = sx8 >> 8, wx = sx8 & 255, xb = xa + 1;
+            if (xa > 167) { xa = 167; wx = 0; }
+            if (xb > 167) xb = 167;
+            const unsigned char *p00 = src + (ya * 168 + xa) * 3;
+            const unsigned char *p10 = src + (ya * 168 + xb) * 3;
+            const unsigned char *p01 = src + (yb * 168 + xa) * 3;
+            const unsigned char *p11 = src + (yb * 168 + xb) * 3;
+            const int w00 = (256 - wx) * (256 - wy), w10 = wx * (256 - wy), w01 = (256 - wx) * wy, w11 = wx * wy;
+            int r = (p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11) >> 16;
+            int g = (p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11) >> 16;
+            int b = (p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11) >> 16;
+            if (dimPct > 0)
+            {
+                const int lum = (r * 77 + g * 150 + b * 29) >> 8;
+                const int keep = 100 - dimPct;
+                r = (r * keep + lum * dimPct) / 100;
+                g = (g * keep + lum * dimPct) / 100;
+                b = (b * keep + lum * dimPct) / 100;
+                r = r * 58 / 100; g = g * 58 / 100; b = b * 58 / 100;
+            }
+            row[x0 + px] = (unsigned short)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+        }
+    }
+    return true;
+}
+
+void LineRef(HDC hdc, const drt::RGB565View &v, int lx1, int ly1, int lx2, int ly2, COLORREF c, int width)
+{
+    if (!hdc) return;
+    HPEN pen = CreatePen(PS_SOLID, width < 1 ? 1 : width, c);
+    if (!pen) return;
+    HGDIOBJ old = SelectObject(hdc, pen);
+    MoveToEx(hdc, (int)((long)lx1 * v.width / 1280), (int)((long)ly1 * v.height / 720), NULL);
+    LineTo(hdc, (int)((long)lx2 * v.width / 1280), (int)((long)ly2 * v.height / 720));
+    SelectObject(hdc, old);
+    DeleteObject(pen);
+}
+
+void ShadowTextRef(HDC hdc, const drt::RGB565View &v, int lx, int ly, const std::string &s, COLORREF c, HFONT f,
+                   COLORREF sh = RGB(10, 8, 6), int dx = 1, int dy = 1)
+{
+    TextFontL(hdc, v, lx + dx, ly + dy, s, sh, f);
+    TextFontL(hdc, v, lx, ly, s, c, f);
+}
+
+void TitleRedRef(HDC hdc, const drt::RGB565View &v, int lx, int ly, const std::string &s)
+{
+    static const int o[8][2] = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
+    for (int i = 0; i < 8; ++i) TextFontL(hdc, v, lx + o[i][0] + 1, ly + o[i][1] + 1, s, RGB(66, 20, 14), g_fontTitle);
+    for (int i = 0; i < 8; ++i) TextFontL(hdc, v, lx + o[i][0], ly + o[i][1], s, RGB(248, 228, 184), g_fontTitle);
+    TextFontL(hdc, v, lx, ly, s, RGB(196, 44, 32), g_fontTitle);
+}
+
+void GaugeBarRef(const drt::RGB565View &v, int lx, int ly, int lw, int lh, int pct, COLORREF fill)
+{
+    FillL(v, lx - 1, ly - 1, lw + 2, lh + 2, RGB(92, 72, 44));
+    FillL(v, lx, ly, lw, lh, RGB(14, 12, 10));
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    const int w = (lw - 2) * pct / 100;
+    if (w > 0)
+    {
+        FillL(v, lx + 1, ly + 1, w, lh - 2, fill);
+        int hr = GetRValue(fill) + 46; if (hr > 255) hr = 255;
+        int hg = GetGValue(fill) + 46; if (hg > 255) hg = 255;
+        int hb = GetBValue(fill) + 46; if (hb > 255) hb = 255;
+        FillL(v, lx + 1, ly + 1, w, 1, RGB(hr, hg, hb));
+    }
+}
+
+// ---------- bag cell helpers (native MN_ITEM geometry: 35px cells) ----------
+int BagItemAt(int page, int row, int col)
+{
+    if (page < 0 || page > 2 || row < 0 || row > 2 || col < 0 || col > 7) return 0;
+    return (int)InvItemAttr[page][row][col].item_no;
+}
+
+int CurBagPage()
+{
+    if (!SMenu[MN_ITEM].bActive) return 0;
+    int p = SMenu[MN_ITEM].nField[PAGE_NUMBER__].nSHideNomalStart;
+    if (p < 0 || p > 2) p = 0;
+    return p;
+}
+
+bool BagCellFromScreen(int sx, int sy, int &page, int &row, int &col)
+{
+    if (!SMenu[MN_ITEM].bActive) return false;
+    const int dx = sx - (SMenu[MN_ITEM].x + 19);
+    const int dy = sy - (SMenu[MN_ITEM].y + 210);
+    if (dx < 0 || dy < 0) return false;
+    const int c = dx / 35, r = dy / 35;
+    if (c < 0 || c >= 8 || r < 0 || r >= 3) return false;
+    if ((dx % 35) < 2 || (dx % 35) > 30) return false;
+    if ((dy % 35) < 2 || (dy % 35) > 30) return false;
+    page = CurBagPage();
+    row = r; col = c;
+    return true;
+}
+
+int ItemNameStr(int itemNo, char *out, int outSize)
+{
+    if (!out || outSize <= 0) return 0;
+    out[0] = 0;
+    if (itemNo <= 0) return 0;
+    CItem *it = ItemUnit(itemNo);
+    if (it)
+    {
+        const char *nm = it->GetItemName();
+        if (nm && nm[0]) { snprintf(out, outSize, "%s", nm); return 1; }
+    }
+    snprintf(out, outSize, "#%d", itemNo);
+    return 0;
+}
+
+int MercSlotAt(int lx, int ly)
+{
+    int mx, my; MercWinRect(mx, my);
+    for (int i = 0; i < 8; ++i)
+    {
+        const MercRect &r = kMercSlotLocal[i];
+        if (InRect(lx, ly, mx + r.x, my + r.y, r.w, r.h)) return i;
+    }
+    return -1;
+}
+
+int MercSkillAt(int lx, int ly)
+{
+    int mx, my; MercWinRect(mx, my);
+    const int sy = my + MercSkillRowY();
+    for (int i = 0; i < 5; ++i)
+        if (InRect(lx, ly, mx + 64 + 41 * i, sy, 34, 34)) return i;
+    return -1;
+}
+
+int MercLegalMaskForBag(int page, int row, int col)
+{
+    const int no = BagItemAt(page, row, col);
+    if (no <= 0) return 0;
+    return GmDevMercEquipSlotMaskForItem(no);
+}
+
+// ---------- drawing: item icon / equipment slot / skill slot / mode icon / buttons ----------
+// Native PutItemIcon anchor: native inventory draws a cell icon at
+// (SMenu.x + 41 + 35*col, SMenu.y + 221 + 35*row).  For a rect (rx,ry,rw,rh) we
+// centre the 32px icon using the same anchor convention (calibrated live).
+void DrawItemIconRef(const MercRect &r, int itemNo)
+{
+    if (itemNo <= 0) return;
+    const int cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    GdiFlush();
+    PutItemIcon(cx - 4, cy - 4, itemNo);
+}
+
+void DrawEquipSlotRef(HDC hdc, const drt::RGB565View &view, int screenX, int screenY, int w, int h,
+                      int slot, int itemNo, int state)
+{
+    // state: 0 normal, 1 legal(green), 2 illegal(red), 3 source(amber), 4 hover(gold)
+    COLORREF edge = RGB(160, 138, 94);
+    if (state == 1) edge = RGB(150, 236, 138);
+    else if (state == 2) edge = RGB(255, 84, 66);
+    else if (state == 3) edge = RGB(255, 214, 120);
+    else if (state == 4) edge = RGB(255, 232, 170);
+    FillL(view, screenX - 2, screenY - 2, w + 4, h + 4, RGB(10, 8, 6));
+    FillL(view, screenX - 1, screenY - 1, w + 2, h + 2, edge);
+    FillL(view, screenX, screenY, w, h, RGB(180, 158, 112));
+    FillL(view, screenX + 2, screenY + 2, w - 4, h - 4, itemNo > 0 ? RGB(30, 25, 18) : RGB(20, 17, 13));
+    FillL(view, screenX + 3, screenY + 2, w - 6, 1, itemNo > 0 ? RGB(72, 60, 42) : RGB(48, 40, 28));
+    if (itemNo > 0)
+    {
+        MercRect r; r.x = screenX; r.y = screenY; r.w = w; r.h = h;
+        DrawItemIconRef(r, itemNo);
+    }
+    else
+    {
+        TextCenteredL(hdc, view, screenX + 2, screenY + 2, w - 4, h - 4, kEquipCh2[slot], RGB(118, 104, 78), g_font13);
+    }
+}
+
+void DrawSkillSlotRef(HDC hdc, const drt::RGB565View &view, int sx, int sy, int slot, int cls, int lvShown, bool hover, bool dead)
+{
+    const bool unlocked = !dead && lvShown >= kSkillLv[slot];
+    FillL(view, sx - 1, sy - 1, 36, 36, RGB(10, 8, 6));
+    FillL(view, sx, sy, 34, 34, unlocked ? RGB(150, 130, 90) : RGB(26, 22, 17));
+    FillL(view, sx + 3, sy + 2, 28, 2, unlocked ? RGB(216, 198, 152) : RGB(96, 84, 62));
+    FillL(view, sx + 3, sy + 30, 28, 2, unlocked ? RGB(84, 68, 44) : RGB(36, 30, 22));
+    if (hover)
+    {
+        FillL(view, sx - 2, sy - 2, 38, 2, RGB(255, 232, 170));
+        FillL(view, sx - 2, sy + 34, 38, 2, RGB(255, 232, 170));
+        FillL(view, sx - 2, sy - 2, 2, 38, RGB(255, 232, 170));
+        FillL(view, sx + 34, sy - 2, 2, 38, RGB(255, 232, 170));
+    }
+    TextCenteredL(hdc, view, sx, sy + 4, 34, 22, kSkillGlyph[cls][slot],
+                  unlocked ? kClsEnergy2[cls] : RGB(110, 98, 78), g_font16);
+    char lb[16]; snprintf(lb, sizeof(lb), "%d", kSkillLv[slot]);
+    TextCenteredL(hdc, view, sx, sy + 22, 34, 11, lb, unlocked ? RGB(56, 42, 26) : RGB(160, 146, 120), g_fontTiny);
+    if (!unlocked)
+    {
+        // tiny padlock at top-right (34px slot)
+        FillL(view, sx + 23, sy + 8, 8, 7, RGB(206, 186, 140));
+        FillL(view, sx + 24, sy + 9, 6, 5, RGB(188, 166, 118));
+        FillL(view, sx + 25, sy + 4, 2, 5, RGB(206, 186, 140));
+        FillL(view, sx + 28, sy + 4, 2, 5, RGB(206, 186, 140));
+        FillL(view, sx + 25, sy + 3, 5, 2, RGB(206, 186, 140));
+        FillL(view, sx + 26, sy + 11, 2, 3, RGB(40, 32, 20));
+    }
+}
+
+void ModeIconRef(HDC hdc, const drt::RGB565View &v, int mode, int cx, int cy, COLORREF col)
+{
+    if (mode == 0) // follow: footprints (two small soles + toe dots)
+    {
+        CircleL(v, cx - 6, cy - 3, 5, 8, col, col);
+        CircleL(v, cx + 1, cy + 1, 5, 8, col, col);
+        FillL(v, cx - 7, cy - 7, 3, 3, col);
+        FillL(v, cx, cy - 3, 3, 3, col);
+    }
+    else if (mode == 1) // follow+attack: crossed swords
+    {
+        LineRef(hdc, v, cx - 8, cy + 8, cx + 8, cy - 8, col, 2);
+        LineRef(hdc, v, cx + 8, cy + 8, cx - 8, cy - 8, col, 2);
+        LineRef(hdc, v, cx - 7, cy + 3, cx - 3, cy + 7, col, 2);
+        LineRef(hdc, v, cx + 7, cy + 3, cx + 3, cy + 7, col, 2);
+    }
+    else if (mode == 2) // hold: flag
+    {
+        LineRef(hdc, v, cx - 5, cy - 9, cx - 5, cy + 9, col, 2);
+        FillL(v, cx - 4, cy - 9, 10, 9, col);
+        FillL(v, cx + 3, cy - 6, 3, 5, RGB(24, 20, 15));
+    }
+    else // stop: raised palm
+    {
+        FillL(v, cx - 5, cy - 2, 11, 10, col);
+        FillL(v, cx - 7, cy - 6, 3, 8, col);
+        FillL(v, cx - 3, cy - 9, 3, 9, col);
+        FillL(v, cx + 1, cy - 9, 3, 9, col);
+        FillL(v, cx + 5, cy - 7, 3, 8, col);
+    }
+}
+
+void DrawButtonRef(HDC hdc, const drt::RGB565View &v, int x, int y, int w, int h, const std::string &label,
+                   bool gold, bool disabled, bool hover, bool pressed, int modeIcon, bool plusIcon)
+{
+    COLORREF face, hi, lo, txt;
+    if (disabled) { face = RGB(66, 56, 42); hi = RGB(98, 84, 62); lo = RGB(38, 32, 24); txt = RGB(144, 132, 112); }
+    else if (gold) { face = RGB(186, 154, 90); hi = RGB(240, 214, 150); lo = RGB(98, 76, 42); txt = RGB(44, 30, 14); }
+    else { face = RGB(84, 68, 46); hi = RGB(152, 126, 82); lo = RGB(44, 34, 22); txt = RGB(244, 232, 204); }
+    if (hover && !disabled)
+    {
+        int r = GetRValue(face) + 26; if (r > 255) r = 255;
+        int g = GetGValue(face) + 26; if (g > 255) g = 255;
+        int b = GetBValue(face) + 26; if (b > 255) b = 255;
+        face = RGB(r, g, b);
+    }
+    if (pressed && !disabled)
+    {
+        int r = GetRValue(face) - 26; if (r < 0) r = 0;
+        int g = GetGValue(face) - 26; if (g < 0) g = 0;
+        int b = GetBValue(face) - 26; if (b < 0) b = 0;
+        face = RGB(r, g, b);
+    }
+    FillL(v, x + 2, y + 3, w + 1, h + 1, RGB(8, 7, 5));
+    FillL(v, x, y, w, h, lo);
+    FillL(v, x + 1, y + 1, w - 2, h - 2, face);
+    FillL(v, x + 2, y + 1, w - 4, 2, hi);
+    FillL(v, x + 1, y + 1, 1, h - 2, hi);
+    FillL(v, x + 2, y + h - 2, w - 4, 1, lo);
+    FillL(v, x + w - 2, y + 1, 1, h - 2, lo);
+    if (modeIcon >= 0)
+    {
+        ModeIconRef(hdc, v, modeIcon, x + w / 2, y + h / 2, txt);
+    }
+    else if (plusIcon)
+    {
+        FillL(v, x + w / 2 - 1, y + 6, 3, h - 12, txt);
+        FillL(v, x + w / 2 - 5, y + h / 2 - 1, 11, 3, txt);
+    }
+    else
+    {
+        TextCenteredL(hdc, v, x, y - 1, w, h, label, txt, g_font16);
+    }
+}
+
+// Floating one/two-line toast/tooltip card under the merc window (world area).
+void TipCardRef(HDC hdc, const drt::RGB565View &v, int lx, int ly, const std::string &l1, const std::string &l2)
+{
+    if (!hdc || l1.empty()) return;
+    int w1 = 0, w2 = 0;
+    HFONT old = g_fontSmall ? (HFONT)SelectObject(hdc, g_fontSmall) : NULL;
+    SIZE sz; sz.cx = 0; sz.cy = 0;
+    GetTextExtentPoint32A(hdc, l1.c_str(), (int)l1.size(), &sz);
+    w1 = (int)((long)sz.cx * 1280 / (v.width > 0 ? v.width : 1280));
+    if (old) SelectObject(hdc, old);
+    if (!l2.empty())
+    {
+        old = g_fontMini ? (HFONT)SelectObject(hdc, g_fontMini) : NULL;
+        GetTextExtentPoint32A(hdc, l2.c_str(), (int)l2.size(), &sz);
+        w2 = (int)((long)sz.cx * 1280 / (v.width > 0 ? v.width : 1280));
+        if (old) SelectObject(hdc, old);
+    }
+    int tw = (w1 > w2 ? w1 : w2) + 22;
+    if (tw < 120) tw = 120;
+    if (tw > 640) tw = 640;
+    int th = l2.empty() ? 24 : 44;
+    if (lx + tw > 1272) lx = 1272 - tw;
+    if (lx < 4) lx = 4;
+    if (ly + th > 714) ly = 714 - th;
+    FillL(v, lx + 3, ly + 4, tw, th, RGB(6, 5, 4));
+    FillL(v, lx, ly, tw, th, RGB(16, 13, 10));
+    FillL(v, lx, ly, tw, 2, RGB(170, 142, 92));
+    FillL(v, lx, ly, 2, th, RGB(170, 142, 92));
+    FillL(v, lx, ly + th - 2, tw, 2, RGB(58, 44, 28));
+    FillL(v, lx + tw - 2, ly, 2, th, RGB(58, 44, 28));
+    TextFontL(hdc, v, lx + 11, ly + 5, l1, RGB(250, 232, 194), g_fontSmall);
+    if (!l2.empty()) TextFontL(hdc, v, lx + 11, ly + 23, l2, RGB(214, 198, 164), g_fontMini);
+}
+
+// Local hover helper for BuildClassButtons/rendering (uses current mouse pos).
+bool BtnHoverRef(const Button &b, int pmx, int pmy)
+{
+    return !b.disabled && InRect(pmx, pmy, b.x, b.y, b.w, b.h);
+}
+
 void BuildClassButtons(std::vector<Button> &out)
 {
     const int cls = (g_focusClass >= 1 && g_focusClass <= 4) ? g_focusClass : 1;
-    const ClassUi &c = kClasses[cls];
-    Button b = Button();
-    b.x = kCwX + 34; b.y = kCwY + 486; b.w = 330; b.h = 42; b.act = A_HIRE; b.primary = true;
-    const bool isCurClass = g_d.have && g_d.cls == cls;
-    const SavedMerc *sv = isCurClass ? NULL : SavedOf(cls);
-    if (g_d.have && g_d.state == "dead") { b.label = "佣兵阵亡：请先到医院复活"; b.disabled = true; }
-    else if (isCurClass && g_d.state == "active") { b.label = std::string("已雇佣 ") + c.cn + " 佣兵（当前出战）"; b.disabled = true; }
-    else if (g_d.have && sv) { b.label = std::string("替换当前佣兵 · 恢复 ") + c.cn + " Lv." + std::to_string(sv->lv); }
-    else if (g_d.have) { b.label = std::string("替换当前佣兵 · 新雇 ") + c.cn; }
-    else if (sv) { b.label = std::string("重新雇佣 ") + c.cn + "（恢复 Lv." + std::to_string(sv->lv) + "）"; }
-    else { b.label = std::string("雇佣 ") + c.cn + " 佣兵（免费）"; }
-    out.push_back(b);
-    b = Button(); b.x = kCwX + kCwW - 166; b.y = kCwY + 486; b.w = 132; b.h = 42; b.act = A_CLOSE; b.label = "关闭";
-    out.push_back(b);
-
-    // task-136: mode controls in the player-facing class window, next to the
-    // hire/close row.  Only shown while a live mercenary is active; the current
-    // mode is highlighted (OrigButtonL active style).
-    if (g_d.have && g_d.state == "active")
+    int mx, my; MercWinRect(mx, my);
+    const bool isCur = g_d.have && g_d.cls == cls;
+    const bool active = g_d.have && g_d.state == "active";
+    const bool anyDead = g_d.have && g_d.state == "dead";
+    Button b;
+    // 4 icon mode buttons (only for the current class; 24x24 at local 19+28i,324)
+    if (isCur)
     {
-        const int mx = kCwX + 540, my = kCwY + 414;
-        b = Button(); b.x = mx; b.y = my; b.w = 108; b.h = 32; b.act = A_FOLLOW; b.label = "跟随"; b.active = (g_d.mode == "follow");
-        out.push_back(b);
-        b = Button(); b.x = mx + 114; b.y = my; b.w = 108; b.h = 32; b.act = A_HOLD; b.label = "停留"; b.active = (g_d.mode == "hold");
-        out.push_back(b);
-        b = Button(); b.x = mx; b.y = my + 36; b.w = 108; b.h = 32; b.act = A_STOP; b.label = "停手"; b.active = (g_d.mode == "stop");
-        out.push_back(b);
-        // task-168: default mode label 跟随+攻击 (wire id 3 = old attack); 118px fits the 5-glyph label on one line.
-        b = Button(); b.x = mx + 114; b.y = my + 36; b.w = 118; b.h = 32; b.act = A_ATTACK; b.label = "跟随+攻击"; b.active = (g_d.mode == "attack");
+        static const int modeX[4] = {19, 47, 75, 103};
+        static const int modeAct[4] = {A_FOLLOW, A_ATTACK, A_HOLD, A_STOP};
+        static const char *modeLbl[4] = {"跟随", "跟随+攻击", "停留", "停手"};
+        static const char *modeKey[4] = {"follow", "attack", "hold", "stop"};
+        for (int i = 0; i < 4; ++i)
+        {
+            b = Button(); b.x = mx + modeX[i]; b.y = my + 324; b.w = 24; b.h = 24;
+            b.act = modeAct[i]; b.label = modeLbl[i];
+            b.active = (g_d.mode == modeKey[i]);
+            b.disabled = !active; // dead => disabled (grey); active => enabled
+            out.push_back(b);
+        }
+    }
+    // revive icon only when the current merc is dead (26x26 at local 214,323)
+    if (anyDead)
+    {
+        b = Button(); b.x = mx + 214; b.y = my + 323; b.w = 26; b.h = 26; b.act = A_REVIVE; b.label = "复活";
         out.push_back(b);
     }
+    // hire / replace button (data panel borrow: local 200,232,96,32) for unhired / other class
+    if (!isCur && !anyDead)
+    {
+        b = Button(); b.x = mx + 200; b.y = my + 232; b.w = 96; b.h = 32; b.act = A_HIRE; b.primary = true;
+        b.label = "雇佣";
+        out.push_back(b);
+    }
+    // native "完成" button hitbox (local 250,321,68,30) => A_CLOSE
+    b = Button(); b.x = mx + 250; b.y = my + 321; b.w = 68; b.h = 30; b.act = A_CLOSE; b.label = "完成";
+    out.push_back(b);
 }
 
 void BuildHospitalButtons(std::vector<Button> &out)
@@ -1079,160 +1596,404 @@ void BuildHospitalButtons(std::vector<Button> &out)
     out.push_back(b);
 }
 
+// ---------- compact reference-layout mercenary window (327x359) ----------
 void RenderClass()
 {
+#ifdef GM_DEV_BUILD
+    if (GmDevPanelVisible() || GmDevMapActive() || GmDevTeleportVisible()) return;
+#endif
     const int cls = (g_focusClass >= 1 && g_focusClass <= 4) ? g_focusClass : 1;
     const ClassUi &c = kClasses[cls];
     drt::RGB565View view;
     if (!DRT_GetView(&view) || !view.valid()) return;
     HDC hdc = DRT_GetGDI();
     if (!hdc) return;
+    EnsureFonts(view.height);
     GdiFlush();
     SetBkMode(hdc, TRANSPARENT);
     SetTextAlign(hdc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+    SetROP2(hdc, R2_COPYPEN);
     SelectClipRgn(hdc, NULL);
 
-    const COLORREF cText = RGB(240, 230, 208);
-    const COLORREF cMuted = RGB(184, 168, 140);
-    const COLORREF cGold = RGB(255, 220, 140);
-    const COLORREF cGreen = RGB(138, 214, 146);
-    const COLORREF cRed = RGB(236, 132, 116);
-    const int x = kCwX, y = kCwY, w = kCwW;
+    int mx, my; MercWinRect(mx, my);
+    const int x = mx, y = my;
+    // lead decision A': native windows are never moved.  MercWinRect uses the
+    // fixed safe top edge y=20 (below the top bar) and x=inv.x-8-327 (~625).
+    const bool isCur = g_d.have && g_d.cls == cls;
+    const bool anyDead = g_d.have && g_d.state == "dead";
+    const bool dead = isCur && anyDead;
+    const bool active = g_d.have && g_d.state == "active";
+    const SavedMerc *sv = isCur ? NULL : SavedOf(cls);
+    const int lvShown = isCur ? (g_d.lv > 0 ? g_d.lv : 1) : (sv ? ((sv->lv > 0) ? sv->lv : 1) : 1);
+    const int pmx = (int)g_pointMouse.x, pmy = (int)g_pointMouse.y;
+    const DWORD now = timeGetTime();
+    char buf[420];
 
-    OrigFrameL(hdc, view, x, y, w, kCwH, std::string("独酌·") + c.cn + " · 佣兵酒吧", cls);
-    // task-128: new original class portrait (idle d0 of gm_merc_<class>_idle.rgba)
-    GmDevMercVisual_DrawPortrait(cls, x + w - 186, y + 64, 168, 196, 1);
+    // ---- 1) native NewInventory.dat#0 shell (title band, left labels, 完成) ----
+    GdiFlush();
+    FieldTypeNomalPut(x, y, 0, 0, 0, INVENTORY_IMG);
+    GdiFlush();
 
-    // identity block
-    DrawMedallionL(hdc, view, x + 76, y + 108, 42, kEmblems[cls]);
-    TextFontL(hdc, view, x + 136, y + 72, std::string(c.cn) + "佣兵", cGold, g_fontTitle);
-    const SavedMerc *sv = SavedOf(cls);
+    // ---- 2) title: cover native "物 品" and draw carved "佣兵 Lv.N" ----
+    FillL(view, x + 96, y + 7, 146, 35, RGB(30, 24, 16));
+    FillL(view, x + 98, y + 9, 142, 31, RGB(56, 44, 30));
+    FillL(view, x + 98, y + 9, 142, 2, RGB(154, 126, 82));
+    FillL(view, x + 98, y + 38, 142, 2, RGB(34, 26, 18));
+    for (int px = x + 104; px < x + 236; px += 10) FillL(view, px, y + 36, 5, 2, RGB(42, 32, 20));
+    TitleRedRef(hdc, view, x + 110, y + 10, "佣兵");
+    snprintf(buf, sizeof(buf), "Lv.%d", lvShown);
+    ShadowTextRef(hdc, view, x + 168, y + 15, buf, RGB(246, 232, 198), g_fontNumS, RGB(14, 10, 7), 2, 2);
+
+    // ---- 3) 2001 key-art bust in the character pane (covers native art) ----
+    FillL(view, x + 118, y + 44, 196, 158, RGB(24, 19, 13));
+    FillL(view, x + 120, y + 46, 192, 154, RGB(156, 130, 84));
+    FillL(view, x + 122, y + 48, 188, 150, RGB(26, 21, 15));
+    if (!BlitBustRef(cls, x + 124, y + 50, 182, 146, 3, 20, 165, 164, dead ? 55 : 0))
     {
-        char ibuf[260];
-        if (g_d.have && g_d.cls == cls)
-            snprintf(ibuf, sizeof(ibuf), "职业定位：%s  ·  当前出战 Lv.%d", c.role, g_d.lv);
-        else if (sv)
-            snprintf(ibuf, sizeof(ibuf), "职业定位：%s  ·  已保存 Lv.%d（重雇恢复）", c.role, sv->lv);
-        else
-            snprintf(ibuf, sizeof(ibuf), "职业定位：%s  ·  初始 Lv.1", c.role);
-        TextFontL(hdc, view, x + 138, y + 106, ibuf, cText, g_fontBold);
+        FillL(view, x + 124, y + 50, 182, 146, RGB(46, 32, 24));
+        TextCenteredL(hdc, view, x + 124, y + 50, 182, 146, kEmblems[cls], kClsAccent2[cls], g_fontEmblem);
     }
-    TextFontL(hdc, view, x + 138, y + 128, "独酌酒吧 · 佣兵契约  ·  雇佣费用 0 金币", cMuted, g_fontSmall);
-    TextFontL(hdc, view, x + 36, y + 174, kBardesc[cls], cText, g_fontNormal);
-    DividerL(view, x + 34, y + 204, w - 68);
-
-    // skills
-    TextFontL(hdc, view, x + 36, y + 216, "职业特长", cGold, g_fontBold);
-    TextFontL(hdc, view, x + 138, y + 218, "Lv.20 已实装 · Lv.40 / 60 / 80 / 100 为后续开放", cMuted, g_fontSmall);
-    for (int i = 0; i < 5; ++i)
+    FillL(view, x + 124, y + 50, 182, 1, RGB(214, 186, 128));
+    FillL(view, x + 124, y + 195, 182, 1, RGB(70, 54, 34));
+    FillL(view, x + 124, y + 50, 1, 146, RGB(214, 186, 128));
+    FillL(view, x + 305, y + 50, 1, 146, RGB(70, 54, 34));
+    if (dead)
     {
-        char buf[300];
-        snprintf(buf, sizeof(buf), "Lv.%d   %s — %s", kSkillLv[i], c.skills[i], c.desc[i]);
-        const bool core = (i == 0);
-        TextFontL(hdc, view, x + 40, y + 248 + i * 26, buf, core ? cText : cMuted, core ? g_fontBold : g_fontNormal);
+        BoxL(view, x + 154, y + 92, 112, 36, RGB(98, 28, 22), RGB(244, 156, 128));
+        TextCenteredL(hdc, view, x + 154, y + 92, 112, 36, "阵亡", RGB(255, 222, 202), g_font16);
     }
-    DividerL(view, x + 34, y + 386, w - 68);
 
-    // current mercenary
-    TextFontL(hdc, view, x + 36, y + 394, "当前佣兵", cGold, g_fontBold);
-    char buf[400];
-    if (!g_d.have)
+    // ---- 4) left column: own inset panel + labels so the 39x38 reference
+    // slot frames never clip the native 特殊物品/头部/鞋子 labels ----
+    FillL(view, x + 16, y + 42, 100, 158, RGB(20, 16, 12));
+    FillL(view, x + 17, y + 43, 98, 156, RGB(140, 118, 78));
+    FillL(view, x + 18, y + 44, 96, 154, RGB(48, 40, 29));
+    FillL(view, x + 18, y + 44, 96, 2, RGB(84, 70, 46));
+    FillL(view, x + 18, y + 196, 96, 2, RGB(26, 20, 14));
+    TextCenteredL(hdc, view, x + 20, y + 48, 92, 16, "特殊物品", RGB(244, 230, 200), g_font13);
+    TextCenteredL(hdc, view, x + 25, y + 103, 39, 16, "头部", RGB(244, 230, 200), g_font13);
+    TextCenteredL(hdc, view, x + 70, y + 103, 39, 16, "鞋子", RGB(244, 230, 200), g_font13);
+    TextCenteredL(hdc, view, x + 20, y + 164, 92, 16, "重量", RGB(244, 230, 200), g_font13);
+
+    // ---- 4b) weight bar (own inset; gold fill only) ----
     {
-        TextFontL(hdc, view, x + 40, y + 420, "尚未雇佣佣兵。", cText, g_fontBold);
-        if (sv)
+        int wt = isCur ? g_d.wt : 0;
+        if (wt < 0) wt = 0;
+        if (wt > 100) wt = 100;
+        FillL(view, x + 20, y + 186, 92, 12, RGB(14, 11, 8));
+        FillL(view, x + 21, y + 187, 90, 10, RGB(120, 98, 62));
+        FillL(view, x + 23, y + 189, 86, 6, RGB(30, 24, 17));
+        if (wt > 0) FillL(view, x + 24, y + 190, 84 * wt / 100, 4, RGB(236, 196, 112));
+    }
+
+    // ---- 5) black data panel (covers native bag grid) ----
+    FillL(view, x + 10, y + 198, 306, 116, RGB(14, 12, 10));
+    FillL(view, x + 11, y + 199, 304, 114, RGB(148, 126, 86));
+    FillL(view, x + 13, y + 201, 300, 110, RGB(18, 16, 13));
+    FillL(view, x + 13, y + 201, 300, 1, RGB(54, 44, 30));
+    FillL(view, x + 13, y + 310, 300, 1, RGB(92, 78, 54));
+    FillL(view, x + 13, y + 201, 1, 110, RGB(54, 44, 30));
+    FillL(view, x + 312, y + 201, 1, 110, RGB(92, 78, 54));
+
+    int eqCount = 0;
+    for (int i = 0; i < 8; ++i) if (isCur && g_d.eq[i] > 0) ++eqCount;
+    const COLORREF cCream = RGB(244, 236, 214), cGold = RGB(250, 220, 150), cDim = RGB(182, 166, 136);
+    // Row 1: HP (left) + energy (right, current class only)
+    ShadowTextRef(hdc, view, x + 24, y + 208, "HP", cCream, g_font16);
+    if (isCur) snprintf(buf, sizeof(buf), "%d / %d", dead ? 0 : (g_d.hp < 0 ? 0 : g_d.hp), g_d.maxhp > 0 ? g_d.maxhp : 0);
+    else snprintf(buf, sizeof(buf), "— / —");
+    ShadowTextRef(hdc, view, x + 52, y + 204, buf, RGB(255, 248, 226), g_fontNumS, RGB(10, 8, 6), 2, 2);
+    int en = isCur ? g_d.energy : 0;
+    if (en < 0) en = 0;
+    if (en > 100) en = 100;
+    if (isCur)
+    {
+        snprintf(buf, sizeof(buf), "%s %d/100", kEnergyCn2[cls], en);
+        TextRightL(hdc, view, x + 302, y + 207, buf, dead ? RGB(150, 138, 124) : kClsEnergy2[cls], g_font13);
+        if (dead)
         {
-            TextFontL(hdc, view, x + 40, y + 444, "该职业已保存进度：" + SavedDetailText(*sv), cGold, g_fontBold);
-            TextFontL(hdc, view, x + 40, y + 466, "重雇将恢复此前等级/经验/技能/装备；站在酒吧附近点击下方「重新雇佣」即可。", cMuted, g_fontSmall);
-        }
-        else
-        {
-            TextFontL(hdc, view, x + 40, y + 444, "点击下方「雇佣」即可签约；站在酒吧附近才能雇佣成功。", cMuted, g_fontNormal);
-            const std::string other = SavedAllSummary();
-            if (!other.empty())
-                TextFontL(hdc, view, x + 40, y + 466, "已保存其他职业：" + other, cMuted, g_fontSmall);
-            else
-                TextFontL(hdc, view, x + 40, y + 466, "每名角色同时只能拥有 1 名佣兵；重雇旧职业将恢复其等级/经验/技能/装备。", cMuted, g_fontSmall);
+            BoxL(view, x + 168, y + 204, 58, 24, RGB(96, 28, 22), RGB(244, 156, 128));
+            TextCenteredL(hdc, view, x + 168, y + 204, 58, 24, "阵亡", RGB(255, 222, 202), g_font13);
         }
     }
     else
     {
-        const ClassUi &dc = kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1];
-        snprintf(buf, sizeof(buf), "%s佣兵  %s  ·  Lv.%d  ·  %s", dc.cn, g_d.name.c_str(), g_d.lv, StateCn(g_d.state));
-        TextFontL(hdc, view, x + 40, y + 420, buf, cGold, g_fontBold);
-        const int hpPct = g_d.maxhp > 0 ? g_d.hp * 100 / g_d.maxhp : 0;
-        BarL(view, x + 40, y + 448, 280, 12, hpPct, g_d.state == "dead" ? cRed : cGreen, RGB(44, 34, 26));
-        // task-156/170: HP + DEF/ATK in the player-facing window.  Prefer the
-        // server DETAIL values (df/atk include equipment); fall back to the old
-        // class+level formula only against an older server that omits them.
+        std::string st = sv ? ("已保存 Lv." + std::to_string(sv->lv)) : std::string("未雇佣");
+        TextRightL(hdc, view, x + 302, y + 207, st, cDim, g_font13);
+    }
+    // Row 2: DEF/ATK (left, server values incl. equipment) + class · equip (right)
+    if (isCur)
+    {
+        const int defShow = g_d.def > 0 ? g_d.def : MercDefFor(g_d.cls, g_d.lv);
+        if (g_d.atk > 0) snprintf(buf, sizeof(buf), "DEF %d  ·  ATK %d", defShow, g_d.atk);
+        else snprintf(buf, sizeof(buf), "DEF %d", defShow);
+        ShadowTextRef(hdc, view, x + 24, y + 232, buf, RGB(255, 248, 226), g_font16, RGB(10, 8, 6), 2, 2);
+        snprintf(buf, sizeof(buf), "%s · 装备 %d/8", c.cn, eqCount);
+        TextRightL(hdc, view, x + 302, y + 236, buf, cCream, g_font13);
+    }
+    else
+    {
+        ShadowTextRef(hdc, view, x + 24, y + 232, "DEF —", RGB(200, 188, 160), g_font16);
+    }
+
+    // Hover detection: skills / equipment slots / bag cell / buttons
+    int hoverSkill = MercSkillAt(pmx, pmy);
+    int hoverSlot = MercSlotAt(pmx, pmy);
+    if (hoverSlot >= 0)
+    {
+        const bool canHoverSlot = isCur; // only current merc window shows real slots
+        if (!canHoverSlot) hoverSlot = -1;
+    }
+
+    // ---- 6) 5 skill slots (34x34, x=64+41i, y=260 current / 270 other) ----
+    {
+        const int sky = y + MercSkillRowY();
+        for (int i = 0; i < 5; ++i)
+            DrawSkillSlotRef(hdc, view, x + 64 + 41 * i, sky, i, cls, lvShown, hoverSkill == i, dead);
+    }
+
+    // ---- 7) 8 equipment slots ----
+    const bool dragging = (g_dragFrom != 0) && g_dragMoved;
+    int legalMask = 0;
+    if (dragging && g_dragFrom == 1) legalMask = GmDevMercEquipSlotMaskForItem(g_dragItem);
+    else if (!dragging && g_selPage >= 0) legalMask = GmDevMercEquipSlotMaskForItem(g_selItem);
+    if (!isCur) legalMask = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        const MercRect &r = kMercSlotLocal[i];
+        int itemNo = isCur ? g_d.eq[i] : 0;
+        int st = 0;
+        if (isCur && dragging && g_dragFrom == 2 && g_dragSlot == i) st = 3;
+        else if (isCur && dragging && g_dragFrom == 1)
         {
-            const int defShow = g_d.def > 0 ? g_d.def : MercDefFor(g_d.cls, g_d.lv);
-            if (g_d.atk > 0)
-                snprintf(buf, sizeof(buf), "HP %d / %d  ·  DEF %d  ·  ATK %d  ·  重 %d", g_d.hp, g_d.maxhp, defShow, g_d.atk, g_d.wt);
-            else
-                snprintf(buf, sizeof(buf), "HP %d / %d  ·  DEF %d", g_d.hp, g_d.maxhp, defShow);
+            if (legalMask & (1 << i)) st = 1;
+            if (hoverSlot == i && !(legalMask & (1 << i))) st = 2;
         }
-        TextFontL(hdc, view, x + 332, y + 446, buf, cText, g_fontSmall);
-        if (g_d.have && g_d.cls == cls && g_d.state == "active")
+        else if (isCur && !dragging && g_selPage >= 0)
         {
-            TextFontL(hdc, view, x + 40, y + 470, "该职业佣兵已在身边待命，可在「跟随/停留/停手/跟随+攻击」间切换。", cGreen, g_fontSmall);
-            const std::string other = SavedAllSummary();
-            if (!other.empty())
-                TextFontL(hdc, view, x + 40, y + 490, "已保存其他职业：" + other + "（重雇自动恢复）", cMuted, g_fontSmall);
-            else
-                TextFontL(hdc, view, x + 40, y + 490, "切换其他职业会自动替换当前佣兵；旧佣兵进度完整保留，可随时重雇恢复。", cMuted, g_fontSmall);
+            if (legalMask & (1 << i)) st = 1;
+            if (hoverSlot == i && !(legalMask & (1 << i))) st = 2;
         }
-        else if (g_d.state == "dead")
+        else if (isCur && hoverSlot == i) st = 4;
+        DrawEquipSlotRef(hdc, view, x + r.x, y + r.y, r.w, r.h, i, itemNo, st);
+    }
+
+    // ---- 8) mode strip (current class) / short strip for other-class window ----
+    if (isCur)
+    {
+        FillL(view, x + 14, y + 320, 230, 31, RGB(18, 15, 11));
+        FillL(view, x + 14, y + 320, 230, 2, RGB(96, 78, 48));
+        FillL(view, x + 14, y + 349, 230, 2, RGB(44, 34, 22));
+        FillL(view, x + 14, y + 320, 1, 31, RGB(96, 78, 48));
+        FillL(view, x + 243, y + 320, 1, 31, RGB(44, 34, 22));
+        std::string mt;
+        if (anyDead) mt = "已阵亡";
+        else mt = std::string("模式：") + ModeCn(g_d.mode);
+        TextFontL(hdc, view, x + 132, y + 331, mt, anyDead ? RGB(196, 150, 132) : RGB(236, 220, 184), g_fontTiny);
+    }
+    else
+    {
+        FillL(view, x + 14, y + 320, 230, 31, RGB(18, 15, 11));
+        FillL(view, x + 14, y + 320, 230, 2, RGB(96, 78, 48));
+        FillL(view, x + 14, y + 349, 230, 2, RGB(44, 34, 22));
+        TextFontL(hdc, view, x + 28, y + 331, anyDead ? "当前佣兵阵亡 · 先复活" : (sv ? "已保存进度 · 点「雇佣」恢复" : "未雇佣 · 点「雇佣」签约"),
+                   RGB(222, 204, 164), g_fontTiny);
+    }
+
+    // ---- 9) draw all buttons from BuildClassButtons (single source of hit rects) ----
+    bool hoverRevive = false, hoverHire = false;
+    std::vector<Button> bs;
+    BuildClassButtons(bs);
+    for (size_t i = 0; i < bs.size(); ++i)
+    {
+        const Button &b = bs[i];
+        const bool hov = BtnHoverRef(b, pmx, pmy);
+        const bool pressed = (g_pressAct == b.act && now < g_pressUntil);
+        if (hov && b.act == A_REVIVE) hoverRevive = true;
+        if (hov && b.act == A_HIRE) hoverHire = true;
+        if (b.act == A_CLOSE)
         {
-            TextFontL(hdc, view, x + 40, y + 470, "佣兵已阵亡：请到医院（#79）复活；复活后即可切换其他职业。", cRed, g_fontSmall);
-            TextFontL(hdc, view, x + 40, y + 490, "阵亡期间不能自动替换；也可在 GM 面板解雇（档案保留）后再雇佣。", cMuted, g_fontSmall);
+            if (hov) { FillL(view, b.x - 1, b.y - 1, b.w + 2, 2, RGB(255, 232, 170)); FillL(view, b.x - 1, b.y + b.h - 1, b.w + 2, 2, RGB(255, 232, 170)); FillL(view, b.x - 1, b.y - 1, 2, b.h + 2, RGB(255, 232, 170)); FillL(view, b.x + b.w - 1, b.y - 1, 2, b.h + 2, RGB(255, 232, 170)); }
+            continue;
         }
-        else
+        int modeIcon = -1;
+        if (b.act == A_FOLLOW) modeIcon = 0;
+        else if (b.act == A_ATTACK) modeIcon = 1;
+        else if (b.act == A_HOLD) modeIcon = 2;
+        else if (b.act == A_STOP) modeIcon = 3;
+        if (b.act == A_REVIVE)
         {
-            snprintf(buf, sizeof(buf), "雇佣将自动替换当前佣兵（%s Lv.%d）；其等级/经验/技能/装备/HP 完整保留。",
-                     kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn, g_d.lv);
-            TextFontL(hdc, view, x + 40, y + 470, buf, cGold, g_fontSmall);
-            if (sv)
-                TextFontL(hdc, view, x + 40, y + 490, "该职业已保存 " + SavedDetailText(*sv) + "，重雇自动恢复。", cGreen, g_fontSmall);
-            else
-                TextFontL(hdc, view, x + 40, y + 490, "该职业尚未雇佣：将新建 Lv.1 佣兵；已保存的其他职业档案不受影响。", cMuted, g_fontSmall);
+            DrawButtonRef(hdc, view, b.x, b.y, b.w, b.h, "", false, false, hov, pressed, -1, true);
+            continue;
         }
-        if (g_d.have && g_d.state == "active")
+        if (b.act == A_HIRE)
         {
-            // task-136: header for the class-window mode control grid (right of the merc block)
-            TextFontL(hdc, view, x + 540, y + 394, "佣兵模式（默认：跟随+攻击）", cGold, g_fontBold);
+            std::string lbl;
+            if (g_d.have && sv) lbl = std::string("替换为") + c.cn;
+            else if (g_d.have) lbl = std::string("替换为") + c.cn;
+            else if (sv) lbl = std::string("雇佣 ") + c.cn + " Lv." + std::to_string(sv->lv);
+            else lbl = std::string("雇佣 ") + c.cn;
+            DrawButtonRef(hdc, view, b.x, b.y, b.w, b.h, lbl, true, false, hov, pressed, -1, false);
+            continue;
+        }
+        // mode buttons
+        const bool isActiveMode = b.active;
+        const bool disabled = b.disabled;
+        DrawButtonRef(hdc, view, b.x, b.y, b.w, b.h, "", isActiveMode, disabled, hov, pressed, modeIcon, false);
+        if (isActiveMode)
+        {
+            FillL(view, b.x + 2, b.y + b.h - 2, b.w - 4, 2, RGB(255, 214, 120));
         }
     }
 
-    // status + buttons
-    TextFontL(hdc, view, x + 36, y + 534, g_status.empty() ? "提示：点击「雇佣」签约；离酒吧太远会被婉拒。" : g_status, cGold, g_fontSmall);
-    // task-170: 8 clickable equipment slots (eq1..eq8, same order as
-    // kEqNames/DETAIL.eq).  Clicking an occupied slot sends "UNEQUIP slot=N";
-    // equipping is done from the native inventory with Shift+Right-click
-    // (GmDevMercEquipFromBag, called by Menu.cpp DoRButtonCheckOfMenu).
-    if (g_d.have)
+    // ---- 10) bag-cell highlights (native inventory at x=960) ----
+    if (SMenu[MN_ITEM].bActive)
     {
-        int eqCount = 0;
-        for (int i = 0; i < 8; ++i) if (g_d.eq[i] > 0) ++eqCount;
-        char ebuf[80];
-        for (int i = 0; i < 8; ++i)
+        const int invX = SMenu[MN_ITEM].x, invY = SMenu[MN_ITEM].y;
+        const int curPg = CurBagPage();
+        if (g_selPage >= 0 && g_selPage == curPg)
         {
-            const int ex = x + 36 + i * kEqChipW;
-            const int ey = y + 552;
-            const bool has = g_d.eq[i] > 0;
-            const bool canClick = has && g_d.state == "active";
-            BoxL(view, ex, ey, kEqChipW - 4, kEqChipH, has ? RGB(56, 46, 34) : RGB(40, 34, 28),
-                 canClick ? RGB(198, 160, 92) : RGB(92, 78, 56));
-            if (has) snprintf(ebuf, sizeof(ebuf), "%s#%d", kEqNames[i], g_d.eq[i]);
-            else snprintf(ebuf, sizeof(ebuf), "%s·空", kEqNames[i]);
-            TextFontL(hdc, view, ex + 6, ey + 3, ebuf, has ? (canClick ? cGold : cText) : cMuted, g_fontSmall);
+            const int bx = invX + 19 + 35 * g_selCol, by = invY + 210 + 35 * g_selRow;
+            FillL(view, bx - 2, by - 2, 36, 2, RGB(255, 232, 170)); FillL(view, bx - 2, by + 32, 36, 2, RGB(255, 232, 170));
+            FillL(view, bx - 2, by - 2, 2, 36, RGB(255, 232, 170)); FillL(view, bx + 32, by - 2, 2, 36, RGB(255, 232, 170));
         }
-        (void)eqCount;
+        if (dragging && g_dragFrom == 1 && g_dragPage == curPg)
+        {
+            const int bx = invX + 19 + 35 * g_dragCol, by = invY + 210 + 35 * g_dragRow;
+            FillL(view, bx - 2, by - 2, 36, 2, RGB(255, 214, 120)); FillL(view, bx - 2, by + 32, 36, 2, RGB(255, 214, 120));
+            FillL(view, bx - 2, by - 2, 2, 36, RGB(255, 214, 120)); FillL(view, bx + 32, by - 2, 2, 36, RGB(255, 214, 120));
+        }
+        if (dragging && g_dragFrom == 2)
+        {
+            for (int r2 = 0; r2 < 3; ++r2)
+                for (int c2 = 0; c2 < 8; ++c2)
+                {
+                    if (BagItemAt(curPg, r2, c2) != 0) continue;
+                    const int bx = invX + 19 + 35 * c2, by = invY + 210 + 35 * r2;
+                    FillL(view, bx - 1, by - 1, 34, 2, RGB(150, 236, 138)); FillL(view, bx - 1, by + 31, 34, 2, RGB(150, 236, 138));
+                    FillL(view, bx - 1, by - 1, 2, 34, RGB(150, 236, 138)); FillL(view, bx + 31, by - 1, 2, 34, RGB(150, 236, 138));
+                }
+            int bp, br, bc;
+            if (BagCellFromScreen(pmx, pmy, bp, br, bc) && BagItemAt(bp, br, bc) != 0)
+            {
+                const int bx = invX + 19 + 35 * bc, by = invY + 210 + 35 * br;
+                FillL(view, bx - 2, by - 2, 36, 2, RGB(255, 84, 66)); FillL(view, bx - 2, by + 32, 36, 2, RGB(255, 84, 66));
+                FillL(view, bx - 2, by - 2, 2, 36, RGB(255, 84, 66)); FillL(view, bx + 32, by - 2, 2, 36, RGB(255, 84, 66));
+            }
+        }
     }
-    std::vector<Button> bs;
-    BuildClassButtons(bs);
-    const DWORD now = timeGetTime();
-    for (size_t i = 0; i < bs.size(); ++i)
-        OrigButtonL(hdc, view, bs[i], g_hoverAct == bs[i].act, g_pressAct == bs[i].act && now < g_pressUntil);
+
+    // ---- 11) drag ghost at cursor ----
+    if (dragging)
+    {
+        const int gx = pmx - 28, gy = pmy - 34;
+        FillL(view, gx + 3, gy + 4, 38, 38, RGB(6, 5, 4));
+        FillL(view, gx, gy, 38, 38, RGB(198, 170, 112));
+        FillL(view, gx + 2, gy + 2, 34, 34, RGB(28, 23, 17));
+        GdiFlush();
+        PutItemIcon(pmx - 4, pmy - 10, g_dragItem);
+        GdiFlush();
+        // invalid target marker
+        bool bad = false;
+        if (g_dragFrom == 1)
+        {
+            int sl = MercSlotAt(pmx, pmy);
+            if (sl >= 0 && !(legalMask & (1 << sl))) bad = true;
+        }
+        else
+        {
+            int bp, br, bc;
+            if (BagCellFromScreen(pmx, pmy, bp, br, bc) && BagItemAt(bp, br, bc) != 0) bad = true;
+            else if (!InRect(pmx, pmy, SMenu[MN_ITEM].x, SMenu[MN_ITEM].y, 327, 359)) bad = true;
+        }
+        if (bad)
+        {
+            FillL(view, gx + 26, gy + 22, 16, 16, RGB(150, 34, 26));
+            LineRef(hdc, view, gx + 29, gy + 25, gx + 39, gy + 35, RGB(255, 236, 220), 2);
+            LineRef(hdc, view, gx + 39, gy + 25, gx + 29, gy + 35, RGB(255, 236, 220), 2);
+        }
+    }
+
+    // ---- 12) toast / tooltip card (below window, in world area) ----
+    {
+        std::string l1, l2;
+        bool show = false;
+        if (dragging)
+        {
+            if (g_dragFrom == 1)
+            {
+                char nm[80]; ItemNameStr(g_dragItem, nm, sizeof(nm));
+                const int sl = MercSlotAt(pmx, pmy);
+                if (sl >= 0)
+                {
+                    if (legalMask & (1 << sl)) { snprintf(buf, sizeof(buf), "%s → %s槽 · 松手装备给佣兵", nm, kEqNames[sl]); l1 = buf; }
+                    else { snprintf(buf, sizeof(buf), "× %s 不能放入「%s」槽（绿色为可放槽）", nm, kEqNames[sl]); l1 = buf; }
+                }
+                else { snprintf(buf, sizeof(buf), "拖到佣兵装备槽松手装备：%s", nm); l1 = buf; }
+                show = true;
+            }
+            else
+            {
+                int bp, br, bc; const int sl = g_dragSlot;
+                if (BagCellFromScreen(pmx, pmy, bp, br, bc))
+                {
+                    if (BagItemAt(bp, br, bc) == 0) { snprintf(buf, sizeof(buf), "松手卸下 %s → 背包空格", kEqNames[sl]); l1 = buf; }
+                    else { snprintf(buf, sizeof(buf), "× 该背包格已有物品，请拖到空格（空包格已亮绿框）"); l1 = buf; }
+                }
+                else { snprintf(buf, sizeof(buf), "拖到背包空格松手 = 卸下 %s（绿色格可放）", kEqNames[sl]); l1 = buf; }
+                show = true;
+            }
+        }
+        else if (hoverSkill >= 0)
+        {
+            const char *st = dead ? "阵亡 · 技能不可用" : (lvShown >= kSkillLv[hoverSkill] ? "已解锁" : "未解锁");
+            snprintf(buf, sizeof(buf), "Lv.%d  %s  ·  %s", kSkillLv[hoverSkill], c.skills[hoverSkill], st);
+            l1 = buf;
+            l2 = c.desc[hoverSkill];
+            show = true;
+        }
+        else if (hoverSlot >= 0 && isCur)
+        {
+            char nm[80]; const int ino = g_d.eq[hoverSlot];
+            if (ino > 0)
+            {
+                ItemNameStr(ino, nm, sizeof(nm));
+                snprintf(buf, sizeof(buf), "%s · %s（拖回背包卸下 / 拖新装备替换）", kEqNames[hoverSlot], nm);
+            }
+            else snprintf(buf, sizeof(buf), "%s槽 · 空（从右侧背包拖入装备）", kEqNames[hoverSlot]);
+            l1 = buf; show = true;
+        }
+        else if (hoverRevive)
+        {
+            l1 = "复活佣兵（仅阵亡时出现）";
+            l2 = "需在医院附近；也可找医院 NPC 治疗/复活（费用 0）";
+            show = true;
+        }
+        else if (hoverHire)
+        {
+            l1 = sv ? (std::string("雇佣 ") + c.cn + "（恢复已保存 Lv." + std::to_string(sv->lv) + "）") : (std::string("雇佣 ") + c.cn);
+            l2 = "需在对应酒吧 NPC 附近；已雇佣其他职业时会自动替换并归档旧进度";
+            show = true;
+        }
+        else
+        {
+            if (g_statusUntil != 0 && now > g_statusUntil) { g_status.clear(); g_statusUntil = 0; }
+            std::string st = g_status;
+            if (st.empty())
+            {
+                if (anyDead) st = "阵亡 · 请到医院复活";
+                else if (!isCur) st = sv ? "已保存进度 · 点击「雇佣」恢复" : "点击「雇佣」签约（需在酒吧附近）";
+                else st = "拖拽背包装备到槽位 · 悬停技能查看说明";
+            }
+            l1 = st; show = true;
+        }
+        if (show && !l1.empty())
+        {
+            const int tx = x + 32;
+            int ty = y + 368;
+            TipCardRef(hdc, view, tx, ty, l1, l2);
+        }
+    }
 }
 
 void RenderHospital()
@@ -1345,6 +2106,11 @@ void RenderHospital()
 // Layout (logical 1280x720): frame (12,124) 224x126; 2001 bust 80x94 at
 // (+8,+9); right column x=108 w=120: class+Lv / state badge, name, HP label+
 // bar, class energy label+bar; footer "点击头像打开佣兵菜单" + hover tooltip.
+// task-161 / task-169: compact left-lower HUD (152x42 @ 8,351; user red box).
+// 34x34 2001 key-art bust face crop + red HP bar + class-colour energy bar +
+// tiny "/merc help" (the ONLY text).  Dead: grey face + red X badge + empty red
+// HP bar + grey energy.  Hidden when not hired / merc window open / native
+// status-attribute window open / GM overlays.
 void RenderHud()
 {
     if (!HudVisible()) return;
@@ -1360,87 +2126,64 @@ void RenderHud()
     SelectClipRgn(hdc, NULL);
 
     const int cls = (g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1;
-    const ClassUi &c = kClasses[cls];
     const bool dead = (g_d.state == "dead");
-    // class accents: warrior steel+crimson, mage cold cyan-blue, priest ivory+
-    // pale gold, rogue black leather+ember.  HP is always green/amber/red.
-    static const COLORREF kAccent[5] = {RGB(160, 120, 60), RGB(196, 84, 60), RGB(82, 152, 214), RGB(226, 198, 122), RGB(220, 132, 62)};
-    static const COLORREF kEnergy[5] = {RGB(160, 120, 60), RGB(232, 126, 66), RGB(84, 152, 236), RGB(236, 208, 126), RGB(78, 202, 146)};
-    static const char *kEnergyName[5] = {"", "斗志", "法力", "圣力", "精力"};
-
-    // gold / lacquer frame in the same family as the original-style windows
-    FillL(view, kHudX + 4, kHudY + 5, kHudW, kHudH, RGB(4, 3, 2));                // drop shadow
-    FillL(view, kHudX, kHudY, kHudW, kHudH, RGB(146, 110, 58));                   // outer dark gold
-    FillL(view, kHudX + 1, kHudY + 1, kHudW - 2, kHudH - 2, RGB(210, 170, 96));   // gold line
-    FillL(view, kHudX + 2, kHudY + 2, kHudW - 4, kHudH - 4, RGB(44, 28, 20));     // dark rim
-    FillL(view, kHudX + 4, kHudY + 4, kHudW - 8, kHudH - 8, RGB(28, 21, 17));     // body
-    FillL(view, kHudX + 4, kHudY + 4, kHudW - 8, 3, RGB(96, 38, 28));             // top lacquer band
-    FillL(view, kHudX + 3, kHudY + 24, 2, kHudH - 50, kAccent[cls]);              // class accent strip
-    const COLORREF stud = RGB(224, 186, 110);
-    FillL(view, kHudX + 5, kHudY + 8, 4, 4, stud); FillL(view, kHudX + kHudW - 9, kHudY + 8, 4, 4, stud);
-    FillL(view, kHudX + 5, kHudY + kHudH - 12, 4, 4, stud); FillL(view, kHudX + kHudW - 9, kHudY + kHudH - 12, 4, 4, stud);
-
-    // 2001 key-art BUST portrait (gm_merc_<class>_bust.rgba, same asset as the
-    // class window; 4 distinct classes, never the legacy monster sprite).
     const bool hoverPort = HudPortraitHit((int)g_pointMouse.x, (int)g_pointMouse.y);
-    if (!GmDevMercVisual_DrawPortrait(cls, kHudPortX, kHudPortY, kHudPortW, kHudPortH, 1))
+    const int x = kHudX, y = kHudY, w = kHudW, h = kHudH;
+
+    // gold-bevelled compact plate (original red/gold HUD, no modern flat card)
+    FillL(view, x + 3, y + 4, w + 1, h + 1, RGB(6, 5, 4));
+    FillL(view, x, y, w, h, RGB(38, 30, 20));
+    FillL(view, x + 1, y + 1, w - 2, h - 2, RGB(146, 118, 72));
+    FillL(view, x + 1, y + 1, w - 2, 2, hoverPort ? RGB(255, 236, 180) : RGB(232, 204, 146));
+    FillL(view, x + 1, y + 1, 2, h - 2, hoverPort ? RGB(255, 236, 180) : RGB(212, 182, 122));
+    FillL(view, x + 1, y + h - 3, w - 2, 2, RGB(76, 58, 36));
+    FillL(view, x + w - 3, y + 1, 2, h - 2, RGB(76, 58, 36));
+    FillL(view, x + 3, y + 3, w - 6, h - 6, RGB(34, 27, 19));
+    FillL(view, x + 3, y + 3, w - 6, 1, RGB(20, 16, 12));
+    FillL(view, x + 3, y + h - 4, w - 6, 1, RGB(62, 50, 32));
+
+    // avatar well (red lacquer + gold frame) with 2001 key-art face crop
+    const int ax = kHudPortX, ay = kHudPortY, aw = kHudPortW, ah = kHudPortH;
+    FillL(view, ax - 2, ay - 2, aw + 4, ah + 4, hoverPort ? RGB(255, 232, 170) : RGB(196, 166, 108));
+    FillL(view, ax - 1, ay - 1, aw + 2, ah + 2, RGB(72, 28, 22));
+    FillL(view, ax - 1, ay - 1, aw + 2, 2, RGB(128, 56, 38));
+    if (!BlitBustRef(cls, ax, ay, aw, ah, 48, 30, 120, 102, dead ? 62 : 0))
     {
-        // rollback fallback when the bust raw files are absent: framed emblem
-        BoxL(view, kHudPortX, kHudPortY, kHudPortW, kHudPortH, RGB(46, 32, 24), RGB(150, 112, 60));
-        TextCenteredL(hdc, view, kHudPortX, kHudPortY, kHudPortW, kHudPortH, kEmblems[cls], kAccent[cls], g_fontEmblem);
+        FillL(view, ax, ay, aw, ah, RGB(58, 34, 24));
+        TextCenteredL(hdc, view, ax, ay, aw, ah, kEmblems[cls], kClsAccent2[cls], g_font16);
     }
-    // clear avatar hitbox: subtle gold frame normally, bright gold when hovered
-    const COLORREF pEdge = hoverPort ? RGB(255, 228, 150) : RGB(112, 84, 44);
-    FillL(view, kHudPortX - 2, kHudPortY - 2, kHudPortW + 4, 2, pEdge);
-    FillL(view, kHudPortX - 2, kHudPortY + kHudPortH, kHudPortW + 4, 2, pEdge);
-    FillL(view, kHudPortX - 2, kHudPortY - 2, 2, kHudPortH + 4, pEdge);
-    FillL(view, kHudPortX + kHudPortW, kHudPortY - 2, 2, kHudPortH + 4, pEdge);
+    // gem at avatar lower-right (class colour; grey when dead)
+    CircleL(view, ax + aw - 11, ay + ah - 11, 11, 11, dead ? RGB(104, 92, 78) : RGB(240, 156, 52), RGB(255, 226, 150));
+    FillL(view, ax + aw - 8, ay + ah - 9, 3, 3, dead ? RGB(150, 138, 120) : RGB(255, 238, 190));
+    if (dead)
+    {
+        // red lacquer X seal on the (grey) face
+        const int bx = ax + aw - 16, by = ay + 1;
+        CircleL(view, bx, by, 15, 15, RGB(126, 30, 24), RGB(252, 150, 124));
+        LineRef(hdc, view, bx + 4, by + 4, bx + 11, by + 11, RGB(255, 236, 220), 2);
+        LineRef(hdc, view, bx + 11, by + 4, bx + 4, by + 11, RGB(255, 236, 220), 2);
+    }
 
-    // ---- right column --------------------------------------------------
-    char buf[160];
-    snprintf(buf, sizeof(buf), "%s Lv.%d", c.cn, g_d.lv > 0 ? g_d.lv : 1);
-    TextFontL(hdc, view, kHudColX, kHudY + 9, buf, RGB(255, 220, 140), g_fontBold);
-    TextRightL(hdc, view, kHudColX + kHudColW, kHudY + 10, dead ? "阵亡" : "出战",
-               dead ? RGB(255, 118, 104) : RGB(152, 224, 158), g_fontSmall);
-    const std::string nm = FitTextA(hdc, g_fontSmall, g_d.name, (int)((long)kHudColW * view.width / 1280));
-    TextFontL(hdc, view, kHudColX, kHudY + 28, nm, RGB(196, 180, 154), g_fontSmall);
-
-    const int hp = dead ? 0 : (g_d.hp < 0 ? 0 : g_d.hp);
-    const int mx = g_d.maxhp > 0 ? g_d.maxhp : 0;
-    int hpPct = mx > 0 ? (hp * 100 + mx / 2) / mx : 0;
-    if (hpPct > 100) hpPct = 100;
-    snprintf(buf, sizeof(buf), "HP %d / %d", hp, mx);
-    TextFontL(hdc, view, kHudColX, kHudY + 46, buf, RGB(240, 230, 208), g_fontSmall);
-    snprintf(buf, sizeof(buf), "%d%%", hpPct);
-    TextRightL(hdc, view, kHudColX + kHudColW, kHudY + 46, buf,
-               dead ? RGB(255, 118, 104) : (hpPct <= 30 ? RGB(255, 196, 104) : RGB(176, 226, 178)), g_fontSmall);
-    const COLORREF hpFill = dead ? RGB(190, 70, 60) : (hpPct <= 30 ? RGB(232, 168, 72) : RGB(96, 198, 116));
-    HudBarL(view, kHudColX, kHudY + 62, kHudColW, 10, dead ? 0 : hpPct, hpFill, RGB(40, 30, 24));
-
-    // energy is the M1 0..100 class pool (server caps at 100, +5/s); label and
-    // colour differ per class.  No maxenergy field exists on the server.
+    // HP bar (red) + class energy bar (colour); thin, no numbers / names
+    int hpPct = 0;
+    if (!dead && g_d.maxhp > 0)
+    {
+        const int hp = g_d.hp < 0 ? 0 : g_d.hp;
+        hpPct = (hp * 100 + g_d.maxhp / 2) / g_d.maxhp;
+        if (hpPct > 100) hpPct = 100;
+    }
+    GaugeBarRef(view, kHudBarX, y + 5, kHudBarW, 9, dead ? 0 : hpPct,
+                dead ? RGB(150, 52, 42) : RGB(216, 64, 42));
     int en = g_d.energy;
     if (en < 0) en = 0;
     if (en > 100) en = 100;
-    snprintf(buf, sizeof(buf), "%s %d / 100", kEnergyName[cls], en);
-    TextFontL(hdc, view, kHudColX, kHudY + 78, buf, dead ? RGB(170, 150, 136) : RGB(226, 214, 192), g_fontSmall);
-    snprintf(buf, sizeof(buf), "%d%%", en);
-    TextRightL(hdc, view, kHudColX + kHudColW, kHudY + 78, buf, dead ? RGB(150, 136, 124) : kEnergy[cls], g_fontSmall);
-    HudBarL(view, kHudColX, kHudY + 94, kHudColW, 9, en, dead ? RGB(120, 96, 82) : kEnergy[cls], RGB(40, 30, 24));
+    GaugeBarRef(view, kHudBarX, y + 17, kHudBarW, 7, en, dead ? RGB(104, 92, 78) : kClsAccent2[cls]);
 
-    // footer + hover tooltip make the clickable avatar hitbox explicit
-    FillL(view, kHudX + 10, kHudY + 108, kHudW - 20, 1, RGB(104, 76, 42));
-    TextCenteredL(hdc, view, kHudX + 6, kHudY + 110, kHudW - 12, 16,
-        hoverPort ? "点击头像 · 打开佣兵菜单" : "点击头像打开佣兵菜单",
-        hoverPort ? RGB(255, 232, 170) : RGB(178, 160, 132), g_fontSmall);
-    if (hoverPort)
-    {
-        const int tw = 320, th = 26, tx = kHudX, ty = kHudY + kHudH + 6; // task-168: wider tooltip for 跟随+攻击
-        FillL(view, tx + 3, ty + 4, tw, th, RGB(4, 3, 2));
-        BoxL(view, tx, ty, tw, th, RGB(36, 28, 22), RGB(214, 174, 98));
-        TextFontL(hdc, view, tx + 10, ty + 6, "查看佣兵详情 · 切换：跟随 / 停留 / 停手 / 跟随+攻击", RGB(255, 232, 178), g_fontSmall);
-    }
+    // the ONLY text on the HUD
+    TextCenteredL(hdc, view, kHudBarX, y + 27, kHudBarW, 14, "/merc help",
+                  hoverPort ? RGB(255, 238, 188) : RGB(232, 214, 176), g_fontMini);
 }
+
 
 void Render()
 {
@@ -1673,7 +2416,7 @@ void GmDevMercHandleServerReply(const char *text, int length)
         if (g_visible && g_win == MW_GM) return;
         ParseDetailCompact(p.substr(2));
         if (g_visible && g_win != MW_GM && g_status.find("正在读取") == 0)
-            SetStatus(g_win == MW_CLASS ? "提示：点击「雇佣」签约；装备槽（底部）点已占用可卸下；背包装备 Shift+右键给佣兵。"
+            SetStatus(g_win == MW_CLASS ? ""
                                         : "点击下方按钮治疗或复活；Esc 或「关闭」返回游戏。");
         return;
     }
@@ -1687,6 +2430,8 @@ void GmDevMercHandleServerReply(const char *text, int length)
     {
         if (g_visible && g_win != MW_GM)
         {
+            g_statusUntil = 0;
+            g_equipReqUntil = 0; g_swallowUp = false;
             SetStatus("%s", p.substr(p.compare(0, 3, "OK ") == 0 ? 3 : 4).c_str());
             Refresh(false);
             RefreshPlayer(false);
@@ -1705,6 +2450,7 @@ void GmDevMercHandleServerReply(const char *text, int length)
 void GmDevMercOpen()
 {
     if (!Hero || !Hero->name[0]) return;
+    ResetMercInteraction(); g_statusUntil = 0;
     g_win = MW_GM;
     g_visible = true;
     g_confirmDismiss = false;
@@ -1730,6 +2476,7 @@ void GmDevMercOpenClass(int cls)
 {
     if (!Hero || !Hero->name[0]) return;
     if (cls < 1 || cls > 4) cls = 1;
+    ResetMercInteraction(); g_statusUntil = 0;
     g_focusClass = cls;
     g_win = MW_CLASS;
     g_visible = true;
@@ -1753,6 +2500,7 @@ void GmDevMercOpenClass(int cls)
 void GmDevMercOpenHospital()
 {
     if (!Hero || !Hero->name[0]) return;
+    ResetMercInteraction(); g_statusUntil = 0;
     g_win = MW_HOSPITAL;
     g_visible = true;
     g_confirmDismiss = false;
@@ -1769,6 +2517,8 @@ void GmDevMercOpenHospital()
 
 void GmDevMercClose()
 {
+    ResetMercInteraction();
+    g_statusUntil = 0;
     g_visible = false;
     g_win = MW_NONE;
     g_confirmDismiss = false;
@@ -1913,7 +2663,7 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
                 const bool open = inPort;
                 g_hudPress = false;
                 if (open && g_d.have && g_d.cls >= 1 && g_d.cls <= 4)
-                    GmDevMercOpenClass(g_d.cls); // existing player-facing merc window
+                    GmDevMercOpenClass(g_d.cls); // compact reference-layout merc window
                 return true;
             }
             return inHud;
@@ -1927,10 +2677,295 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
             return false;
         }
     }
-    if (g_win == MW_CLASS || g_win == MW_HOSPITAL)
+#ifdef GM_DEV_BUILD
+    // F9 / F10 / teleport overlays own the mouse & keys while shown.
+    if (g_win == MW_CLASS && (GmDevPanelVisible() || GmDevMapActive() || GmDevTeleportVisible())) return false;
+#endif
+    // ---- task-169/161: NON-MODAL compact mercenary window + bag drag/click ----
+    // Only the mercenary window rect and the native inventory bag cells (while
+    // the merc window is open) are consumed.  Right-clicks and every other click
+    // pass through to the native inventory / status / world; closing the window
+    // restores the native left-click pickup behaviour untouched.
+    if (g_win == MW_CLASS)
+    {
+        int mx, my;
+        MercWinRect(mx, my);
+        const bool inMerc = InRect(lx, ly, mx, my, kMercW, kMercH);
+        int bp = -1, br = -1, bc = -1;
+        const bool inBag = SMenu[MN_ITEM].bActive && BagCellFromScreen(lx, ly, bp, br, bc);
+        const DWORD now = timeGetTime();
+        switch (message)
+        {
+        case WM_MOUSEMOVE:
+        {
+            if (g_dragFrom != 0)
+            {
+                if (!g_dragMoved)
+                {
+                    const int dx = lx - g_dragDownX, dy = ly - g_dragDownY;
+                    if (dx > 5 || dx < -5 || dy > 5 || dy < -5) g_dragMoved = true;
+                }
+                g_hoverAct = 0;
+                return true;
+            }
+            if (g_slotPress >= 0)
+            {
+                const int dx = lx - g_slotPressX, dy = ly - g_slotPressY;
+                if (dx > 5 || dx < -5 || dy > 5 || dy < -5)
+                {
+                    const int i = g_slotPress;
+                    if (i >= 0 && i < 8 && g_d.eq[i] > 0 && g_d.have && g_d.state == "active")
+                    {
+                        g_dragFrom = 2; g_dragSlot = i; g_dragItem = g_d.eq[i];
+                        g_dragDownX = g_slotPressX; g_dragDownY = g_slotPressY; g_dragMoved = true;
+                    }
+                    g_slotPress = -1;
+                    g_hoverAct = 0;
+                    return true;
+                }
+            }
+            if (inMerc)
+            {
+                g_hoverAct = 0;
+                std::vector<Button> bs;
+                BuildClassButtons(bs);
+                for (size_t i = 0; i < bs.size(); ++i)
+                    if (BtnHoverRef(bs[i], lx, ly)) { g_hoverAct = bs[i].act; break; }
+                return true;
+            }
+            g_hoverAct = 0;
+            return false;
+        }
+        case WM_LBUTTONDOWN:
+        {
+            if (inMerc)
+            {
+                std::vector<Button> bs;
+                BuildClassButtons(bs);
+                for (size_t i = 0; i < bs.size(); ++i)
+                    if (BtnHoverRef(bs[i], lx, ly))
+                    {
+                        g_pressAct = bs[i].act;
+                        g_pressUntil = now + 1500;
+                        g_slotPress = -1;
+                        return true;
+                    }
+                const int sl = MercSlotAt(lx, ly);
+                if (sl >= 0)
+                {
+                    if (!(g_d.have && g_d.state == "active"))
+                    {
+                        SetStatus("佣兵未出战或已阵亡，无法更换装备。");
+                        g_statusUntil = now + 3000;
+                        return true;
+                    }
+                    if (g_selPage >= 0)
+                    {
+                        const int mask = GmDevMercEquipSlotMaskForItem(g_selItem);
+                        if (mask & (1 << sl))
+                        {
+                            if (now >= g_equipReqUntil)
+                            {
+                                if (GmDevMercEquipToSlot(g_selPage, g_selRow, g_selCol, sl + 1))
+                                { g_selPage = -1; g_selItem = 0; g_equipReqUntil = now + 1200; }
+                            }
+                        }
+                        else
+                        {
+                            SetStatus("该物品不能放入「%s」槽。", kEqNames[sl]);
+                            g_statusUntil = now + 3000;
+                        }
+                        return true;
+                    }
+                    if (g_d.eq[sl] > 0)
+                    {
+                        g_slotPress = sl; g_slotPressX = lx; g_slotPressY = ly;
+                        return true;
+                    }
+                    return true;
+                }
+                return true; // inside merc window: never leak to world
+            }
+            if (inBag)
+            {
+                const int itemNo = BagItemAt(bp, br, bc);
+                if (itemNo > 0)
+                {
+                    // consume LMB down so the native code does NOT pick the item
+                    // to HAND (SendMoveItem INV->HAND); our own drag/select state
+                    // sends EQUIP directly and only after the server accepts.
+                    g_dragFrom = 1; g_dragPage = bp; g_dragRow = br; g_dragCol = bc;
+                    g_dragItem = itemNo; g_dragDownX = lx; g_dragDownY = ly; g_dragMoved = false;
+                    g_dragSlot = -1; g_slotPress = -1;
+                    return true;
+                }
+                if (g_selPage >= 0) { g_selPage = -1; g_selItem = 0; return true; }
+                return false;
+            }
+            if (g_selPage >= 0) { g_selPage = -1; g_selItem = 0; } // click elsewhere cancels selection (pass through)
+            return false;
+        }
+        case WM_LBUTTONUP:
+        {
+            if (g_swallowUp)
+            {
+                // trailing up of a double-click: never leak it to the native code
+                g_swallowUp = false; g_dragFrom = 0; g_dragMoved = false; g_dragSlot = -1; g_slotPress = -1;
+                return true;
+            }
+            if (g_pressAct != A_NONE)
+            {
+                const int want = g_pressAct;
+                g_pressAct = 0;
+                bool hit = false;
+                if (inMerc)
+                {
+                    std::vector<Button> bs;
+                    BuildClassButtons(bs);
+                    for (size_t i = 0; i < bs.size(); ++i)
+                        if (!bs[i].disabled && bs[i].act == want && InRect(lx, ly, bs[i].x, bs[i].y, bs[i].w, bs[i].h))
+                        { hit = true; break; }
+                }
+                if (hit) OnAction(want);
+                return true;
+            }
+            if (g_dragFrom != 0)
+            {
+                const int from = g_dragFrom;
+                const bool moved = g_dragMoved;
+                if (from == 1)
+                {
+                    if (moved)
+                    {
+                        const int sl = MercSlotAt(lx, ly);
+                        const int mask = GmDevMercEquipSlotMaskForItem(g_dragItem);
+                        if (sl >= 0 && (mask & (1 << sl)))
+                        {
+                            if (now >= g_equipReqUntil)
+                            {
+                                if (GmDevMercEquipToSlot(g_dragPage, g_dragRow, g_dragCol, sl + 1))
+                                { g_selPage = -1; g_selItem = 0; g_equipReqUntil = now + 1200; }
+                            }
+                        }
+                        else if (sl >= 0)
+                        {
+                            SetStatus("该物品不能放入「%s」槽。", kEqNames[sl]);
+                            g_statusUntil = now + 3000;
+                        }
+                        // dropped on empty bag / world / outside: cancel silently
+                    }
+                    else
+                    {
+                        // simple click on a bag item = select for click-to-slot
+                        if (g_selPage == g_dragPage && g_selRow == g_dragRow && g_selCol == g_dragCol)
+                        { g_selPage = -1; g_selItem = 0; }
+                        else
+                        {
+                            g_selPage = g_dragPage; g_selRow = g_dragRow; g_selCol = g_dragCol; g_selItem = g_dragItem;
+                            SetStatus("已选中物品：点击绿色佣兵槽装备，或直接拖到槽位。");
+                            g_statusUntil = now + 3000;
+                        }
+                    }
+                    g_dragFrom = 0; g_dragMoved = false; g_dragSlot = -1;
+                    return true;
+                }
+                if (from == 2)
+                {
+                    int sp = -1, sr = -1, sc = -1;
+                    if (moved && BagCellFromScreen(lx, ly, sp, sr, sc))
+                    {
+                        if (BagItemAt(sp, sr, sc) == 0)
+                        {
+                            if (now >= g_equipReqUntil)
+                            {
+                                if (GmDevMercUnequipToBag(g_dragSlot + 1, sp, sr, sc)) g_equipReqUntil = now + 1200;
+                            }
+                        }
+                        else
+                        {
+                            SetStatus("该背包格已有物品，请拖到空格（空包格已亮绿框）。");
+                            g_statusUntil = now + 3000;
+                        }
+                    }
+                    g_dragFrom = 0; g_dragMoved = false; g_dragSlot = -1;
+                    return true;
+                }
+                g_dragFrom = 0; g_dragMoved = false; g_dragSlot = -1;
+                return true;
+            }
+            if (g_slotPress >= 0)
+            {
+                const int sl = g_slotPress;
+                g_slotPress = -1;
+                if (g_d.have && g_d.state == "active" && sl >= 0 && sl < 8 && g_d.eq[sl] > 0)
+                {
+                    if (now >= g_equipReqUntil) { GmDevMercUnequipSlot(sl + 1, CurBagPage()); g_equipReqUntil = now + 1200; }
+                }
+                return true;
+            }
+            return inMerc;
+        }
+        case WM_LBUTTONDBLCLK:
+        {
+            if (inMerc)
+            {
+                const int sl = MercSlotAt(lx, ly);
+                if (sl >= 0 && g_d.have && g_d.state == "active" && g_d.eq[sl] > 0)
+                {
+                    // first click's UNEQUIP is already in flight; ignore duplicate
+                    if (now >= g_equipReqUntil) { GmDevMercUnequipSlot(sl + 1, CurBagPage()); g_equipReqUntil = now + 1200; }
+                    return true;
+                }
+                return true; // buttons: click already handled on down/up
+            }
+            if (inBag)
+            {
+                const int itemNo = BagItemAt(bp, br, bc);
+                if (itemNo > 0)
+                {
+                    // double-click a bag equipment item: auto-pick the first legal
+                    // empty slot (accessories eq7->eq8->eq7 replace; server rule)
+                    if (now >= g_equipReqUntil)
+                    {
+                        GmDevMercEquipFromBag(bp, br, bc);
+                        g_equipReqUntil = now + 1200;
+                    }
+                    g_selPage = -1; g_selItem = 0; g_dragFrom = 0; g_dragMoved = false;
+                    g_swallowUp = true;
+                    return true;
+                }
+            }
+            return false;
+        }
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONUP:
+        case WM_RBUTTONDBLCLK:
+        {
+            // Shift+Right-click outside the merc window remains the third equip
+            // entry (task-170 helper in Menu.cpp): always pass it to the native
+            // handler, even when a bag item is selected.
+            if (!inMerc && (GetKeyState(VK_SHIFT) & 0x8000) != 0)
+            {
+                g_selPage = -1; g_selItem = 0;
+                return false;
+            }
+            if (g_dragFrom != 0 || g_selPage >= 0 || g_slotPress >= 0)
+            {
+                if (message == WM_RBUTTONDOWN) ResetMercInteraction();
+                return true;
+            }
+            // right-click inside the merc window is consumed; outside passes to
+            // the native inventory (unmodified right-click / task-170 Shift+right)
+            return inMerc;
+        }
+        default:
+            return false;
+        }
+    }
+    if (g_win == MW_HOSPITAL)
     {
         std::vector<Button> bs;
-        if (g_win == MW_CLASS) BuildClassButtons(bs); else BuildHospitalButtons(bs);
+        BuildHospitalButtons(bs);
         switch (message)
         {
         case WM_MOUSEMOVE:
@@ -1943,21 +2978,6 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
         }
         case WM_LBUTTONDOWN:
         {
-            // task-170: click an occupied equipment chip in the player-facing
-            // merc window => UNEQUIP slot=N over the normal player protocol.
-            if (g_win == MW_CLASS && g_d.have && g_d.state == "active")
-            {
-                const int es = ClassEquipSlotHit(lx, ly);
-                if (es >= 0 && g_d.eq[es] > 0)
-                {
-                    char cmd[48];
-                    snprintf(cmd, sizeof(cmd), "UNEQUIP slot=%d", es + 1);
-                    SetStatus("正在卸下佣兵%s…", kEqNames[es]);
-                    SendMercProtocol(cmd);
-                    g_pressAct = 0;
-                    return true;
-                }
-            }
             int act = 0;
             for (size_t i = 0; i < bs.size(); ++i)
                 if (!bs[i].disabled && InRect(lx, ly, bs[i].x, bs[i].y, bs[i].w, bs[i].h))
@@ -1990,6 +3010,7 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
             return false;
         }
     }
+    // ---- GM three-in-one panel (MW_GM): unchanged modal debug panel ----
     switch (message)
     {
     case WM_MOUSEMOVE:
@@ -1998,8 +3019,6 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
     {
         if (InRect(lx, ly, kPX, kPY, kPW, kPH))
         {
-            // task-170: GM panel equipment slots: click an occupied slot => admin
-            // UNEQUIP (same core routine as the player protocol).
             if (g_d.have && g_d.state == "active")
             {
                 const int es = GmPanelEquipSlotHit(lx, ly);
@@ -2010,7 +3029,6 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
                     return true;
                 }
             }
-            // class cards
             for (int i = 1; i <= 4; ++i)
             {
                 const int y = kCardY0 + (i - 1) * kCardStep;
@@ -2056,8 +3074,17 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
 bool GmDevMercOnKeyDown(WPARAM wParam, LPARAM lParam)
 {
     if (!g_visible) return false;
+#ifdef GM_DEV_BUILD
+    if (GmDevPanelVisible() || GmDevMapActive() || GmDevTeleportVisible()) return false;
+#endif
     if (wParam == VK_ESCAPE && (lParam & (1L << 30)) == 0)
     {
+        if (g_win == MW_CLASS && (g_dragFrom != 0 || g_selPage >= 0 || g_slotPress >= 0))
+        {
+            ResetMercInteraction();
+            g_pressAct = 0;
+            return true; // first Esc cancels drag / selection, second closes
+        }
         GmDevMercClose();
         return true;
     }
