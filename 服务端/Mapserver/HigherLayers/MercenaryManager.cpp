@@ -1001,15 +1001,24 @@ bool MercEquipFromBag(int cn, OwnerState &st, int p1, int p2, int p3, int reqSlo
     {
         reason = "bad_bag_pos"; msg = "背包位置无效。"; return false;
     }
-    if (reqSlot < -1 || reqSlot > 7)
+    // The protocol/admin/chat wire slot is 1-based (1=eq1 ... 8=eq8, -1=auto);
+    // MercenaryEquipPolicy and row.eq[] use 0-based indices.  Convert ONCE here
+    // so an explicit "slot=4" really targets eq4 (armor), not eq5.  The same
+    // conversion is done in MercEquipUnequip below.
+    int reqIndex = -1;
+    if (reqSlot != -1)
     {
-        reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false;
+        if (!MercenaryEquipPolicy::ValidWireSlot(reqSlot))
+        {
+            reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false;
+        }
+        reqIndex = MercenaryEquipPolicy::WireToIndex(reqSlot);
     }
     ItemAttr src = ch->inv[p1][p2][p3];
     int wearSlot = -1;
     if (!MercEquipValidateItem(src, st.row, wearSlot, reason, msg)) return false;
     int slot = -1;
-    if (!MercenaryEquipPolicy::ResolveTargetSlot(wearSlot, reqSlot, st.row.eq[6] != 0, st.row.eq[7] != 0, slot))
+    if (!MercenaryEquipPolicy::ResolveTargetSlot(wearSlot, reqIndex, st.row.eq[6] != 0, st.row.eq[7] != 0, slot))
     {
         reason = "slot_mismatch";
         if (MercenaryEquipPolicy::IsAccessoryWear(ItemUnit(src.item_no) ? ItemUnit(src.item_no)->GetWearAble() : -1))
@@ -1106,14 +1115,14 @@ bool MercEquipFromBag(int cn, OwnerState &st, int p1, int p2, int p3, int reqSlo
     msg = buf;
     reason = "ok";
     Log("equip owner=%s via=%s bag=%d,%d,%d item=%d slot=%d old=%d hp=%d/%d def=%d atk=%d wt=%d",
-        st.ownerName.c_str(), via.c_str(), p1, p2, p3, (int)src.item_no, slot, oldRow.eq[slot],
+        st.ownerName.c_str(), via.c_str(), p1, p2, p3, (int)src.item_no, slot + 1, oldRow.eq[slot],
         st.row.hp, newMax, MercEquipDefenceFor(st.row), MercEquipAttackFor(st.row), MercEquipWeight(st.row));
     return true;
 }
 
 // Core: merc slot -> first free bag cell (optional page preference).  Refuses
 // when the whole 72-cell inventory is full, leaving everything untouched.
-bool MercEquipUnequip(int cn, OwnerState &st, int slot, int preferPage,
+bool MercEquipUnequip(int cn, OwnerState &st, int wireSlot, int preferPage,
                       int targetP1, int targetP2, int targetP3,
                       const std::string &via, std::string &msg, std::string &reason)
 {
@@ -1126,7 +1135,9 @@ bool MercEquipUnequip(int cn, OwnerState &st, int slot, int preferPage,
         msg = (st.row.exists && st.row.state == MERC_STATE_DEAD) ? "佣兵已阵亡，请先复活再换装备。" : "当前没有可操作的存活佣兵。";
         return false;
     }
-    if (slot < 0 || slot > 7) { reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false; }
+    // Wire slot is 1-based (1=eq1 ... 8=eq8); row.eq[] index is 0-based.
+    if (!MercenaryEquipPolicy::ValidWireSlot(wireSlot)) { reason = "bad_slot"; msg = "装备槽位无效（应为 1..8）。"; return false; }
+    const int slot = MercenaryEquipPolicy::WireToIndex(wireSlot);
     const int oldId = st.row.eq[slot];
     if (oldId <= 0) { reason = "empty_slot"; msg = std::string("佣兵「") + kMercEquipSlotNames[slot] + "」槽没有装备。"; return false; }
     ItemAttr back;
@@ -1215,7 +1226,7 @@ bool MercEquipUnequip(int cn, OwnerState &st, int slot, int preferPage,
     msg = buf;
     reason = "ok";
     Log("unequip owner=%s via=%s slot=%d item=%d bag=%d,%d,%d hp=%d/%d def=%d atk=%d wt=%d",
-        st.ownerName.c_str(), via.c_str(), slot, oldId, bp1, bp2, bp3,
+        st.ownerName.c_str(), via.c_str(), slot + 1, oldId, bp1, bp2, bp3,
         st.row.hp, newMax, MercEquipDefenceFor(st.row), MercEquipAttackFor(st.row), MercEquipWeight(st.row));
     return true;
 }

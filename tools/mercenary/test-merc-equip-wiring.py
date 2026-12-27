@@ -121,9 +121,9 @@ def main():
           "GetNeed3Lv()" in v and "GetClassWarriorAble()" in v and "GetClassWizardAble()" in v and
           "GetClassClericAble()" in v and "GetClassThiefAble()" in v,
           "W26", "validate: immovable/quest flags, Need3_lv level, per-merc-class able checks")
-    check("if (reqSlot < -1 || reqSlot > 7)" in e and
+    check("MercenaryEquipPolicy::ValidWireSlot(reqSlot)" in e and
           "if (p1 < 0 || p1 > 2 || p2 < 0 || p2 > 2 || p3 < 0 || p3 > 7)" in e,
-          "W27", "bag cell p1 0..2, p2 0..2, p3 0..7 validated server-side")
+          "W27", "bag cell p1 0..2, p2 0..2, p3 0..7 + wire slot 1..8 validated server-side")
     check("c.inventory=0x" in mgr and "m.eq1=%d" in mgr and "m.hp=%d" in mgr and "m.updated_at=NOW()" in mgr,
           "W28", "single multi-table UPDATE writes mercenary eq1..eq8+hp+updated_at AND chr_info.inventory")
     check("WHERE m.owner_name='%s' AND m.merc_class=%d AND m.state IN (1,2) AND c.name='%s'" in mgr,
@@ -177,6 +177,28 @@ def main():
     hr = body(merc, "void GmDevMercHandleServerReply(", 3500)
     check('p.compare(0, 3, "OK ") == 0 || p.compare(0, 4, "ERR ") == 0' in hr and "Refresh(false);" in hr and "RefreshPlayer(false);" in hr,
           "W47", "OK/ERR reply refreshes merc DETAIL + player while the window is open")
+
+    # 9. task-170 hotfix (after shared E2E): protocol wire slot is 1..8, while
+    #    row.eq[] / MercenaryEquipPolicy indices are 0-based.  Both cores must
+    #    convert at the boundary exactly once (wire 4 => eq4/armor, not eq5).
+    fb = body(mgr, "bool MercEquipFromBag(", 7000)
+    uq = body(mgr, "bool MercEquipUnequip(", 8000)
+    check("MercenaryEquipPolicy::ValidWireSlot(reqSlot)" in fb and
+          "MercenaryEquipPolicy::WireToIndex(reqSlot)" in fb and
+          "ResolveTargetSlot(wearSlot, reqIndex," in fb and
+          "ResolveTargetSlot(wearSlot, reqSlot," not in fb,
+          "W48", "EQUIP converts wire slot 1..8 -> 0-based reqIndex before ResolveTargetSlot (-1 auto kept; slot=0 rejected)")
+    check("bool MercEquipUnequip(int cn, OwnerState &st, int wireSlot," in mgr and
+          "MercenaryEquipPolicy::ValidWireSlot(wireSlot)" in uq and
+          "const int slot = MercenaryEquipPolicy::WireToIndex(wireSlot);" in uq and
+          "const int oldId = st.row.eq[slot];" in uq and "st.row.eq[slot] = 0;" in uq,
+          "W49", "UNEQUIP converts wire slot 1..8 -> 0-based eq index (wire 4 => eq[3] armor; wire 8 => eq[7])")
+    ph = read("服务端/Library/Shared/MercenaryEquipPolicy.h")
+    check("inline bool ValidWireSlot(int slot1) { return slot1 >= 1 && slot1 <= 8; }" in ph and
+          "inline int WireToIndex(int slot1) { return slot1 - 1; }" in ph,
+          "W50", "shared policy exposes 1-based ValidWireSlot + WireToIndex")
+    check("slot=1..8" in mgr or "1..8" in mgr,
+          "W51", "protocol/docs use 1..8 wire slot; server core converts before indexing")
 
     print("\nMercenaryEquip wiring test: %d passed, %d failed" % (PASS, FAIL))
     if FAIL:

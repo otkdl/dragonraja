@@ -70,7 +70,8 @@ inline bool IsTransferableItemType(int type)
 
 // Choose the destination slot for a validated item.
 //   wearSlot      canonical slot from SlotForWear(wear), -1 if not wearable.
-//   reqSlot       explicit 0-based slot from the request, or -1 for auto.
+//   reqSlot       explicit 0-based target index (wire slot 1..8 converted via
+//                 WireToIndex by the caller), or -1 for auto.
 //   eq7Occupied / eq8Occupied  current mercenary slot state.
 // Auto rule: accessories take the first empty accessory slot, and replace
 // Accessory1 (eq7) when both are occupied (the old item is swapped back into
