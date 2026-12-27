@@ -1087,9 +1087,9 @@ const char *kEquipCh2[8] = {"武", "副", "头", "甲", "链", "鞋", "饰", "�
 struct MercRect { int x, y, w, h; };
 const MercRect kMercSlotLocal[8] = {
     {152, 56, 34, 34},   // eq1 weapon (on-body top-left)
-    {264, 56, 34, 34},   // eq2 offhand (on-body top-right)
+    {254, 156, 36, 36},  // eq2 offhand/shield (bottom-right round shield position, per reference)
     {25, 121, 39, 38},   // eq3 head (left column)
-    {254, 156, 36, 36},  // eq4 armor (on-body bottom-right)
+    {264, 56, 34, 34},   // eq4 armor (on-body top-right, per reference)
     {196, 148, 34, 34},  // eq5 necklace (on-body chest)
     {70, 121, 39, 38},   // eq6 shoes (left column)
     {28, 65, 39, 38},    // eq7 accessory1 (special item left)

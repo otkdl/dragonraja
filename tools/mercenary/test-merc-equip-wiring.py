@@ -207,6 +207,16 @@ def main():
           "W50", "shared policy exposes 1-based ValidWireSlot + WireToIndex")
     check("slot=1..8" in mgr or "1..8" in mgr,
           "W51", "protocol/docs use 1..8 wire slot; server core converts before indexing")
+    # task-171 user feedback: in the reference layout the round bottom-right
+    # on-body slot is the SHIELD (eq2 offhand) and the top-right slot is the
+    # ARMOR (eq4).  The data/wire mapping is unchanged; only the UI rects swap.
+    sl = merc[merc.index("const MercRect kMercSlotLocal[8]"):]
+    sl = sl[:sl.index("};")]
+    check("{254, 156, 36, 36},  // eq2 offhand/shield" in sl and
+          "{264, 56, 34, 34},   // eq4 armor" in sl and
+          sl.index("{254, 156, 36, 36}") < sl.index("{264, 56, 34, 34}") and
+          "const char *kEquipCh2[8] = {\"武\", \"副\", \"头\", \"甲\"" in merc,
+          "W52", "UI: eq2 offhand/shield = bottom-right slot, eq4 armor = top-right slot; wire/data mapping unchanged")
 
     print("\nMercenaryEquip wiring test: %d passed, %d failed" % (PASS, FAIL))
     if FAIL:
