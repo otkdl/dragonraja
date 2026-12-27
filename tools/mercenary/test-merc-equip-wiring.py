@@ -144,7 +144,7 @@ def main():
     det = body(mgr, "std::string PlayerDetailText(", 3000)
     check('";df="' in det and '";atk="' in det and '";wt="' in det, "W35", "compact DETAIL emits df/atk/wt")
     check("MercEquipDefenceBonus" in body(mgr, "int MercEquipDefenceFor(", 500) or
-          "MercEquipDefenceBonus(row)" in body(mgr, "int MercEquipDefenceFor(", 500), "W36", "DEF = base + sum GetDefense_power()")
+          "MercEquipDefenceBonus(row)" in body(mgr, "int MercEquipDefenceFor(", 500), "W36", "DEF = base + sum GetAR_or_DH() (armor AC, same as player CalcNewAc)")
     check("MercEquipAttackTotal(st->row)" in body(mgr, "int MercenaryGetAttackPower(", 1200) and
           "MercEquipAttackRandom(st->row)" in body(mgr, "int MercenaryGetAttackPower(", 1200),
           "W37", "mercenary attack power adds equipment damage total/random")

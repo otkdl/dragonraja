@@ -634,8 +634,9 @@ int MercEquipSlotForWear(int wear)
 }
 
 // Item stat helpers.  The player equip path (OP_Inv.cpp EquipItemCalcAttackPower)
-// stores damage as total*10000 + random and adds GetDefense_power()/GetPlusLife()
-// to the character; the mercenary hooks use the same item fields.
+// stores damage as total*10000 + random, CalcNewAc() sums GetAR_or_DH() (armor
+// AC) and CalcNewHealth() sums GetPlusLife().  The mercenary hooks use the same
+// item fields: attack = Damage total/random, DEF = AR_or_DH, HP max = PlusLife.
 struct MercEquipDamage { int total; int random; };
 
 MercEquipDamage MercEquipDamageOf(CItem *t)
@@ -655,7 +656,11 @@ int MercEquipDefenceBonus(const MercRow &row)
     {
         if (row.eq[i] <= 0) continue;
         CItem *t = ItemUnit(row.eq[i]);
-        if (t) sum += t->GetDefense_power();
+        // task-170 fix: the player defense formula CCharInfo::CalcNewAc() sums
+        // GetAR_or_DH() over equip[0..7].  GetDefense_power() is the mount/shoe
+        // movement term (CharInfo.cpp GetMovePower) and is 0 for normal armor,
+        // so it must NOT be used for DEF.
+        if (t) sum += t->GetAR_or_DH();
     }
     return sum;
 }
@@ -2798,7 +2803,7 @@ int MercenaryGetDefenceValue(const void *character)
     const CHARLIST *n = (const CHARLIST *)character;
     OwnerState *st = FindStateByNpc(n->GetServerID());
     if (!st) return 2;
-    // task-170: base (2 + level + class bonus) + sum of GetDefense_power().
+    // task-170: base (2 + level + class bonus) + sum of GetAR_or_DH() (armor AC).
     return MercEquipDefenceFor(st->row);
 }
 
