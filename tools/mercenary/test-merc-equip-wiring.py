@@ -207,16 +207,34 @@ def main():
           "W50", "shared policy exposes 1-based ValidWireSlot + WireToIndex")
     check("slot=1..8" in mgr or "1..8" in mgr,
           "W51", "protocol/docs use 1..8 wire slot; server core converts before indexing")
-    # task-171 user feedback: in the reference layout the round bottom-right
-    # on-body slot is the SHIELD (eq2 offhand) and the top-right slot is the
-    # ARMOR (eq4).  The data/wire mapping is unchanged; only the UI rects swap.
+    # task-173 user requirement: the mercenary equipment slots must mirror the
+    # player's native layout -- right four = main-hand weapon (top-left), head
+    # (top-right), body (middle), offhand/shield (bottom-right); left column =
+    # accessory x2, necklace, shoes.  Data/wire mapping (eq1..eq8) is unchanged.
     sl = merc[merc.index("const MercRect kMercSlotLocal[8]"):]
     sl = sl[:sl.index("};")]
-    check("{254, 156, 36, 36},  // eq2 offhand/shield" in sl and
-          "{264, 56, 34, 34},   // eq4 armor" in sl and
-          sl.index("{254, 156, 36, 36}") < sl.index("{264, 56, 34, 34}") and
-          "const char *kEquipCh2[8] = {\"武\", \"副\", \"头\", \"甲\"" in merc,
-          "W52", "UI: eq2 offhand/shield = bottom-right slot, eq4 armor = top-right slot; wire/data mapping unchanged")
+    check("eq1 main-hand weapon" in sl and "eq2 offhand/shield" in sl and "eq3 head/helmet" in sl and
+          "eq4 body/armor" in sl and "eq5 necklace" in sl and "eq6 shoes" in sl and
+          "eq7 accessory1" in sl and "eq8 accessory2" in sl and
+          sl.index("eq1 main-hand") < sl.index("eq2 offhand") < sl.index("eq3 head") <
+          sl.index("eq4 body") < sl.index("eq5 necklace") < sl.index("eq6 shoes") <
+          sl.index("eq7 accessory1") < sl.index("eq8 accessory2") and
+          "{152, 56, 34, 34}" in sl and "{254, 156, 36, 36}" in sl and
+          "{264, 56, 34, 34}" in sl and "{196, 148, 34, 34}" in sl and
+          "{25, 121, 39, 38}" in sl and "{70, 121, 39, 38}" in sl and
+          "const char *kEquipCh2[8] = {\"主手\", \"副手\", \"头\", \"身\", \"项链\", \"鞋\", \"饰\", \"饰\"}" in merc and
+          "const char *kEqNames[8] = {\"主手\", \"副手\", \"头\", \"身\", \"项链\", \"鞋\", \"饰品1\", \"饰品2\"}" in merc,
+          "W52", "UI: right four = main-hand/top-left, head/top-right, body/middle, offhand/bottom-right; left = acc x2, necklace, shoes; labels 主手/副手/头/身/项链/鞋")
+    # task-173: local class-limitation UI check uses the same CItem flags as the
+    # server (Warrior / Wizard / Cleric / Thief); server remains authoritative.
+    mc = body(merc, "bool MercItemClassAllowed(int cls, int itemNo)", 900)
+    check("GetClassWarriorAble()" in mc and "GetClassWizardAble()" in mc and
+          "GetClassClericAble()" in mc and "GetClassThiefAble()" in mc,
+          "W53", "client class-limit helper reads CItem Warrior/Wizard/Cleric/Thief flags")
+    check("MercItemClassAllowed(g_d.cls, g_selItem)" in b and "MercItemClassAllowed(g_d.cls, g_dragItem)" in b and
+          "MercItemClassAllowed(clsNow, itemNo)" in b and "classBad" in rc and "职业限定" in rc and
+          "不适用于%s佣兵（职业限定）" in b,
+          "W54", "drag/click double-click and hover UI reject class-mismatched items locally with red frame + message (server still authoritative)")
 
     print("\nMercenaryEquip wiring test: %d passed, %d failed" % (PASS, FAIL))
     if FAIL:

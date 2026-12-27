@@ -100,7 +100,8 @@ const char *kBardesc[5] = {
     "独酌不改警觉，箭无虚发；远处取敌，来去如风。",
 };
 
-const char *kEqNames[8] = {"武器", "副手", "头盔", "铠甲", "项链", "鞋子", "饰品1", "饰品2"};
+// task-173: player-layout names (right four = main-hand/head/body/offhand; left = accessories/necklace/shoes)
+const char *kEqNames[8] = {"主手", "副手", "头", "身", "项链", "鞋", "饰品1", "饰品2"};
 
 // task-129: one saved (archived) class record, sent by DETAIL as
 // saved=class,level,exp,eqCount,hp;...  Skills are derived from the level.
@@ -1082,16 +1083,18 @@ const char *kSkillGlyph[5][5] = {
 const COLORREF kClsEnergy2[5] = {RGB(160, 120, 60), RGB(255, 208, 116), RGB(160, 216, 255), RGB(255, 244, 202), RGB(176, 248, 210)};
 const COLORREF kClsAccent2[5] = {RGB(160, 120, 60), RGB(214, 132, 52), RGB(62, 120, 232), RGB(222, 190, 106), RGB(62, 184, 132)};
 const char *kEnergyCn2[5] = {"", "斗志", "法力", "圣力", "精力"};
-const char *kEquipCh2[8] = {"武", "副", "头", "甲", "链", "鞋", "饰", "饰"};
-// equipment slot local rects indexed by data slot (0=eq1 weapon ... 7=eq8 acc2)
+const char *kEquipCh2[8] = {"主手", "副手", "头", "身", "项链", "鞋", "饰", "饰"};
+// task-173: player-like layout. Right four = main-hand(top-left), head(top-right),
+// body(middle), offhand/shield(bottom-right); left = accessory x2, necklace, shoes.
+// equipment slot local rects indexed by data slot (0=eq1 ... 7=eq8); wire/eq mapping unchanged.
 struct MercRect { int x, y, w, h; };
 const MercRect kMercSlotLocal[8] = {
-    {152, 56, 34, 34},   // eq1 weapon (on-body top-left)
-    {254, 156, 36, 36},  // eq2 offhand/shield (bottom-right round shield position, per reference)
-    {25, 121, 39, 38},   // eq3 head (left column)
-    {264, 56, 34, 34},   // eq4 armor (on-body top-right, per reference)
-    {196, 148, 34, 34},  // eq5 necklace (on-body chest)
-    {70, 121, 39, 38},   // eq6 shoes (left column)
+    {152, 56, 34, 34},   // eq1 main-hand weapon (right four: top-left, like player WT_WEAPON)
+    {254, 156, 36, 36},  // eq2 offhand/shield (right four: bottom-right, like player WT_SHIELD)
+    {264, 56, 34, 34},   // eq3 head/helmet (right four: top-right, like player WT_HELMET)
+    {196, 148, 34, 34},  // eq4 body/armor (right four: middle, like player WT_ARMOR)
+    {25, 121, 39, 38},   // eq5 necklace (left column lower-left)
+    {70, 121, 39, 38},   // eq6 shoes (left column lower-right)
     {28, 65, 39, 38},    // eq7 accessory1 (special item left)
     {67, 65, 39, 38}     // eq8 accessory2 (special item right)
 };
@@ -1346,11 +1349,29 @@ int MercSkillAt(int lx, int ly)
     return -1;
 }
 
+// task-173: local class-limitation check using the same CItem flags the server
+// validates in MercEquipValidateItem (Warrior/Thief/Wizard/Cleric); the server
+// stays authoritative (level/class/binding etc.).
+bool MercItemClassAllowed(int cls, int itemNo)
+{
+    if (itemNo <= 0) return true;
+    CItem *it = ItemUnit(itemNo);
+    if (!it) return true; // unknown item: let the server decide
+    switch (cls)
+    {
+    case 1: return it->GetClassWarriorAble() != 0; // Warrior
+    case 2: return it->GetClassWizardAble() != 0;  // Mage
+    case 3: return it->GetClassClericAble() != 0;  // Priest
+    case 4: return it->GetClassThiefAble() != 0;   // Rogue / Thief
+    default: return true;
+    }
+}
+
 int MercLegalMaskForBag(int page, int row, int col)
 {
     const int no = BagItemAt(page, row, col);
     if (no <= 0) return 0;
-    return GmDevMercEquipSlotMaskForItem(no);
+    return MercItemClassAllowed(g_d.cls, no) ? GmDevMercEquipSlotMaskForItem(no) : 0;
 }
 
 // ---------- drawing: item icon / equipment slot / skill slot / mode icon / buttons ----------
@@ -1663,15 +1684,15 @@ void RenderClass()
         TextCenteredL(hdc, view, x + 154, y + 92, 112, 36, "阵亡", RGB(255, 222, 202), g_font16);
     }
 
-    // ---- 4) left column: own inset panel + labels so the 39x38 reference
-    // slot frames never clip the native 特殊物品/头部/鞋子 labels ----
+    // ---- 4) left column: own inset panel + labels.  task-173: left = 特殊物品x2
+    // (eq7/8), 项链(eq5), 鞋子(eq6); right four = 主手(eq1)/头(eq3)/身(eq4)/副手(eq2) ----
     FillL(view, x + 16, y + 42, 100, 158, RGB(20, 16, 12));
     FillL(view, x + 17, y + 43, 98, 156, RGB(140, 118, 78));
     FillL(view, x + 18, y + 44, 96, 154, RGB(48, 40, 29));
     FillL(view, x + 18, y + 44, 96, 2, RGB(84, 70, 46));
     FillL(view, x + 18, y + 196, 96, 2, RGB(26, 20, 14));
     TextCenteredL(hdc, view, x + 20, y + 48, 92, 16, "特殊物品", RGB(244, 230, 200), g_font13);
-    TextCenteredL(hdc, view, x + 25, y + 103, 39, 16, "头部", RGB(244, 230, 200), g_font13);
+    TextCenteredL(hdc, view, x + 25, y + 103, 39, 16, "项链", RGB(244, 230, 200), g_font13);
     TextCenteredL(hdc, view, x + 70, y + 103, 39, 16, "鞋子", RGB(244, 230, 200), g_font13);
     TextCenteredL(hdc, view, x + 20, y + 164, 92, 16, "重量", RGB(244, 230, 200), g_font13);
 
@@ -1755,8 +1776,16 @@ void RenderClass()
     // ---- 7) 8 equipment slots ----
     const bool dragging = (g_dragFrom != 0) && g_dragMoved;
     int legalMask = 0;
-    if (dragging && g_dragFrom == 1) legalMask = GmDevMercEquipSlotMaskForItem(g_dragItem);
-    else if (!dragging && g_selPage >= 0) legalMask = GmDevMercEquipSlotMaskForItem(g_selItem);
+    int baseMask = 0;
+    if (dragging && g_dragFrom == 1) baseMask = GmDevMercEquipSlotMaskForItem(g_dragItem);
+    else if (!dragging && g_selPage >= 0) baseMask = GmDevMercEquipSlotMaskForItem(g_selItem);
+    bool classBad = false;
+    if (isCur && baseMask != 0)
+    {
+        const int dragItemNo = (dragging && g_dragFrom == 1) ? g_dragItem : g_selItem;
+        classBad = !MercItemClassAllowed(cls, dragItemNo);
+        legalMask = classBad ? 0 : baseMask;
+    }
     if (!isCur) legalMask = 0;
     for (int i = 0; i < 8; ++i)
     {
@@ -1924,7 +1953,12 @@ void RenderClass()
             {
                 char nm[80]; ItemNameStr(g_dragItem, nm, sizeof(nm));
                 const int sl = MercSlotAt(pmx, pmy);
-                if (sl >= 0)
+                if (classBad)
+                {
+                    snprintf(buf, sizeof(buf), "× %s 不适用于%s佣兵（职业限定）", nm, c.cn);
+                    l1 = buf;
+                }
+                else if (sl >= 0)
                 {
                     if (legalMask & (1 << sl)) { snprintf(buf, sizeof(buf), "%s → %s槽 · 松手装备给佣兵", nm, kEqNames[sl]); l1 = buf; }
                     else { snprintf(buf, sizeof(buf), "× %s 不能放入「%s」槽（绿色为可放槽）", nm, kEqNames[sl]); l1 = buf; }
@@ -1943,6 +1977,12 @@ void RenderClass()
                 else { snprintf(buf, sizeof(buf), "拖到背包空格松手 = 卸下 %s（绿色格可放）", kEqNames[sl]); l1 = buf; }
                 show = true;
             }
+        }
+        else if (g_selPage >= 0 && classBad)
+        {
+            char nm[80]; ItemNameStr(g_selItem, nm, sizeof(nm));
+            snprintf(buf, sizeof(buf), "已选中：%s · 不适用于%s佣兵（职业限定）", nm, c.cn);
+            l1 = buf; show = true;
         }
         else if (hoverSkill >= 0)
         {
@@ -2762,13 +2802,19 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
                     if (g_selPage >= 0)
                     {
                         const int mask = GmDevMercEquipSlotMaskForItem(g_selItem);
-                        if (mask & (1 << sl))
+                        const bool clsOk = MercItemClassAllowed(g_d.cls, g_selItem);
+                        if (clsOk && (mask & (1 << sl)))
                         {
                             if (now >= g_equipReqUntil)
                             {
                                 if (GmDevMercEquipToSlot(g_selPage, g_selRow, g_selCol, sl + 1))
                                 { g_selPage = -1; g_selItem = 0; g_equipReqUntil = now + 1200; }
                             }
+                        }
+                        else if ((mask & (1 << sl)) && !clsOk)
+                        {
+                            SetStatus("该装备不适用于%s佣兵（职业限定）。", kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn);
+                            g_statusUntil = now + 3000;
                         }
                         else
                         {
@@ -2839,13 +2885,19 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
                     {
                         const int sl = MercSlotAt(lx, ly);
                         const int mask = GmDevMercEquipSlotMaskForItem(g_dragItem);
-                        if (sl >= 0 && (mask & (1 << sl)))
+                        const bool clsOk = MercItemClassAllowed(g_d.cls, g_dragItem);
+                        if (sl >= 0 && clsOk && (mask & (1 << sl)))
                         {
                             if (now >= g_equipReqUntil)
                             {
                                 if (GmDevMercEquipToSlot(g_dragPage, g_dragRow, g_dragCol, sl + 1))
                                 { g_selPage = -1; g_selItem = 0; g_equipReqUntil = now + 1200; }
                             }
+                        }
+                        else if (sl >= 0 && (mask & (1 << sl)) && !clsOk)
+                        {
+                            SetStatus("该装备不适用于%s佣兵（职业限定）。", kClasses[(g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1].cn);
+                            g_statusUntil = now + 3000;
                         }
                         else if (sl >= 0)
                         {
@@ -2927,8 +2979,22 @@ bool GmDevMercMouse(UINT message, int lx, int ly)
                     // empty slot (accessories eq7->eq8->eq7 replace; server rule)
                     if (now >= g_equipReqUntil)
                     {
-                        GmDevMercEquipFromBag(bp, br, bc);
-                        g_equipReqUntil = now + 1200;
+                        const int clsNow = (g_d.cls >= 1 && g_d.cls <= 4) ? g_d.cls : 1;
+                        if (!MercItemClassAllowed(clsNow, itemNo))
+                        {
+                            SetStatus("该装备不适用于%s佣兵（职业限定）。", kClasses[clsNow].cn);
+                            g_statusUntil = now + 3000;
+                        }
+                        else if (GmDevMercEquipSlotMaskForItem(itemNo) == 0)
+                        {
+                            SetStatus("该物品不能装备给佣兵。");
+                            g_statusUntil = now + 3000;
+                        }
+                        else
+                        {
+                            GmDevMercEquipFromBag(bp, br, bc);
+                            g_equipReqUntil = now + 1200;
+                        }
                     }
                     g_selPage = -1; g_selItem = 0; g_dragFrom = 0; g_dragMoved = false;
                     g_swallowUp = true;
