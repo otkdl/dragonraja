@@ -72,9 +72,14 @@ def main():
     check('"UNEQUIP slot=%d bag=%d,%d,%d"' in merc, "W12", "GmDevMercUnequipToBag sends explicit bag destination")
 
     # 3. client slot click -> UNEQUIP (class window + GM panel)
-    b = body(merc, "bool GmDevMercMouse(", 8000)
-    check("ClassEquipSlotHit(lx, ly)" in b and 'snprintf(cmd, sizeof(cmd), "UNEQUIP slot=%d", es + 1)' in b,
-          "W13", "player-facing merc window chip click sends UNEQUIP slot=N")
+    # task-171: the compact reference-layout merc window has 8 slots
+    # (kMercSlotLocal[8]) instead of the old bottom chips; clicking an occupied
+    # slot sends UNEQUIP slot=sl+1 via GmDevMercUnequipSlot, dragging it out to
+    # an empty bag cell sends UNEQUIP slot=N bag=p,r,c via GmDevMercUnequipToBag.
+    b = body(merc, "bool GmDevMercMouse(", 24000)
+    check("MercSlotAt(lx, ly)" in b and "GmDevMercUnequipSlot(sl + 1, CurBagPage())" in b and
+          "GmDevMercUnequipToBag(g_dragSlot + 1, sp, sr, sc)" in b and "g_slotPress" in b,
+          "W13", "player-facing compact merc window 8-slot click/drag sends UNEQUIP slot=N")
     check("GmPanelEquipSlotHit(lx, ly)" in b and 'MercRun("UNEQUIP", rest.c_str())' in b,
           "W14", "GM panel slot click sends admin UNEQUIP (same core)")
 
@@ -162,10 +167,13 @@ def main():
           "W41", "client ParseDetailCompact consumes df/atk/wt")
     check("g_d.def > 0 ? g_d.def : MercDefFor(g_d.cls, g_d.lv)" in merc and "g_d.atk > 0" in merc,
           "W42", "client displays server df/atk and falls back for an older server")
-    rc = body(merc, "void RenderClass()", 8000)
-    check("kEqChipW" in rc and "kEqChipH" in rc and "kEqNames[i]" in rc and "ex = x + 36 + i * kEqChipW" in rc and
-          "const int kEqChipW = 94" in merc and "const int kEqChipX = 36, kEqChipY = 552" in merc,
-          "W43", "player-facing merc window renders 8 equipment chips (eq1..eq8 order)")
+    rc = body(merc, "void RenderClass()", 24000)
+    check("kMercSlotLocal[8]" in merc and "kMercSlotLocal[i]" in rc and "DrawEquipSlotRef(" in rc and
+          "for (int i = 0; i < 8; ++i)" in rc and "g_d.eq[i]" in rc and "kEqNames[hoverSlot]" in rc and
+          "DrawEquipSlotRef(HDC" in merc and "{152, 56, 34, 34}" in merc and "{264, 56, 34, 34}" in merc and
+          "{25, 121, 39, 38}" in merc and "{254, 156, 36, 36}" in merc and "{196, 148, 34, 34}" in merc and
+          "{70, 121, 39, 38}" in merc and "{28, 65, 39, 38}" in merc and "{67, 65, 39, 38}" in merc,
+          "W43", "player-facing compact merc window renders 8 equipment slots (kMercSlotLocal eq1..eq8 order)")
     check("ClassEquipSlotHit(int lx, int ly)" in merc and "GmPanelEquipSlotHit(int lx, int ly)" in merc,
           "W44", "hit-tests exist for both chip rows")
     ms = body(merc, "int GmDevMercEquipSlotMaskForItem(int itemNo)", 1200)
